@@ -75,7 +75,7 @@ export function CommandCenterView() {
   }, [snapshot, query, filter])
 
   const operations = snapshot?.operations
-  const runningEmails = operations?.emailCampaigns.filter((item) => ['pending', 'sending', 'processing', 'running'].includes(item.status)) ?? []
+  const runningEmails = operations?.emailCampaigns.filter((item) => ['pending', 'scheduled', 'sending'].includes(item.status)) ?? []
 
   return (
     <section className="workspace-section command-center-page">
@@ -101,9 +101,9 @@ export function CommandCenterView() {
 
       <div className="command-center-grid">
         <section className="workspace-panel command-center-panel">
-          <div className="workspace-panel-header"><h3><Timer size={18} /> Opérations e-mail</h3><span>{runningEmails.length} active(s)</span></div>
+          <div className="workspace-panel-header"><h3><Timer size={18} /> Opérations e-mail</h3><span>{runningEmails.length} en attente / en cours</span></div>
           {loading && !snapshot ? <p className="workspace-note">Chargement…</p> : runningEmails.length ? (
-            <div className="command-center-operation-list">{runningEmails.map((item) => <div className="command-center-operation" key={item.id}><span className="command-center-pulse" /><div><strong>{item.subject}</strong><small>Créée le {dateLabel(item.created_at)}</small></div><span className="command-center-status">{item.status}</span></div>)}</div>
+            <div className="command-center-operation-list">{runningEmails.map((item) => <div className="command-center-operation" key={item.id}><span className="command-center-pulse" /><div><strong>{item.subject}</strong><small>Créée le {dateLabel(item.created_at)}</small></div><span className="command-center-status">{item.status === 'scheduled' ? 'Planifiée' : item.status === 'pending' ? 'En attente' : 'En cours'}</span></div>)}</div>
           ) : <p className="command-center-empty"><CheckCircle2 size={17} /> Aucune campagne e-mail en cours selon les statuts enregistrés.</p>}
         </section>
         <section className="workspace-panel command-center-panel">
