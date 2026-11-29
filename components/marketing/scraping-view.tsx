@@ -87,17 +87,20 @@ export function ScrapingView() {
       return
     }
     void refresh()
-    const timer = window.setInterval(() => {
-      void refresh()
-      if (agentOnline) void loadRecords()
-    }, 5000)
+    const timer = window.setInterval(() => void refresh(), 5000)
     return () => window.clearInterval(timer)
-  }, [refresh, loadRecords, agentOnline])
+  }, [refresh])
 
   useEffect(() => {
     if (!agentOnline || isVercelDeployment) return
     const timer = window.setTimeout(() => void loadRecords(), 250)
     return () => window.clearTimeout(timer)
+  }, [agentOnline, isVercelDeployment, loadRecords])
+
+  useEffect(() => {
+    if (!agentOnline || isVercelDeployment) return
+    const timer = window.setInterval(() => void loadRecords(), 5000)
+    return () => window.clearInterval(timer)
   }, [agentOnline, isVercelDeployment, loadRecords])
 
   const filteredRecords = records
