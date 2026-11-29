@@ -5,11 +5,11 @@ export function normalizeContactPagination(pageValue: string | null, pageSizeVal
 }
 
 export function normalizeContactSearch(value: string | null) {
-  return (value || '').trim().slice(0, 100).replace(/[,%()\\"]/g, ' ').replace(/\\s+/g, ' ').trim()
+  return (value || '').trim().slice(0, 100).replace(/[,%()\\"]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 export function validateContactDateRange(dateFrom: string, dateTo: string) {
-  const validDate = (value: string) => !value || /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+  const validDate = (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value)
   return validDate(dateFrom) && validDate(dateTo) && !(dateFrom && dateTo && dateFrom > dateTo)
 }
 
