@@ -37,7 +37,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
       if (!response.ok) throw new Error(data.error || 'Impossible de découvrir les champs de cette API.')
       const detected = Array.isArray(data.fields) ? data.fields as string[] : []
       setFields(detected)
-      setMapping(current => Object.keys(current).length ? current : buildProspectionFieldMapping(detected)))
+      setMapping(current => Object.keys(current).length ? current : buildProspectionFieldMapping(detected))
       if (!detected.length) throw new Error('Aucun champ détecté. Vérifiez l’URL et le format JSON de l’API.')
     } catch (err) { setError(err instanceof Error ? err.message : 'Erreur de connexion.') }
     finally { setLoadingFields(false) }
