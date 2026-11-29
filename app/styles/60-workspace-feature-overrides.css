@@ -1364,3 +1364,17 @@
 @keyframes wa-crm-rotate{to{transform:rotate(360deg)}}
 @media(max-width:640px){.wa-crm-lists{padding:13px}.wa-crm-heading{align-items:flex-start;flex-wrap:wrap}.wa-crm-total{margin-left:50px}.wa-crm-list-grid{grid-template-columns:1fr}.wa-crm-list-card{min-height:74px;padding:11px}.wa-crm-list-action{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.wa-crm-list-card,.wa-crm-spin{transition:none;animation:none}}
+
+
+/* WhatsApp CRM list dropdown */
+.wa-crm-select-wrap{display:grid;gap:9px;max-width:680px}
+.wa-crm-select-label{color:var(--workspace-text,#f1f1f1);font-size:12px;font-weight:800}
+.wa-crm-select-control{position:relative;display:flex;align-items:center;min-height:50px;border:1px solid var(--workspace-border,rgba(148,163,184,.22));border-radius:13px;background:var(--workspace-card,rgba(255,255,255,.035));transition:border-color .18s ease,box-shadow .18s ease}
+.wa-crm-select-control:focus-within{border-color:#E85B2A;box-shadow:0 0 0 3px rgba(232,91,42,.13)}
+.wa-crm-select-control>svg:first-child{width:18px;height:18px;margin-left:15px;flex:none;color:#FF9B73;pointer-events:none}
+.wa-crm-select-control select{width:100%;min-width:0;min-height:48px;padding:0 42px 0 12px;border:0;outline:0;background:transparent;color:var(--workspace-text,#f1f1f1);font:inherit;font-size:13px;cursor:pointer;appearance:none}
+.wa-crm-select-control select option{color:#171717;background:#fff}
+.wa-crm-select-control select:disabled{cursor:wait;opacity:.7}
+.wa-crm-select-spinner{position:absolute;right:15px;width:16px;height:16px;color:#FF9B73;animation:wa-crm-rotate .9s linear infinite;pointer-events:none}
+.wa-crm-selected-hint{margin:0;color:var(--workspace-muted,#a5a5a5);font-size:11px;line-height:1.5}
+@media(max-width:640px){.wa-crm-select-wrap{max-width:none}.wa-crm-select-control select{font-size:12px}}
