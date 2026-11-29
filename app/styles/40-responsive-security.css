@@ -1,5 +1,3 @@
-   RESPONSIVE
-   ========================================================= */
 @media (max-width: 1024px) {
   .landing-hero {
     grid-template-columns: 1fr;
@@ -369,3 +367,6 @@
   .security-popup h2 {
     font-size: 20px;
   }
+} /* =========================================
+   DASHBOARD + PERSONAL SETTINGS — REFINED UX
+========================================= */
