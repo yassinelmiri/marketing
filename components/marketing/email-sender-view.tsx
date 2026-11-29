@@ -6,6 +6,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setSelectedSenderIds, setSelectedListIds } from '@/store/email-campaign-slice'
 import { composeTemplateHtml, normalizeText, displayMessage, displayValue, formatDateValue } from '@/lib/email/view-utils'
 import { invalidateEmailStaticCache, loadEmailSenderData } from '@/lib/email/data-loader'
+import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 import {
  EMPTY_SMTP_FORM,
  campaignDateToInput,
@@ -34,6 +35,7 @@ export function EmailSenderView({listes,contactListCounts,isAdmin,userId}:{liste
  const [opens,setOpens]=useState(true),[clicks,setClicks]=useState(true),[batch,setBatch]=useState('50'),[delay,setDelay]=useState('5')
  const [smtpForm,setSmtpForm]=useState(EMPTY_SMTP_FORM),[templateForm,setTemplateForm]=useState({name:'',subject:'',html_content:''}),[showSmtp,setShowSmtp]=useState(false),[showTemplate,setShowTemplate]=useState(false),[editingTemplateId,setEditingTemplateId]=useState<number|null>(null),[templateMode,setTemplateMode]=useState<'html'|'preview'>('html'),[previewTemplate,setPreviewTemplate]=useState<Template|null>(null),[previewDevice,setPreviewDevice]=useState<'desktop'|'mobile'>('desktop')
  const [blockEmail,setBlockEmail]=useState(''),[reason,setReason]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[result,setResult]=useState<any>(null)
+ const [cachedDashboardStats,setCachedDashboardStats]=useState<{sent:number;failed:number;opened:number;clicked:number;unsubscribes:number}|null>(null)
  const [activityKind,setActivityKind]=useState<string|null>(null),[activity,setActivity]=useState<Activity[]>([]),[activityLoading,setActivityLoading]=useState(false),[activitySearch,setActivitySearch]=useState('')
  const active=useMemo(()=>accounts.filter(x=>x.is_active),[accounts]),selectedListeIdSet=useMemo(()=>new Set(listeIds),[listeIds]),selectedSenderIdSet=useMemo(()=>new Set(smtpIds),[smtpIds]),selectedLists=useMemo(()=>listes.filter(x=>selectedListeIdSet.has(x.id)),[listes,selectedListeIdSet]),selectedTemplate=templates.find(x=>x.id===template)
  const filteredLists=useMemo(()=>{const query=listQuery.toLowerCase();return listes.filter(x=>x.nom.toLowerCase().includes(query))},[listes,listQuery])
@@ -41,7 +43,9 @@ export function EmailSenderView({listes,contactListCounts,isAdmin,userId}:{liste
  const selectedSenders=useMemo(()=>active.filter(x=>selectedSenderIdSet.has(x.id)),[active,selectedSenderIdSet])
  const selectedContactCount=useMemo(()=>listeIds.reduce((total,id)=>total+(contactListCounts[id]??0),0),[listeIds,contactListCounts])
  const campaignStats=useMemo(()=>campaigns.reduce((total,campaign)=>{total.sent+=Number(campaign.sent_count||0);total.failed+=Number(campaign.failed_count||0);total.opened+=Number(campaign.open_count||0);total.clicked+=Number(campaign.click_count||0);return total},{sent:0,failed:0,opened:0,clicked:0}),[campaigns])
- const {sent,failed,opened,clicked}=campaignStats
+ const dashboardStats=loading&&cachedDashboardStats?cachedDashboardStats:{...campaignStats,unsubscribes:unsubs.length}
+ useEffect(()=>{setCachedDashboardStats(readSessionCache<{sent:number;failed:number;opened:number;clicked:number;unsubscribes:number}>(`${userId}:email:dashboard-stats`))},[userId])
+ useEffect(()=>{if(!loading){const stats={...campaignStats,unsubscribes:unsubs.length};writeSessionCache(`${userId}:email:dashboard-stats`,stats,60*1000);setCachedDashboardStats(stats)}},[campaignStats,unsubs.length,loading,userId])
  async function refresh(showLoading=true){
   const requestId=++refreshRequestId.current
   if(showLoading)setLoading(true)
@@ -124,7 +128,7 @@ export function EmailSenderView({listes,contactListCounts,isAdmin,userId}:{liste
  function editTemplate(t:Template){setEditingTemplateId(t.id);setTemplateForm({name:normalizeText(t.name),subject:normalizeText(t.subject),html_content:normalizeText(t.html_content)});setTemplateMode('html');setPreviewTemplate(null);setShowTemplate(true)}
  async function addUnsub(e:FormEvent){e.preventDefault();try{await post('/api/email/unsubscribes','POST',{email:blockEmail,reason});setBlockEmail('');setReason('');await refresh();flash('Adresse exclue des prochains envois')}catch(e){setError(e instanceof Error?e.message:'Erreur')}}
  async function deleteTemplate(id:number){try{await post('/api/email/templates','DELETE',{id});await refresh()}catch(e){setError(e instanceof Error?e.message:'Erreur')}}
- const cards=[['E-mails envoyés',sent,Send,'blue'],['Non envoyés',failed,AlertCircle,'red'],['E-mails ouverts',opened,Eye,'green'],['E-mails non lus',Math.max(0,sent-opened),Mail,'violet'],['Clics',clicked,MousePointerClick,'violet'],['Désabonnements',unsubs.length,Ban,'amber']] as const
+ const cards=[['E-mails envoyés',dashboardStats.sent,Send,'blue'],['Non envoyés',dashboardStats.failed,AlertCircle,'red'],['E-mails ouverts',dashboardStats.opened,Eye,'green'],['E-mails non lus',Math.max(0,dashboardStats.sent-dashboardStats.opened),Mail,'violet'],['Clics',dashboardStats.clicked,MousePointerClick,'violet'],['Désabonnements',dashboardStats.unsubscribes,Ban,'amber']] as const
  return <section className="workspace-section email-suite email-sender-page" style={{display:'grid',gap:18}}>
  <header className="email-suite-heading"><div><span className="email-suite-eyebrow">CENTRE DE MESSAGERIE</span><h1>Marketing e-mail</h1><p>Pilotez vos campagnes, vos contacts et vos expéditeurs depuis un seul espace.</p></div><div className="email-suite-heading-meta"><span className="email-suite-live-dot"></span><span>{active.length} expéditeur(s) actif(s)</span><span className="email-suite-meta-divider"></span><span>{campaigns.length} campagne(s)</span></div></header>
  <nav className="email-suite-tabs" aria-label="Navigation e-mail">{tabs.filter(([id])=>id!=='templates'||isAdmin).map(([id,label,Icon])=><button key={id} type="button" className={`email-suite-tab ${tab===id?'active':''}`} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}</nav>
