@@ -6,56 +6,93 @@ import {
   createEmptyDashboardModuleStats,
   type DashboardModuleStats,
 } from '@/lib/dashboard/view-utils'
+import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 
-export function useDashboardModuleStats(isAdmin: boolean) {
-  const [moduleStats, setModuleStats] = useState<DashboardModuleStats>(createEmptyDashboardModuleStats())
-  const [moduleError, setModuleError] = useState('')
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+type CachedModuleStats = { stats: DashboardModuleStats; error: string; updatedAt: string }
+const CACHE_TTL = 5 * 60_000
+const REFRESH_INTERVAL = 60_000
+
+export function useDashboardModuleStats(isAdmin: boolean, userId: number | string) {
+  const cacheKey = `${userId}:dashboard:module-stats`
+  const [moduleStats, setModuleStats] = useState<DashboardModuleStats>(() =>
+    readSessionCache<CachedModuleStats>(cacheKey)?.stats ?? createEmptyDashboardModuleStats(),
+  )
+  const [moduleError, setModuleError] = useState(() =>
+    readSessionCache<CachedModuleStats>(cacheKey)?.error ?? '',
+  )
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(() => {
+    const cached = readSessionCache<CachedModuleStats>(cacheKey)
+    return cached?.updatedAt ? new Date(cached.updatedAt) : null
+  })
 
   useEffect(() => {
     if (!isAdmin) return
     let active = true
+    let pending = 0
+    let failures = 0
+    let inFlight = false
+    const latest = { ...moduleStats }
 
-    const loadModules = async () => {
-      const [emailResult, whatsappResult, tasksResult] = await Promise.allSettled([
-        fetch('/api/email/send', { cache: 'no-store' }).then(async (response) => {
-          const data = await response.json()
-          if (!response.ok) throw new Error(data.error || 'Email indisponible')
-          return data
-        }),
-        fetch('/api/whatsapp/campaigns', { cache: 'no-store' }).then(async (response) => {
-          const data = await response.json()
-          if (!response.ok) throw new Error(data.error || 'WhatsApp indisponible')
-          return data
-        }),
-        fetch('/api/tasks', { cache: 'no-store' }).then(async (response) => {
-          const data = await response.json()
-          if (!response.ok) throw new Error(data.error || 'Tâches indisponibles')
-          return data
-        }),
-      ])
-
+    const persist = () => {
       if (!active) return
-
-      setModuleStats(buildDashboardModuleStats({
-        email: emailResult.status === 'fulfilled' ? emailResult.value : null,
-        whatsapp: whatsappResult.status === 'fulfilled' ? whatsappResult.value : null,
-        tasks: tasksResult.status === 'fulfilled' ? tasksResult.value : null,
-      }))
-
-      const failures = [emailResult, whatsappResult, tasksResult]
-        .filter((result) => result.status === 'rejected').length
+      const updatedAt = new Date()
+      setLastUpdated(updatedAt)
       setModuleError(failures ? `${failures} module(s) n'ont pas pu charger leurs statistiques selon vos accès.` : '')
-      setLastUpdated(new Date())
+      writeSessionCache<CachedModuleStats>(cacheKey, {
+        stats: latest,
+        error: failures ? `${failures} module(s) n'ont pas pu charger leurs statistiques selon vos accès.` : '',
+        updatedAt: updatedAt.toISOString(),
+      }, CACHE_TTL)
     }
 
-    void loadModules()
-    const interval = window.setInterval(() => void loadModules(), 60000)
+    const loadOne = async (
+      endpoint: string,
+      key: keyof DashboardModuleStats,
+    ) => {
+      try {
+        const response = await fetch(endpoint, { cache: 'no-store' })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Statistique indisponible')
+        if (!active) return
+        const partial = buildDashboardModuleStats({
+          email: key === 'email' ? data : null,
+          whatsapp: key === 'whatsapp' ? data : null,
+          tasks: key === 'tasks' ? data : null,
+        })
+        latest[key] = partial[key] as never
+        setModuleStats((current) => ({ ...current, [key]: partial[key] }))
+      } catch {
+        failures++
+      } finally {
+        pending--
+        if (pending === 0) {
+          inFlight = false
+          persist()
+        }
+      }
+    }
+
+    const loadModules = () => {
+      if (inFlight) return
+      inFlight = true
+      failures = 0
+      pending = 3
+      void loadOne('/api/email/send', 'email')
+      void loadOne('/api/whatsapp/campaigns', 'whatsapp')
+      void loadOne('/api/tasks', 'tasks')
+    }
+
+    // Afficher immédiatement le cache, puis actualiser chaque module dès
+    // que sa propre réponse arrive, sans attendre le plus lent des trois.
+    loadModules()
+    const interval = window.setInterval(loadModules, REFRESH_INTERVAL)
     return () => {
       active = false
       window.clearInterval(interval)
     }
-  }, [isAdmin])
+  // moduleStats is intentionally read as the initial snapshot only.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, cacheKey])
 
   return { moduleStats, moduleError, lastUpdated }
 }

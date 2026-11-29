@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 
 type SystemHealth = {
   database: {
@@ -19,18 +20,33 @@ type SystemHealth = {
   alerts: { level: 'warning' | 'error'; title: string; detail: string }[]
 }
 
-export function useDashboardHealth(isAdmin: boolean) {
-  const [systemHealth, setSystemHealth] = useState<SystemHealth>({
-    database: null,
-    website: null,
-    alerts: [],
-  })
+type CachedHealth = {
+  systemHealth: SystemHealth
+  speedHistory: { time: string; ms: number }[]
+}
+const CACHE_TTL = 60_000
+const emptyHealth: SystemHealth = { database: null, website: null, alerts: [] }
+
+export function useDashboardHealth(isAdmin: boolean, userId: number | string) {
+  const cacheKey = `${userId}:dashboard:system-health`
+  const [systemHealth, setSystemHealth] = useState<SystemHealth>(() =>
+    readSessionCache<CachedHealth>(cacheKey)?.systemHealth ?? emptyHealth,
+  )
   const [healthLoading, setHealthLoading] = useState(false)
-  const [speedHistory, setSpeedHistory] = useState<{ time: string; ms: number }[]>([])
+  const [speedHistory, setSpeedHistory] = useState<{ time: string; ms: number }[]>(() =>
+    readSessionCache<CachedHealth>(cacheKey)?.speedHistory ?? [],
+  )
 
   useEffect(() => {
     if (!isAdmin) return
     let active = true
+    let healthSnapshot = readSessionCache<CachedHealth>(cacheKey)?.systemHealth ?? emptyHealth
+    let historySnapshot = readSessionCache<CachedHealth>(cacheKey)?.speedHistory ?? []
+
+    const persist = () => writeSessionCache<CachedHealth>(cacheKey, {
+      systemHealth: healthSnapshot,
+      speedHistory: historySnapshot,
+    }, CACHE_TTL)
 
     const loadHealth = async () => {
       setHealthLoading(true)
@@ -40,17 +56,18 @@ export function useDashboardHealth(isAdmin: boolean) {
           const response = await fetch('/api/admin/health', { cache: 'no-store' })
           const data = await response.json()
           if (!response.ok) throw new Error(data.error || 'Diagnostic système indisponible')
-          if (active) setSystemHealth((current) => ({ ...data, website: current.website }))
+          healthSnapshot = { ...data, website: healthSnapshot.website }
         } catch (error) {
-          if (active) setSystemHealth((current) => ({
-            ...current,
+          healthSnapshot = {
+            ...healthSnapshot,
             alerts: [{
               level: 'error',
               title: 'Diagnostic indisponible',
               detail: error instanceof Error ? error.message : 'Impossible de vérifier le système.',
             }],
-          }))
+          }
         }
+        if (active) setSystemHealth(healthSnapshot)
       }
 
       const loadWebsiteSpeed = async () => {
@@ -58,41 +75,44 @@ export function useDashboardHealth(isAdmin: boolean) {
         try {
           const response = await fetch('/api/health/ping', { cache: 'no-store' })
           const responseMs = Math.round(performance.now() - started)
-          const website = {
-            responseMs,
-            status: !response.ok ? 'offline' as const : responseMs > 1500 ? 'slow' as const : 'online' as const,
-            checkedAt: new Date().toISOString(),
+          healthSnapshot = {
+            ...healthSnapshot,
+            website: {
+              responseMs,
+              status: !response.ok ? 'offline' : responseMs > 1500 ? 'slow' : 'online',
+              checkedAt: new Date().toISOString(),
+            },
           }
-
-          if (active) {
-            setSystemHealth((current) => ({ ...current, website }))
-            setSpeedHistory((history) => [
-              ...history,
-              {
-                time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-                ms: responseMs,
-              },
-            ].slice(-30))
-          }
+          historySnapshot = [...historySnapshot, {
+            time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+            ms: responseMs,
+          }].slice(-30)
         } catch {
-          if (active) setSystemHealth((current) => ({
-            ...current,
+          healthSnapshot = {
+            ...healthSnapshot,
             website: { responseMs: null, status: 'offline', checkedAt: new Date().toISOString() },
-          }))
+          }
+        }
+        if (active) {
+          setSystemHealth(healthSnapshot)
+          setSpeedHistory(historySnapshot)
         }
       }
 
       await Promise.all([loadDatabase(), loadWebsiteSpeed()])
-      if (active) setHealthLoading(false)
+      if (active) {
+        persist()
+        setHealthLoading(false)
+      }
     }
 
-    void loadHealth()
-    const interval = window.setInterval(() => void loadHealth(), 60000)
+    if (!readSessionCache<CachedHealth>(cacheKey)) void loadHealth()
+    const interval = window.setInterval(() => void loadHealth(), CACHE_TTL)
     return () => {
       active = false
       window.clearInterval(interval)
     }
-  }, [isAdmin])
+  }, [isAdmin, cacheKey])
 
   return { systemHealth, healthLoading, speedHistory }
 }
