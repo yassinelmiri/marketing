@@ -43,7 +43,8 @@ export async function GET(request: NextRequest) {
     const eventTypes = detailsRequested
       ? kind === 'open' || kind === 'click' ? [kind] : kind === 'unread' ? ['open'] : []
       : null
-    const eventQuery = ids.length
+    const shouldLoadEvents = ids.length > 0 && (!eventTypes || eventTypes.length > 0)
+    const eventQuery = shouldLoadEvents
       ? admin.from('email_campaign_events').select('campaign_id,recipient_email,event_type,target_url').in('campaign_id', ids)
       : null
     const { data: events, error: eventsError } = eventQuery
