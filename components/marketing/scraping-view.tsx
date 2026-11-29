@@ -96,10 +96,18 @@ export function ScrapingView() {
   }
 
   async function getExportRows() {
-    const response = await fetch(AGENT + '/records?limit=10000', { cache: 'no-store' })
-    if (!response.ok) throw new Error('Impossible de lire la base locale pour l’export.')
-    const data = await response.json()
-    const allRows: ScrapingRecord[] = Array.isArray(data.records) ? data.records : []
+    const allRows: ScrapingRecord[] = []
+    const pageSize = 10000
+    let offset = 0
+    while (true) {
+      const response = await fetch(AGENT + '/records?limit=' + pageSize + '&offset=' + offset, { cache: 'no-store' })
+      if (!response.ok) throw new Error('Impossible de lire la base locale pour l’export.')
+      const data = await response.json()
+      const page: ScrapingRecord[] = Array.isArray(data.records) ? data.records : []
+      allRows.push(...page)
+      if (page.length < pageSize) break
+      offset += page.length
+    }
     return allRows.filter(record => {
       const text = [record.name, record.company, record.email, record.phone, record.website, record.address, record.source].join(' ').toLowerCase()
       const matchesText = text.includes(filter.toLowerCase())
