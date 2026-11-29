@@ -28,6 +28,8 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const [mapping, setMapping] = useState<Record<string, string>>({})
   const [paginationMode, setPaginationMode] = useState('page')
   const [filterMode, setFilterMode] = useState('query')
+  const [tablePage, setTablePage] = useState(1)
+  const [tablePageSize, setTablePageSize] = useState(25)
 
   const loadFields = useCallback(async () => {
     setLoadingFields(true); setError('')
@@ -57,7 +59,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const activeFilters = useMemo(() => filters.filter(filter => filter.value.trim()).map(({ field, operator, value }) => ({ field, operator, value })), [filters])
 
   async function searchAll() {
-    setSearching(true); setPreparationProgress(0); setPreparationPage(0); setError(''); setNotice(''); setResult(null)
+    setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setError(''); setNotice(''); setResult(null)
     try {
       const all: Record<string, unknown>[] = []
       let page = 1
@@ -110,7 +112,9 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
     finally { setSaving(false) }
   }
 
-  const preview = result?.records.slice(0, 8) ?? []
+  const tablePageCount = Math.max(1, Math.ceil((result?.records.length ?? 0) / tablePageSize))
+  const safeTablePage = Math.min(tablePage, tablePageCount)
+  const tableRows = result?.records.slice((safeTablePage - 1) * tablePageSize, safeTablePage * tablePageSize) ?? []
   return <section className="workspace-section prospection-page">
     <div className="prospection-panel" style={panel}>
       <header className="prospection-header" style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:14, flexWrap:'wrap', marginBottom:24 }}>
@@ -164,11 +168,29 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
           <p style={sub}>Associez les champs de l’API aux champs de votre base. Les correspondances automatiques peuvent être modifiées.</p>
           <div style={mappingGrid}>{PROSPECTION_CANONICAL_FIELDS.map(item=><label key={item.key} style={fieldLabelStyle}>{item.label}<select style={control} value={mapping[item.key] ?? ''} onChange={event=>setMapping(current=>({...current,[item.key]:event.target.value}))}><option value="">Non disponible / ignorer</option>{result.fields.map(field=><option key={field} value={field}>{field}</option>)}</select></label>)}</div>
         </div>
-        <div className="prospection-preview-table" style={{overflowX:'auto',border:'1px solid #e7eaf0',borderRadius:12,marginTop:16}}>
-          <table style={{width:'100%',borderCollapse:'collapse',minWidth:680}}><thead><tr style={{background:'#f8f9fc',textAlign:'left'}}>{result.fields.slice(0,7).map(field=><th key={field} style={th}>{getProspectionFieldLabel(field)}</th>)}</tr></thead>
-          <tbody>{preview.map((record,index)=><tr key={String(record.id??record.email??index)} style={{borderTop:'1px solid #edf0f5'}}>{result.fields.slice(0,7).map(field=><td key={field} style={td}>{readProspectionField(record,field)||'—'}</td>)}</tr>)}</tbody></table>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',marginTop:16,marginBottom:10}}>
+          <p style={{fontSize:12,color:'#667085',margin:0}}>Affichage de {result.records.length ? ((safeTablePage - 1) * tablePageSize + 1).toLocaleString('fr-FR') : 0} à {Math.min(safeTablePage * tablePageSize,result.records.length).toLocaleString('fr-FR')} sur {result.records.length.toLocaleString('fr-FR')} contacts · {result.fields.length} colonnes</p>
+          <label style={{display:'flex',alignItems:'center',gap:8,fontSize:12,color:'#536075'}}>Lignes par page
+            <select aria-label="Lignes par page" style={{...control,width:90,minHeight:34}} value={tablePageSize} onChange={event=>{setTablePageSize(Number(event.target.value));setTablePage(1)}}>
+              <option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option>
+            </select>
+          </label>
         </div>
-        <p style={{fontSize:12,color:'#7b8494',marginTop:8}}>Aperçu de {preview.length} ligne(s) sur {result.records.length.toLocaleString('fr-FR')}.</p>
+        <div className="prospection-preview-table" style={{overflow:'auto',maxWidth:'100%',border:'1px solid #e7eaf0',borderRadius:12}}>
+          <table style={{width:'100%',borderCollapse:'collapse',minWidth:Math.max(680,result.fields.length*155)}}>
+            <thead><tr style={{background:'#f8f9fc',textAlign:'left'}}>{result.fields.map(field=><th key={field} style={{...th,whiteSpace:'nowrap'}} title={field}>{getProspectionFieldLabel(field)}</th>)}</tr></thead>
+            <tbody>{tableRows.map((record,index)=><tr key={String(record.id??record.email??record.phone??(safeTablePage+'-'+index))} style={{borderTop:'1px solid #edf0f5'}}>{result.fields.map(field=>{const value=readProspectionField(record,field);return <td key={field} style={td} title={value == null ? '' : String(value)}>{value == null || value === '' ? '—' : String(value)}</td>})}</tr>)}</tbody>
+          </table>
+        </div>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginTop:12}}>
+          <span style={{fontSize:12,color:'#7b8494'}}>Page {safeTablePage} / {tablePageCount}</span>
+          <div style={{display:'flex',gap:8}}>
+            <button type="button" style={secondary} disabled={safeTablePage<=1} onClick={()=>setTablePage(1)}>Première</button>
+            <button type="button" style={secondary} disabled={safeTablePage<=1} onClick={()=>setTablePage(current=>Math.max(1,current-1))}>Précédent</button>
+            <button type="button" style={secondary} disabled={safeTablePage>=tablePageCount} onClick={()=>setTablePage(current=>Math.min(tablePageCount,current+1))}>Suivant</button>
+            <button type="button" style={secondary} disabled={safeTablePage>=tablePageCount} onClick={()=>setTablePage(tablePageCount)}>Dernière</button>
+          </div>
+        </div>
 
         <div style={divider}/>
         <div style={stepHeading}><span style={stepNumber}>3</span><div><h3 style={stepTitle}>Enregistrer comme liste</h3><p style={sub}>La liste sera disponible dans le module Listes pour l’ajouter ensuite à une campagne.</p></div></div>
