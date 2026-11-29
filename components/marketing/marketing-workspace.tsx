@@ -17,6 +17,7 @@ import { NotificationBell } from './notification-bell'
 import { TasksView } from './tasks-view'
 import { ProspectionView } from './prospection-view'
 import { ScrapingView } from './scraping-view'
+import { CommandCenterView } from './command-center-view'
 
 import {
   type Campagne,
@@ -371,6 +372,19 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     ? `${currentUser.prenom} ${currentUser.nom}`.trim()
     : 'Invité'
 
+  async function logWorkspaceActivity(action: string, description: string, entityType?: string, entityId?: string | number) {
+    if (!isAdmin) return
+    try {
+      await fetch('/api/admin/command-center', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, description, entity_type: entityType, entity_id: entityId == null ? undefined : String(entityId) }),
+      })
+    } catch (error) {
+      console.warn('[Workspace] Historique indisponible:', error)
+    }
+  }
+
   // ============================================================
   // CAMPAGNES
   // ============================================================
@@ -381,6 +395,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     if (!currentUser) return null
     try {
       const created = await createCampagne({ ...data, user_id: currentUser.id })
+      await logWorkspaceActivity('campaign_created', `Campagne créée : ${data.titre}`, 'campagne', created.id)
       await refresh()
       return created
     } catch (error) {
@@ -395,6 +410,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   ) {
     try {
       await updateCampagne(id, patch)
+      await logWorkspaceActivity('campaign_updated', `Campagne #${id} modifiée`, 'campagne', id)
       await refresh()
     } catch (error) {
       toast.error('Modification impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
@@ -404,6 +420,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   async function handleDeleteCampagne(id: number) {
     try {
       await deleteCampagne(id)
+      await logWorkspaceActivity('campaign_deleted', `Campagne #${id} supprimée`, 'campagne', id)
       await refresh()
     } catch (error) {
       toast.error('Suppression impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
@@ -413,6 +430,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   async function handleSetCampagneMembres(campagneId: number, userIds: number[]) {
     try {
       await setCampagneMembres(campagneId, userIds)
+      await logWorkspaceActivity('campaign_members_updated', `Affectation des membres modifiée pour la campagne #${campagneId}`, 'campagne', campagneId)
       await refresh()
     } catch (error) {
       toast.error('Affectation des membres impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
@@ -422,6 +440,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   async function handleSetCampagneListes(campagneId: number, listeIds: number[]) {
     try {
       await setCampagneListes(campagneId, listeIds)
+      await logWorkspaceActivity('campaign_lists_updated', `Listes associées modifiées pour la campagne #${campagneId}`, 'campagne', campagneId)
       await refresh()
     } catch (error) {
       toast.error('Affectation impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
@@ -433,6 +452,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     if (!currentUser) return
     try {
       await addCampagneComment(campagneId, currentUser.id, contenu)
+      await logWorkspaceActivity('campaign_comment_added', `Commentaire ajouté à la campagne #${campagneId}`, 'campagne', campagneId)
       await refresh()
     } catch (error) {
       toast.error('Commentaire non publié', error instanceof Error ? error.message : 'Erreur Supabase.')
@@ -444,6 +464,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   // ============================================================
 
   async function handleLogout() {
+    await logWorkspaceActivity('logout', 'Déconnexion de l’espace marketing')
     const { error } = await supabase.auth.signOut()
 
     if (error) {
@@ -604,6 +625,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
                 className={`workspace-nav-item${active ? ' is-active' : ''}`}
                 onClick={() => {
                   setActiveView(item.key)
+                  if (item.key === 'command-center') void logWorkspaceActivity('page_view', 'Ouverture du centre de commandes', 'page', 'command-center')
                   setVisitedViews((current) => current.includes(item.key) ? current : [...current, item.key])
                   setMobileNavOpen(false)
                 }}
@@ -744,6 +766,10 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
 
           {visitedViews.includes('sms') && (
             <div hidden={activeView !== 'sms'}><SmsSenderView listes={listes} contactListCounts={contactListCounts} /></div>
+          )}
+
+          {visitedViews.includes('command-center') && (
+            <div hidden={activeView !== 'command-center'}><CommandCenterView /></div>
           )}
 
           {visitedViews.includes('admin-users') && (
