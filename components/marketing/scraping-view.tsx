@@ -1,0 +1,155 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Activity, Building2, CheckCircle2, Download, Globe2, Loader2, Mail, MapPin, Phone, Play, RefreshCw, Search, ShieldAlert, Square, XCircle } from 'lucide-react'
+
+type ScrapingMode = 'email' | 'phone' | 'website' | 'maps'
+type ScrapingJob = { id: string; mode: ScrapingMode; status: 'queued'|'running'|'completed'|'failed'; progress: number; found: number; error?: string; created_at: string; query?: string }
+type ScrapingRecord = { id: number; name?: string; email?: string; phone?: string; website?: string; address?: string; source?: string; company?: string; created_at?: string }
+type ScrapingStats = { total: number; emails: number; phones: number; companies: number; jobs: number; running: number; completed: number; failed: number }
+const AGENT = process.env.NEXT_PUBLIC_SCRAPING_AGENT_URL || 'http://127.0.0.1:8765'
+const modes: { id: ScrapingMode; title: string; description: string; icon: typeof Mail }[] = [
+  { id: 'email', title: 'Scraping Email', description: 'Extraire les adresses e-mail publiques', icon: Mail },
+  { id: 'phone', title: 'Scraping téléphonique', description: 'Récupérer les numéros professionnels publics', icon: Phone },
+  { id: 'website', title: 'Scraping de sites web', description: 'Analyser des pages et domaines fournis', icon: Globe2 },
+  { id: 'maps', title: 'Google Maps', description: 'Rechercher des établissements via Google Places API', icon: MapPin },
+]
+const emptyStats: ScrapingStats = { total: 0, emails: 0, phones: 0, companies: 0, jobs: 0, running: 0, completed: 0, failed: 0 }
+const statusLabels = { queued: 'En attente', running: 'En cours', completed: 'Terminée', failed: 'Échouée' }
+
+export function ScrapingView() {
+  const [mode, setMode] = useState<ScrapingMode>('email')
+  const [target, setTarget] = useState('B2B')
+  const [sector, setSector] = useState('')
+  const [country, setCountry] = useState('Maroc')
+  const [city, setCity] = useState('')
+  const [urls, setUrls] = useState('')
+  const [keywords, setKeywords] = useState('')
+  const [wantEmails, setWantEmails] = useState(true)
+  const [wantPhones, setWantPhones] = useState(true)
+  const [wantWebsites, setWantWebsites] = useState(true)
+  const [maxPages, setMaxPages] = useState(30)
+  const [agentOnline, setAgentOnline] = useState(false)
+  const [jobs, setJobs] = useState<ScrapingJob[]>([])
+  const [records, setRecords] = useState<ScrapingRecord[]>([])
+  const [stats, setStats] = useState(emptyStats)
+  const [filter, setFilter] = useState('')
+  const [recordType, setRecordType] = useState('all')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const refresh = useCallback(async () => {
+    try {
+      const [health, jobsResponse, statsResponse, recordsResponse] = await Promise.all([
+        fetch(AGENT + '/health', { cache: 'no-store' }),
+        fetch(AGENT + '/jobs', { cache: 'no-store' }),
+        fetch(AGENT + '/stats', { cache: 'no-store' }),
+        fetch(AGENT + '/records?limit=500', { cache: 'no-store' }),
+      ])
+      if (![health, jobsResponse, statsResponse, recordsResponse].every(response => response.ok)) throw new Error('Agent local indisponible.')
+      const [healthData, jobsData, statsData, recordsData] = await Promise.all([health.json(), jobsResponse.json(), statsResponse.json(), recordsResponse.json()])
+      setAgentOnline(Boolean(healthData.ok))
+      setJobs(Array.isArray(jobsData.jobs) ? jobsData.jobs : [])
+      setStats({ ...emptyStats, ...statsData })
+      setRecords(Array.isArray(recordsData.records) ? recordsData.records : [])
+      setError('')
+    } catch {
+      setAgentOnline(false)
+      setError('Agent local non connecté. Démarrez le service scraping sur votre PC pour accéder à la base SQLite locale.')
+    }
+  }, [])
+
+  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 2500); return () => window.clearInterval(timer) }, [refresh])
+
+  const filteredRecords = useMemo(() => records.filter(record => {
+    const text = [record.name, record.company, record.email, record.phone, record.website, record.address, record.source].join(' ').toLowerCase()
+    const matchesText = text.includes(filter.toLowerCase())
+    const matchesType = recordType === 'all' || (recordType === 'email' ? Boolean(record.email) : recordType === 'phone' ? Boolean(record.phone) : Boolean(record.company || record.name))
+    return matchesText && matchesType
+  }), [records, filter, recordType])
+
+  async function launch() {
+    setLoading(true); setError(''); setNotice('')
+    try {
+      const response = await fetch(AGENT + '/jobs', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode, target, sector, country, city, urls: urls.split(/\\r?\\n/).map(value => value.trim()).filter(Boolean), keywords, fields: { emails: wantEmails, phones: wantPhones, websites: wantWebsites }, max_pages: maxPages }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Impossible de créer la tâche.')
+      setNotice('Tâche ajoutée à la file. La collecte continue en arrière-plan sur votre PC.')
+      await refresh()
+    } catch (err) { setError(err instanceof Error ? err.message : 'Erreur au lancement.') }
+    finally { setLoading(false) }
+  }
+
+  async function cancelJob(id: string) {
+    try { await fetch(AGENT + '/jobs/' + encodeURIComponent(id) + '/cancel', { method: 'POST' }); await refresh() }
+    catch { setError('Impossible d’arrêter cette tâche.') }
+  }
+
+  function exportCsv() {
+    const headers = ['name','company','email','phone','website','address','source']
+    const escape = (value: unknown) => '"' + String(value ?? '').replaceAll('"', '""') + '"'
+    const csv = [headers.join(';'), ...filteredRecords.map(record => headers.map(key => escape(record[key as keyof ScrapingRecord])).join(';'))].join('\r\n')
+    const url = URL.createObjectURL(new Blob(['\\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a'); link.href = url; link.download = 'scraping-local.csv'; link.click(); URL.revokeObjectURL(url)
+  }
+
+  const kpis = [
+    { label: 'Données collectées', value: stats.total, icon: DatabaseIcon },
+    { label: 'E-mails récupérés', value: stats.emails, icon: Mail },
+    { label: 'Téléphones récupérés', value: stats.phones, icon: Phone },
+    { label: 'Entreprises trouvées', value: stats.companies, icon: Building2 },
+    { label: 'Tâches effectuées', value: stats.jobs, icon: Activity },
+    { label: 'En cours', value: stats.running, icon: Loader2 },
+    { label: 'Terminées', value: stats.completed, icon: CheckCircle2 },
+    { label: 'Échouées', value: stats.failed, icon: XCircle },
+  ]
+  return <section className="workspace-section scraping-page">
+    <div className="scraping-hero">
+      <div><span className="scraping-eyebrow">COLLECTE LOCALE · TRAITEMENT ASYNCHRONE</span><h2>Centre de scraping</h2><p>Configurez vos recherches, lancez les collectes en arrière-plan et conservez les résultats dans la base locale de votre PC.</p></div>
+      <span className={agentOnline ? 'scraping-agent online' : 'scraping-agent'}><i />{agentOnline ? 'Agent local connecté' : 'Agent local déconnecté'}</span>
+    </div>
+
+    {!agentOnline && <div className="scraping-alert"><ShieldAlert size={18}/><div><strong>Connexion à la base locale indisponible</strong><span>La page est prête, mais les tâches et les données nécessitent l’agent local Python. Adresse actuelle : {AGENT}</span></div></div>}
+    {error && <p className="scraping-error" role="alert">{error}</p>}
+    {notice && <p className="scraping-notice" role="status">{notice}</p>}
+
+    <div className="scraping-mode-grid">
+      {modes.map(item => { const Icon = item.icon; return <button type="button" key={item.id} className={'scraping-mode-card' + (mode === item.id ? ' active' : '')} onClick={() => setMode(item.id)}><span className="scraping-mode-icon"><Icon size={20}/></span><strong>{item.title}</strong><small>{item.description}</small></button> })}
+    </div>
+
+    <div className="scraping-panel">
+      <div className="scraping-panel-heading"><div><span className="scraping-step">01 · PARAMÉTRAGE</span><h3>Définir votre cible</h3></div><span className="scraping-local-tag">Stockage SQLite local</span></div>
+      <div className="scraping-form-grid">
+        <label>Type de cible<select value={target} onChange={event => setTarget(event.target.value)}><option>B2B</option><option>B2C</option><option>C2C</option></select></label>
+        <label>Secteur d’activité<input value={sector} onChange={event => setSector(event.target.value)} placeholder="Ex. : restaurants, immobilier…"/></label>
+        <label>Pays<input value={country} onChange={event => setCountry(event.target.value)} placeholder="Pays"/></label>
+        <label>Ville / région<input value={city} onChange={event => setCity(event.target.value)} placeholder="Ex. : Casablanca"/></label>
+        <label className="scraping-wide">Mots-clés de recherche<input value={keywords} onChange={event => setKeywords(event.target.value)} placeholder="Ex. : agence immobilière, grossiste, restaurant"/></label>
+        {mode === 'website' && <label className="scraping-wide">URLs à analyser (une URL par ligne)<textarea value={urls} onChange={event => setUrls(event.target.value)} placeholder={'https://exemple.ma\\nhttps://autre-site.com'} rows={4}/></label>}
+        {mode === 'maps' && <div className="scraping-wide scraping-info">Google Maps utilise l’API officielle Google Places. Une clé API Places doit être configurée dans l’agent local ; aucune extraction automatisée de l’interface Google Maps n’est effectuée.</div>}
+        <fieldset className="scraping-wide"><legend>Données à récupérer</legend><div className="scraping-checks"><label><input type="checkbox" checked={wantEmails} onChange={event => setWantEmails(event.target.checked)}/> E-mails</label><label><input type="checkbox" checked={wantPhones} onChange={event => setWantPhones(event.target.checked)}/> Téléphones</label><label><input type="checkbox" checked={wantWebsites} onChange={event => setWantWebsites(event.target.checked)}/> Sites web</label></div></fieldset>
+        <label>Limite de pages / résultats<input type="number" min="1" max="500" value={maxPages} onChange={event => setMaxPages(Math.max(1, Math.min(500, Number(event.target.value) || 1)))}/></label>
+      </div>
+      <div className="scraping-actions"><span>Les tâches sont ajoutées à une file locale et exécutées indépendamment de l’interface.</span><button type="button" disabled={!agentOnline || loading || (mode === 'website' && !urls.trim())} onClick={() => void launch()}>{loading ? <Loader2 size={16} className="scraping-spin"/> : <Play size={16}/>} Lancer le scraping</button></div>
+    </div>
+
+    <div className="scraping-panel">
+      <div className="scraping-panel-heading"><div><span className="scraping-step">02 · SUIVI</span><h3>Historique des tâches</h3></div><button type="button" className="scraping-refresh" onClick={() => void refresh()}><RefreshCw size={15}/> Actualiser</button></div>
+      {jobs.length ? <div className="scraping-jobs">{jobs.slice(0,20).map(job => <article className="scraping-job" key={job.id}><div className="scraping-job-main"><strong>{modes.find(item => item.id === job.mode)?.title ?? job.mode}</strong><small>{job.query || job.created_at}</small></div><span className={'scraping-status ' + job.status}>{statusLabels[job.status]}</span><div className="scraping-progress"><i style={{ width: Math.max(0, Math.min(100, job.progress)) + '%' }}/></div><small>{job.progress}% · {job.found} résultat(s)</small>{job.error && <small className="scraping-job-error">{job.error}</small>}{['queued','running'].includes(job.status) && <button type="button" aria-label="Arrêter la tâche" onClick={() => void cancelJob(job.id)}><Square size={14}/></button>}</article>)}</div> : <div className="scraping-empty">Aucune tâche pour le moment. Configurez une recherche pour commencer.</div>}
+    </div>
+
+    <div className="scraping-panel">
+      <div className="scraping-panel-heading"><div><span className="scraping-step">03 · DONNÉES LOCALES</span><h3>Résultats collectés</h3></div><button type="button" className="scraping-export" onClick={exportCsv} disabled={!filteredRecords.length}><Download size={15}/> Exporter CSV</button></div>
+      <div className="scraping-record-toolbar"><label><Search size={16}/><input value={filter} onChange={event => setFilter(event.target.value)} placeholder="Rechercher dans les résultats…"/></label><select value={recordType} onChange={event => setRecordType(event.target.value)}><option value="all">Toutes les données</option><option value="email">Avec e-mail</option><option value="phone">Avec téléphone</option><option value="company">Entreprises</option></select><span>{filteredRecords.length.toLocaleString('fr-FR')} résultat(s)</span></div>
+      <div className="scraping-table-wrap"><table><thead><tr><th>Entreprise / Nom</th><th>E-mail</th><th>Téléphone</th><th>Site web</th><th>Adresse</th><th>Source</th></tr></thead><tbody>{filteredRecords.slice(0,100).map(record => <tr key={record.id}><td>{record.company || record.name || '—'}</td><td>{record.email || '—'}</td><td>{record.phone || '—'}</td><td>{record.website || '—'}</td><td>{record.address || '—'}</td><td>{record.source || '—'}</td></tr>)}</tbody></table>{!filteredRecords.length && <div className="scraping-empty">Aucune donnée locale. Les résultats apparaîtront ici après les premières collectes.</div>}</div>
+    </div>
+
+    <div className="scraping-kpi-grid">{kpis.map(item => { const Icon = item.icon; return <article className="scraping-kpi" key={item.label}><span><Icon size={18}/></span><small>{item.label}</small><strong>{item.value.toLocaleString('fr-FR')}</strong></article> })}</div>
+  </section>
+}
+
+function DatabaseIcon(props: { size?: number }) { return <Building2 {...props}/> }
