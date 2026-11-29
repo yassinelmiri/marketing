@@ -9,6 +9,10 @@ type ScrapingJob = { id: string; mode: ScrapingMode; status: 'queued'|'running'|
 type ScrapingRecord = { id: number; name?: string; email?: string; phone?: string; website?: string; address?: string; source?: string; company?: string; created_at?: string }
 type ScrapingStats = { total: number; emails: number; phones: number; companies: number; jobs: number; running: number; queued: number; completed: number; failed: number }
 const AGENT = process.env.NEXT_PUBLIC_SCRAPING_AGENT_URL || 'http://127.0.0.1:8765'
+function isVercelHost() {
+  if (typeof window === 'undefined') return false
+  return process.env.NEXT_PUBLIC_VERCEL === '1' || window.location.hostname.endsWith('.vercel.app')
+}
 const modes: { id: ScrapingMode; title: string; description: string; icon: typeof Mail }[] = [
   { id: 'email', title: 'Scraping Email', description: 'Extraire les adresses e-mail publiques', icon: Mail },
   { id: 'phone', title: 'Scraping téléphonique', description: 'Récupérer les numéros professionnels publics', icon: Phone },
@@ -31,6 +35,8 @@ export function ScrapingView() {
   const [wantWebsites, setWantWebsites] = useState(true)
   const [maxPages, setMaxPages] = useState(30)
   const [agentOnline, setAgentOnline] = useState(false)
+  const [isVercelDeployment, setIsVercelDeployment] = useState(false)
+  const [showVercelNotice, setShowVercelNotice] = useState(false)
   const [databasePath, setDatabasePath] = useState('')
   const [jobs, setJobs] = useState<ScrapingJob[]>([])
   const [records, setRecords] = useState<ScrapingRecord[]>([])
@@ -42,6 +48,14 @@ export function ScrapingView() {
   const [notice, setNotice] = useState('')
 
   const refresh = useCallback(async () => {
+    if (isVercelHost()) {
+      setAgentOnline(false)
+      setDatabasePath('')
+      setJobs([])
+      setStats(emptyStats)
+      setRecords([])
+      return
+    }
     try {
       const [health, jobsResponse, statsResponse, recordsResponse] = await Promise.all([
         fetch(AGENT + '/health', { cache: 'no-store' }),
@@ -63,7 +77,17 @@ export function ScrapingView() {
     }
   }, [])
 
-  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 2500); return () => window.clearInterval(timer) }, [refresh])
+  useEffect(() => {
+    if (isVercelHost()) {
+      setIsVercelDeployment(true)
+      setShowVercelNotice(true)
+      setAgentOnline(false)
+      return
+    }
+    void refresh()
+    const timer = window.setInterval(() => void refresh(), 2500)
+    return () => window.clearInterval(timer)
+  }, [refresh])
 
   const filteredRecords = useMemo(() => records.filter(record => {
     const text = [record.name, record.company, record.email, record.phone, record.website, record.address, record.source].join(' ').toLowerCase()
@@ -73,6 +97,7 @@ export function ScrapingView() {
   }), [records, filter, recordType])
 
   async function launch() {
+    if (isVercelDeployment || isVercelHost()) { setShowVercelNotice(true); return }
     if (!agentOnline) { setError('Agent local non connecté. Lancez py -3 scraping-agent/agent.py dans un terminal, puis réessayez.'); return }
     if (mode !== 'maps' && !urls.trim()) { setError('Ajoutez au moins une URL de site public à analyser.'); return }
     if (mode === 'maps' && !sector.trim() && !keywords.trim()) { setError('Indiquez un secteur ou des mots-clés pour la recherche Google Maps.'); return }
@@ -165,7 +190,7 @@ export function ScrapingView() {
     </div>
 
     {agentOnline && <div className="scraping-database-location"><span><Building2 size={15}/> Base de données locale</span><code>{databasePath || 'scraping-agent/data/scraping.sqlite3'}</code><small>Les données restent enregistrées sur cet ordinateur.</small></div>}
-    {!agentOnline && <div className="scraping-alert"><ShieldAlert size={18}/><div><strong>Connexion à la base locale indisponible</strong><span>La page est prête, mais les tâches et les données nécessitent l’agent local Python. Adresse actuelle : {AGENT}</span></div></div>}
+    {isVercelDeployment ? <div className="scraping-alert"><ShieldAlert size={18}/><div><strong>Module local non disponible sur Vercel</strong><span>Vercel héberge l’interface web, mais ne peut pas accéder à la base SQLite et à l’agent Python installés sur votre PC. Ouvrez ce module depuis localhost ou votre propre serveur avec l’agent configuré.</span></div></div> : !agentOnline && <div className="scraping-alert"><ShieldAlert size={18}/><div><strong>Connexion à la base locale indisponible</strong><span>La page est prête, mais les tâches et les données nécessitent l’agent local Python. Adresse actuelle : {AGENT}</span></div></div>}
     {error && <p className="scraping-error" role="alert">{error}</p>}
     {notice && <p className="scraping-notice" role="status">{notice}</p>}
 
@@ -186,7 +211,7 @@ export function ScrapingView() {
         <fieldset className="scraping-wide"><legend>Données à récupérer</legend><div className="scraping-checks"><label><input type="checkbox" checked={wantEmails} onChange={event => setWantEmails(event.target.checked)}/> E-mails</label><label><input type="checkbox" checked={wantPhones} onChange={event => setWantPhones(event.target.checked)}/> Téléphones</label><label><input type="checkbox" checked={wantWebsites} onChange={event => setWantWebsites(event.target.checked)}/> Sites web</label></div></fieldset>
         <label>Limite de pages / résultats<input type="number" min="1" max="500" value={maxPages} onChange={event => setMaxPages(Math.max(1, Math.min(500, Number(event.target.value) || 1)))}/></label>
       </div>
-      <div className="scraping-actions"><span>Les tâches sont ajoutées à une file locale et exécutées indépendamment de l’interface.</span><button type="button" disabled={!agentOnline || loading || (mode !== 'maps' && !urls.trim())} onClick={() => void launch()}>{loading ? <Loader2 size={16} className="scraping-spin"/> : <Play size={16}/>} Lancer le scraping</button></div>
+      <div className="scraping-actions"><span>Les tâches sont ajoutées à une file locale et exécutées indépendamment de l’interface.</span><button type="button" disabled={loading || (!isVercelDeployment && (!agentOnline || (mode !== 'maps' && !urls.trim())))} onClick={() => void launch()}>{loading ? <Loader2 size={16} className="scraping-spin"/> : <Play size={16}/>} Lancer le scraping</button></div>
     </div>
 
     <div className="scraping-panel">
@@ -201,5 +226,7 @@ export function ScrapingView() {
     </div>
 
     <div className="scraping-kpi-grid">{kpis.map(item => { const Icon = item.icon; return <article className="scraping-kpi" key={item.label}><span><Icon size={18}/></span><small>{item.label}</small><strong>{item.value.toLocaleString('fr-FR')}</strong></article> })}</div>
+
+    {showVercelNotice && isVercelDeployment && <div className="scraping-modal-backdrop" role="presentation" onClick={() => setShowVercelNotice(false)}><div className="scraping-environment-modal" role="dialog" aria-modal="true" aria-labelledby="scraping-vercel-title" onClick={event => event.stopPropagation()}><span className="scraping-modal-icon"><ShieldAlert size={23}/></span><h3 id="scraping-vercel-title">Scraping non disponible sur Vercel</h3><p>Ce module utilise un agent Python et une base de données SQLite enregistrée localement. Vercel héberge uniquement l’interface web : il ne peut pas accéder aux fichiers de votre PC ni lancer cet agent local.</p><p><strong>Où le module fonctionne :</strong> sur <code>localhost</code> ou sur votre propre serveur, avec Python, SQLite et l’agent Scraping démarrés.</p><button type="button" onClick={() => setShowVercelNotice(false)}>J’ai compris</button></div></div>}
   </section>
 }
