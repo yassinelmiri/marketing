@@ -229,10 +229,31 @@ class Handler(BaseHTTPRequestHandler):
         if path.path == "/records":
             from urllib.parse import parse_qs
             params = parse_qs(path.query)
-            limit = min(10000, max(1, int(params.get("limit",["500"])[0])))
-            offset = max(0, int(params.get("offset",["0"])[0]))
-            with connect() as db: rows = db.execute("SELECT id,name,company,email,phone,website,address,source,created_at FROM records ORDER BY id DESC LIMIT ? OFFSET ?", (limit, offset)).fetchall()
-            return self.respond(200, {"records":[dict(r) for r in rows]})
+            try:
+                limit = min(1000, max(1, int(params.get("limit", ["50"])[0])))
+                offset = max(0, int(params.get("offset", ["0"])[0]))
+            except (TypeError, ValueError):
+                return self.respond(400, {"error": "Pagination invalide."})
+            query = (params.get("q", [""])[0] or "").strip()[:120].lower()
+            record_type = (params.get("type", ["all"])[0] or "all").lower()
+            if record_type not in ("all", "email", "phone", "company"):
+                return self.respond(400, {"error": "Filtre invalide."})
+            where = []
+            values = []
+            if query:
+                where.append("(lower(coalesce(name,'')) || ' ' || lower(coalesce(company,'')) || ' ' || lower(coalesce(email,'')) || ' ' || lower(coalesce(phone,'')) || ' ' || lower(coalesce(website,'')) || ' ' || lower(coalesce(address,'')) || ' ' || lower(coalesce(source,''))) LIKE ?")
+                values.append("%" + query + "%")
+            if record_type == "email":
+                where.append("email IS NOT NULL AND email != ''")
+            elif record_type == "phone":
+                where.append("phone IS NOT NULL AND phone != ''")
+            elif record_type == "company":
+                where.append("(company IS NOT NULL AND company != '') OR (name IS NOT NULL AND name != '')")
+            clause = (" WHERE " + " AND ".join("(" + item + ")" for item in where)) if where else ""
+            with connect() as db:
+                total = db.execute("SELECT COUNT(*) n FROM records" + clause, values).fetchone()["n"]
+                rows = db.execute("SELECT id,name,company,email,phone,website,address,source,created_at FROM records" + clause + " ORDER BY id DESC LIMIT ? OFFSET ?", (*values, limit, offset)).fetchall()
+            return self.respond(200, {"records": [dict(r) for r in rows], "total": total, "limit": limit, "offset": offset})
         return self.respond(404, {"error":"Route introuvable."})
     def do_POST(self):
         path = urlparse(self.path).path
