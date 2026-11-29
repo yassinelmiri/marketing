@@ -49,7 +49,7 @@ async function createTaskDueReminders(auth: NotificationAuth) {
     .select('task_id')
     .eq('user_id', auth.userId)
 
-  const taskIds = (assignments ?? []).map((row) => Number(row.task_id))
+  const taskIds = [...new Set((assignments ?? []).map((row) => Number(row.task_id)).filter((id) => Number.isSafeInteger(id) && id > 0))]
   if (!taskIds.length) return
 
   const { data: tasks } = await auth.admin
