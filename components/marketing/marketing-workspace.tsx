@@ -17,7 +17,6 @@ import { NotificationBell } from './notification-bell'
 import { TasksView } from './tasks-view'
 import { ProspectionView } from './prospection-view'
 import { ScrapingView } from './scraping-view'
-import { CommandCenterView } from './command-center-view'
 
 import {
   type Campagne,
@@ -625,7 +624,6 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
                 className={`workspace-nav-item${active ? ' is-active' : ''}`}
                 onClick={() => {
                   setActiveView(item.key)
-                  if (item.key === 'command-center') void logWorkspaceActivity('page_view', 'Ouverture du centre de commandes', 'page', 'command-center')
                   setVisitedViews((current) => current.includes(item.key) ? current : [...current, item.key])
                   setMobileNavOpen(false)
                 }}
@@ -766,10 +764,6 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
 
           {visitedViews.includes('sms') && (
             <div hidden={activeView !== 'sms'}><SmsSenderView listes={listes} contactListCounts={contactListCounts} /></div>
-          )}
-
-          {visitedViews.includes('command-center') && (
-            <div hidden={activeView !== 'command-center'}><CommandCenterView /></div>
           )}
 
           {visitedViews.includes('admin-users') && (
