@@ -35,12 +35,23 @@ export async function GET(request: NextRequest) {
     const { data, error } = await query
     if (error) throw error
     const ids = (data ?? []).map((item) => Number(item.id))
-    const { data: events, error: eventsError } = ids.length ? await admin.from('email_campaign_events').select('campaign_id,recipient_email,event_type,target_url').in('campaign_id', ids).limit(5000) : { data: [], error: null }
+    const detailsRequested = request.nextUrl.searchParams.get('details') === '1'
+    const kind = detailsRequested ? request.nextUrl.searchParams.get('kind') || 'open' : null
+    const campaignById = new Map((data ?? []).map((item) => [Number(item.id), item]))
+    // Load only the event data required for this request. Sent/failed recipient
+    // details do not need tracking events; unread only needs open events.
+    const eventTypes = detailsRequested
+      ? kind === 'open' || kind === 'click' ? [kind] : kind === 'unread' ? ['open'] : []
+      : null
+    const eventQuery = ids.length
+      ? admin.from('email_campaign_events').select('campaign_id,recipient_email,event_type,target_url').in('campaign_id', ids)
+      : null
+    const { data: events, error: eventsError } = eventQuery
+      ? await (eventTypes ? eventQuery.in('event_type', eventTypes) : eventQuery).limit(5000)
+      : { data: [], error: null }
     if (eventsError) throw eventsError
 
-    if (request.nextUrl.searchParams.get('details') === '1') {
-      const kind = request.nextUrl.searchParams.get('kind') || 'open'
-      const campaignById = new Map((data ?? []).map((item) => [Number(item.id), item]))
+    if (detailsRequested) {
       if (kind === 'open' || kind === 'click') {
         const unique = new Map<string, { campaign_id: number; campaign_subject: string; recipient_email: string; event_type: string; target_url: string | null; created_at: null }>()
         for (const event of (events ?? []).filter((item) => item.event_type === kind && campaignById.has(Number(item.campaign_id)))) {
