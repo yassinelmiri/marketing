@@ -296,8 +296,16 @@
     gap: 10px;
   }
 
+  .workspace-root .workspace-sidebar {
+    z-index: 1001 !important;
+  }
+
   .workspace-root .workspace-sidebar-close {
+    position: relative;
+    z-index: 1002;
     display: inline-flex;
+    pointer-events: auto;
+    touch-action: manipulation;
     align-items: center;
     justify-content: center;
     flex: 0 0 40px;
