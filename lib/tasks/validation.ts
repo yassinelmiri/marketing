@@ -3,7 +3,7 @@ export function cleanTaskText(value: unknown, max: number): string {
 }
 
 export function isTaskDate(value: unknown): value is string {
-  return typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
 }
 
 export function normalizeTaskRecurrenceInterval(value: unknown): number {
