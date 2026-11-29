@@ -63,3 +63,12 @@
 @media(max-width:1050px){.scraping-mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.scraping-kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.scraping-job{grid-template-columns:1fr auto}.scraping-progress{grid-column:1/2}.scraping-job>small{grid-column:2}.scraping-job>button{grid-column:2;grid-row:1}}
 @media(max-width:700px){.scraping-hero{align-items:flex-start;flex-direction:column;padding:20px}.scraping-panel{padding:16px}.scraping-form-grid{grid-template-columns:1fr}.scraping-wide{grid-column:auto}.scraping-actions{align-items:stretch;flex-direction:column}.scraping-actions button{width:100%}.scraping-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.scraping-record-toolbar{align-items:stretch;flex-wrap:wrap}.scraping-record-toolbar>label{flex-basis:100%}.scraping-record-toolbar select{flex:1}.scraping-panel-heading{align-items:flex-start}}
 @media(max-width:420px){.scraping-mode-grid{grid-template-columns:1fr 1fr;gap:8px}.scraping-mode-card{padding:12px}.scraping-mode-card strong{font-size:11px}.scraping-mode-card small{font-size:10px}.scraping-kpi strong{font-size:21px}}
+
+.scraping-database-location{display:grid;gap:7px;padding:13px 15px;border:1px solid rgba(66,201,138,.2);border-radius:13px;background:rgba(66,201,138,.055)}
+.scraping-database-location>span{display:flex;align-items:center;gap:8px;color:#91dfb8;font-size:12px;font-weight:750}
+.scraping-database-location code{display:block;overflow-wrap:anywhere;color:#e5e5e5;font-size:11px}
+.scraping-database-location small{color:var(--ui-muted);font-size:10px}
+.scraping-export-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.scraping-export.secondary{border-color:var(--ui-border-strong);background:rgba(255,255,255,.045);color:#ddd}
+.scraping-form-grid>label>small{color:var(--ui-muted);font-size:10px;font-weight:400;line-height:1.5}
+@media(max-width:700px){.scraping-export-actions{width:100%}.scraping-export-actions button{flex:1}.scraping-panel-heading:has(.scraping-export-actions){align-items:flex-start;flex-direction:column}}
