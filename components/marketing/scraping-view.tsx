@@ -6,7 +6,7 @@ import { Activity, Building2, CheckCircle2, Download, Globe2, Loader2, Mail, Map
 type ScrapingMode = 'email' | 'phone' | 'website' | 'maps'
 type ScrapingJob = { id: string; mode: ScrapingMode; status: 'queued'|'running'|'completed'|'failed'; progress: number; found: number; error?: string; created_at: string; query?: string }
 type ScrapingRecord = { id: number; name?: string; email?: string; phone?: string; website?: string; address?: string; source?: string; company?: string; created_at?: string }
-type ScrapingStats = { total: number; emails: number; phones: number; companies: number; jobs: number; running: number; completed: number; failed: number }
+type ScrapingStats = { total: number; emails: number; phones: number; companies: number; jobs: number; running: number; queued: number; completed: number; failed: number }
 const AGENT = process.env.NEXT_PUBLIC_SCRAPING_AGENT_URL || 'http://127.0.0.1:8765'
 const modes: { id: ScrapingMode; title: string; description: string; icon: typeof Mail }[] = [
   { id: 'email', title: 'Scraping Email', description: 'Extraire les adresses e-mail publiques', icon: Mail },
@@ -14,7 +14,7 @@ const modes: { id: ScrapingMode; title: string; description: string; icon: typeo
   { id: 'website', title: 'Scraping de sites web', description: 'Analyser des pages et domaines fournis', icon: Globe2 },
   { id: 'maps', title: 'Google Maps', description: 'Rechercher des établissements via Google Places API', icon: MapPin },
 ]
-const emptyStats: ScrapingStats = { total: 0, emails: 0, phones: 0, companies: 0, jobs: 0, running: 0, completed: 0, failed: 0 }
+const emptyStats: ScrapingStats = { total: 0, emails: 0, phones: 0, companies: 0, jobs: 0, running: 0, queued: 0, completed: 0, failed: 0 }
 const statusLabels = { queued: 'En attente', running: 'En cours', completed: 'Terminée', failed: 'Échouée' }
 
 export function ScrapingView() {
@@ -98,11 +98,12 @@ export function ScrapingView() {
   }
 
   const kpis = [
-    { label: 'Données collectées', value: stats.total, icon: DatabaseIcon },
+    { label: 'Données collectées', value: stats.total, icon: Building2 },
     { label: 'E-mails récupérés', value: stats.emails, icon: Mail },
     { label: 'Téléphones récupérés', value: stats.phones, icon: Phone },
     { label: 'Entreprises trouvées', value: stats.companies, icon: Building2 },
     { label: 'Tâches effectuées', value: stats.jobs, icon: Activity },
+    { label: 'En attente', value: stats.queued, icon: Clock3 },
     { label: 'En cours', value: stats.running, icon: Loader2 },
     { label: 'Terminées', value: stats.completed, icon: CheckCircle2 },
     { label: 'Échouées', value: stats.failed, icon: XCircle },
@@ -151,5 +152,3 @@ export function ScrapingView() {
     <div className="scraping-kpi-grid">{kpis.map(item => { const Icon = item.icon; return <article className="scraping-kpi" key={item.label}><span><Icon size={18}/></span><small>{item.label}</small><strong>{item.value.toLocaleString('fr-FR')}</strong></article> })}</div>
   </section>
 }
-
-function DatabaseIcon(props: { size?: number }) { return <Building2 {...props}/> }
