@@ -190,7 +190,7 @@ export function DashboardView({
                 { label: 'Terminées', value: campaignStatusCounts.completed, color: 'green' },
                 { label: 'Brouillons', value: campaignStatusCounts.drafts, color: 'violet' },
                 { label: 'Archivées', value: campaignStatusCounts.archived, color: 'slate' },
-              ].map((item) => <div className="kpi-bar-row" key={item.label}><span>{item.label}</span><div><i className={item.color} style={{width: `${campagnes.length ? Math.max(3, item.value / campagnes.length * 100) : 0}%`}}/></div><strong>{item.value}</strong></div>)}
+              ].map((item) => <div className="kpi-bar-row" key={item.label}><span>{item.label}</span><div><i className={item.color} style={{width: `${campagnes.length ? Math.max(3, item.value / campagnes.length * 100) : 0}%`}}/></div><strong><AnimatedDashboardValue value={item.value}/></strong></div>)}
             </div>
           </article>
           <article className="kpi-main-panel kpi-alert-panel">
@@ -199,7 +199,7 @@ export function DashboardView({
               { label: 'Campagnes en brouillon', value: diagnostic.drafts, warning: diagnostic.drafts > 0 },
               { label: 'Tâches en retard', value: moduleStats.tasks.late, warning: moduleStats.tasks.late > 0 },
               { label: 'Échecs e-mail', value: moduleStats.email.failed, warning: moduleStats.email.failed > 0 },
-            ].map((item) => <div className="kpi-alert-row" key={item.label}><span className={item.warning ? 'warning' : 'ok'}/><span>{item.label}</span><strong>{item.value}</strong></div>)}
+            ].map((item) => <div className="kpi-alert-row" key={item.label}><span className={item.warning ? 'warning' : 'ok'}/><span>{item.label}</span><strong><AnimatedDashboardValue value={item.value}/></strong></div>)}
             <div className="kpi-alert-foot">{diagnostic.health >= 70 ? 'Votre organisation est globalement bien suivie.' : 'Consultez les alertes et recommandations pour améliorer le suivi.'}</div>
           </article>
           <article className="kpi-main-panel kpi-recent-panel" role="button" tabIndex={0} aria-label="Ouvrir les campagnes récentes" style={{ cursor: 'pointer' }} onClick={() => onNavigate('campagnes')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNavigate('campagnes') } }}>
