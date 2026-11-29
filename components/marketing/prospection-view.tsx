@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Activity, ArrowRight, CheckCircle2, Database, Filter, Loader2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
-import { buildProspectionFieldMapping, getProspectionFieldLabel, getSuggestedProspectionFields, PROSPECTION_CANONICAL_FIELDS, readProspectionField } from '@/lib/prospection/view-utils'
+import { ArrowRight, CheckCircle2, Database, Filter, Loader2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { buildProspectionFieldMapping, getProspectionFieldLabel, PROSPECTION_CANONICAL_FIELDS, readProspectionField } from '@/lib/prospection/view-utils'
 
 type FieldFilter = { id: number; field: string; operator: string; value: string }
 type SearchResult = { records: Record<string, unknown>[]; fields: string[]; total: number | null; totalPages: number | null; page: number; pageSize: number; rawCount?: number }
@@ -111,7 +111,6 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   }
 
   const preview = result?.records.slice(0, 8) ?? []
-  const suggested = getSuggestedProspectionFields(fields)
   return <section className="workspace-section prospection-page">
     <div className="prospection-panel" style={panel}>
       <header className="prospection-header" style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:14, flexWrap:'wrap', marginBottom:24 }}>
@@ -192,8 +191,6 @@ const stepTitle:CSSProperties={margin:0,fontSize:16,color:'#202a3d'}
 const infoBar:CSSProperties={display:'flex',alignItems:'center',gap:9,padding:'11px 13px',borderRadius:10,background:'#f7f8fc',color:'#586579',fontSize:12}
 const apiModes:CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,marginTop:12}
 const modeLabel:CSSProperties={display:'flex',flexDirection:'column',gap:6,color:'#536075',fontSize:12,fontWeight:650}
-const chips:CSSProperties={display:'flex',gap:7,flexWrap:'wrap',marginTop:12}
-const chip:CSSProperties={fontSize:11,padding:'5px 9px',borderRadius:20,background:'#f59e0b',color:'#674ac5'}
 const emptyFilter:CSSProperties={padding:18,border:'1px dashed #d8dce6',borderRadius:10,color:'#8791a2',fontSize:13,textAlign:'center'}
 const filterRow:CSSProperties={display:'grid',gridTemplateColumns:'minmax(150px,1.1fr) minmax(145px,.8fr) minmax(160px,1fr) 38px',gap:9,alignItems:'center'}
 const control:CSSProperties={width:'100%',minHeight:40,border:'1px solid #dfe3ec',borderRadius:9,padding:'8px 10px',color:'#202a3d',background:'#fff',fontSize:13}
