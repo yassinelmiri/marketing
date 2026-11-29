@@ -32,6 +32,7 @@ const TABLES = [
   'whatsapp_campaigns',
   'whatsapp_campaign_recipients',
   'prospection_leads',
+  'activity_logs',
 ] as const
 
 type Alert = { level: 'warning' | 'error'; title: string; detail: string }
