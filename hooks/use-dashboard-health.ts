@@ -106,7 +106,7 @@ export function useDashboardHealth(isAdmin: boolean, userId: number | string) {
       }
     }
 
-    void loadHealth()
+    if (!readSessionCache<CachedHealth>(cacheKey)) void loadHealth()
     const interval = window.setInterval(() => void loadHealth(), CACHE_TTL)
     return () => {
       active = false
