@@ -16,8 +16,8 @@ HOST = "127.0.0.1"
 PORT = int(os.environ.get("SCRAPING_AGENT_PORT", "8765"))
 ALLOWED_ORIGINS = set(x.strip() for x in os.environ.get("SCRAPING_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if x.strip())
 USER_AGENT = "AnntelMarketingLocalResearchBot/1.0 (+user-initiated public business data collection)"
-EMAIL_RE = re.compile(r"(?i)(?<![\\w.+-])[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+")
-PHONE_RE = re.compile(r"(?<!\\w)(?:\\+?\\d[\\d .()/-]{6,}\\d)(?!\\w)")
+EMAIL_RE = re.compile(r"(?i)(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+PHONE_RE = re.compile(r"(?<!\w)(?:\\+?\d[\d .()/-]{6,}\d)(?!\w)")
 EMAIL_BLACKLIST = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".css", ".js")
 queue = deque()
 queue_lock = threading.Lock()
@@ -99,7 +99,7 @@ def fetch_page(url):
     html = raw.decode(charset, errors="replace")
     parser = PageParser(); parser.feed(html)
     text = re.sub(r"<[^>]+>", " ", html)
-    text = re.sub(r"\\s+", " ", text)
+    text = re.sub(r"\s+", " ", text)
     return text, " ".join(parser.title_text).strip(), [urljoin(url, x) for x in parser.links]
 
 def save_record(job_id, **record):
@@ -118,7 +118,7 @@ def extract_from_url(job_id, url, fields, found):
     emails = set(EMAIL_RE.findall(text)) if fields.get("emails", True) else set()
     emails = {e for e in emails if not e.lower().endswith(EMAIL_BLACKLIST)}
     phones = set(PHONE_RE.findall(text)) if fields.get("phones", True) else set()
-    if emails or phones:
+    if emails or phones or fields.get("websites", False):
         save_record(job_id, name=title, company=title, email="; ".join(sorted(emails)) or None, phone="; ".join(sorted(phones)) or None, website=url, source=url)
         found[0] += 1
     return links
@@ -174,8 +174,8 @@ def worker():
             if job["mode"] in ("email", "phone", "website"):
                 if job["mode"] in ("email", "phone") and not payload.get("urls"):
                     raise ValueError("Ajoutez des URLs de sites publics à analyser. La découverte automatique de domaines n’est pas activée.")
-                if job["mode"] == "email": payload["fields"] = {"emails": True, "phones": False}
-                if job["mode"] == "phone": payload["fields"] = {"emails": False, "phones": True}
+                if job["mode"] == "email": payload["fields"] = {"emails": True, "phones": False, "websites": False}
+                if job["mode"] == "phone": payload["fields"] = {"emails": False, "phones": True, "websites": False}
                 count = run_website(job_id, payload)
             elif job["mode"] == "maps": count = run_maps(job_id, payload)
             else: raise ValueError("Mode de scraping inconnu.")
