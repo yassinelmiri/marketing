@@ -40,7 +40,7 @@ export function WhatsAppBotView() {
   const [nextDelaySeconds, setNextDelaySeconds] = useState(5)
   const [advanceCountdown, setAdvanceCountdown] = useState(false)
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
+  const [sending, setSending] = useState(false)
   const { savedCampaigns, loadingSaved, refreshSavedCampaigns } = useWhatsAppCampaigns(setError)
 
   useEffect(() => {
@@ -83,7 +83,36 @@ export function WhatsAppBotView() {
   const stats = campaignId && savedCounts ? savedCounts : localStats
   const progress = stats.total ? Math.round(((stats.sent + stats.failed + stats.skipped) / stats.total) * 100) : 0
   const completed = stats.total > 0 && stats.pending === 0
+  async function sendCurrentAutomatically() {
+    if (!current || !campaignId || paused || !consentConfirmed || !message.trim() || sending) return
+    setSending(true)
+    setError('')
+    try {
+      const personalized = message
+        .replaceAll('{nom}', current.name || '')
+        .replaceAll('{tel}', '+' + current.phone)
 
+      const res = await fetch('/api/whatsapp/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send',
+          phone: current.phone,
+          message: personalized,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Échec de l\'envoi.')
+
+      // بعد نجاح الإرسال، قم بتحديث الحالة مباشرة
+      await completeCurrent('sent')
+      setNotice('Message envoyé automatiquement.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Échec de l\'envoi.')
+    } finally {
+      setSending(false)
+    }
+  }
   async function importFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
@@ -513,7 +542,14 @@ export function WhatsAppBotView() {
               <div className="wa-current-label">DESTINATAIRE ACTUEL · {(savedPage - 1) * 50 + activeIndex + 1} / {stats.total}</div>
               <div className="wa-current-details"><div className="wa-contact-avatar">{(current.name || '+').charAt(0).toUpperCase()}</div><div><strong>{current.name || 'Contact sans nom'}</strong><span>+{current.phone}</span></div><span className={'wa-status wa-status-' + current.status}>{current.status === 'opened' ? 'Conversation ouverte' : 'En attente'}</span></div>
               <div className="wa-current-actions">
-                <button type="button" className="workspace-primary wa-action-button" disabled={paused || !campaignId || !consentConfirmed || !message.trim()} onClick={openCurrentChat}><ExternalLink /> Ouvrir la conversation</button>
+<button
+  type="button"
+  className="workspace-primary wa-action-button"
+  disabled={paused || !campaignId || !consentConfirmed || !message.trim() || sending}
+  onClick={sendCurrentAutomatically}
+>
+  {sending ? 'Envoi…' : 'Envoyer automatiquement'}
+</button>
                 <button type="button" className="wa-secondary-button" disabled={paused || current.status !== 'opened'} onClick={() => completeCurrent('sent')}><CheckCircle2 /> Envoyé</button>
                 <button type="button" className="wa-secondary-button" disabled={paused || current.status !== 'opened'} onClick={() => completeCurrent('failed')}><XCircle /> Échec</button>
                 <button type="button" className="wa-secondary-button" disabled={paused} onClick={() => completeCurrent('skipped')}><SkipForward /> Ignorer</button>

@@ -1,15 +1,15 @@
+// app/api/whatsapp/campaigns/route.ts
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getCasablancaDayStart } from '@/lib/dates/casablanca'
 import { sameOriginError } from '@/lib/api/request-security'
-
+const { getWhatsAppClient } = require('@/lib/whatsapp/client')
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 type CampaignStatus = 'draft' | 'in_progress' | 'paused' | 'completed'
 type RecipientStatus = 'pending' | 'opened' | 'sent' | 'failed' | 'skipped'
-
 
 async function authorize() {
   const session = await createClient()
@@ -17,17 +17,14 @@ async function authorize() {
   if (authError || !auth.user) {
     return { response: NextResponse.json({ error: 'Connexion requise.' }, { status: 401 }) }
   }
-
   const { data: profile, error } = await session
     .from('user_profiles')
     .select('id, role_id')
     .eq('auth_user_id', auth.user.id)
     .maybeSingle()
-
   if (error || !profile) {
     return { response: NextResponse.json({ error: 'Profil utilisateur introuvable.' }, { status: 403 }) }
   }
-
   if (Number(profile.role_id) !== 1) {
     const { data: allowed, error: permissionError } = await session.rpc('has_permission', {
       permission_code: 'whatsapp.access',
@@ -36,15 +33,12 @@ async function authorize() {
       return { response: NextResponse.json({ error: 'Accès WhatsApp refusé.' }, { status: 403 }) }
     }
   }
-
   try {
     return { admin: createAdminClient(), userId: Number(profile.id), isAdmin: Number(profile.role_id) === 1 } as const
   } catch {
     return { response: NextResponse.json({ error: 'Configuration serveur indisponible.' }, { status: 503 }) }
   }
 }
-
-
 
 function cleanText(value: unknown, max: number) {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
@@ -153,6 +147,25 @@ export async function POST(request: NextRequest) {
   try { body = await request.json() } catch {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
   }
+
+  // ===== إضافة جديدة: الإرسال التلقائي =====
+  if (body.action === 'send') {
+    const phone = cleanText(body.phone, 20).replace(/\D/g, '')
+    const message = cleanText(body.message, 10000)
+    if (!phone || !message) {
+      return NextResponse.json({ error: 'Numéro ou message manquant.' }, { status: 400 })
+    }
+    try {
+      const client = getWhatsAppClient()
+      const chatId = `${phone}@c.us`
+      await client.sendMessage(chatId, message)
+      return NextResponse.json({ success: true, sent_to: phone })
+    } catch (err) {
+      console.error('[whatsapp/send]', err)
+      return NextResponse.json({ error: 'Échec de l\'envoi WhatsApp.' }, { status: 500 })
+    }
+  }
+  // ===== نهاية الإضافة الجديدة =====
 
   const name = cleanText(body.name, 160)
   const message = cleanText(body.message, 10000)
