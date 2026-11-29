@@ -29,7 +29,7 @@ const aliasLabelByField = new Map(
 const suggestedFieldAliases = new Set(Object.values(PROSPECTION_FIELD_ALIASES).flat())
 
 export function getProspectionFieldLabel(field: string): string {
-  return aliasLabelByField.get(field.toLowerCase()) ?? field.replace(/[._-]/g, ' ').replace(/\\b\\w/g, letter => letter.toUpperCase())
+  return aliasLabelByField.get(field.toLowerCase()) ?? field.replace(/[._-]/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
 }
 
 export function readProspectionField(record: Record<string, unknown>, field: string): string {
