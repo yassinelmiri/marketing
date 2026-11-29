@@ -214,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
                 companies = db.execute("SELECT COUNT(*) n FROM records WHERE company IS NOT NULL AND company!=''").fetchone()["n"]
                 counts = {r["status"]:r["n"] for r in db.execute("SELECT status,COUNT(*) n FROM jobs GROUP BY status")}
                 jobs = sum(counts.values())
-            return self.respond(200, {"total":total,"emails":emails,"phones":phones,"companies":companies,"jobs":jobs,"running":counts.get("running",0),"completed":counts.get("completed",0),"failed":counts.get("failed",0)})
+            return self.respond(200, {"total":total,"emails":emails,"phones":phones,"companies":companies,"jobs":jobs,"running":counts.get("running",0),"queued":counts.get("queued",0),"completed":counts.get("completed",0),"failed":counts.get("failed",0)})
         if path.path == "/records":
             from urllib.parse import parse_qs
             limit = min(1000, max(1, int(parse_qs(path.query).get("limit",["500"])[0])))
