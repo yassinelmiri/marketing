@@ -137,13 +137,18 @@ export async function GET() {
     return NextResponse.json({ error: 'Chargement des affectations impossible.' }, { status: 500 })
   }
 
-  const memberIds = Array.from(new Set((assignments ?? []).map((assignment) => Number(assignment.user_id))))
   const visibleTaskIds = new Set<number>()
   if (!isAdmin) {
     for (const assignment of assignments ?? []) {
       if (Number(assignment.user_id) === profile.id) visibleTaskIds.add(Number(assignment.task_id))
     }
   }
+
+  // Only build member/assignee indexes from assignments that can be returned to this user.
+  const relevantAssignments = isAdmin
+    ? (assignments ?? [])
+    : (assignments ?? []).filter((assignment) => visibleTaskIds.has(Number(assignment.task_id)))
+  const memberIds = Array.from(new Set(relevantAssignments.map((assignment) => Number(assignment.user_id))))
   const { data: assignedProfiles } = !isAdmin && memberIds.length
     ? await admin.from('user_profiles').select('id,prenom,nom,email').in('id', memberIds)
     : { data: [] }
@@ -152,7 +157,7 @@ export async function GET() {
   const profileById = new Map((profiles ?? []).map((member) => [Number(member.id), member]))
   const assigneesByTask = new Map<number, number[]>()
 
-  for (const assignment of assignments ?? []) {
+  for (const assignment of relevantAssignments) {
     const taskId = Number(assignment.task_id)
     const list = assigneesByTask.get(taskId) ?? []
     list.push(Number(assignment.user_id))
