@@ -1,3 +1,3 @@
-2026/11/29-18:48:09.491 221c Reusing MANIFEST C:\Users\PC\Downloads\marketflow-main\.wwebjs_auth\session\Default\Sync Data\LevelDB/MANIFEST-000001
-2026/11/29-18:48:09.593 221c Recovering log #3
-2026/11/29-18:48:09.597 221c Reusing old log C:\Users\PC\Downloads\marketflow-main\.wwebjs_auth\session\Default\Sync Data\LevelDB/000003.log 
+2026/11/29-19:54:01.012 26b0 Reusing MANIFEST C:\Users\PC\Downloads\marketflow-main\.wwebjs_auth\session\Default\Sync Data\LevelDB/MANIFEST-000001
+2026/11/29-19:54:01.112 26b0 Recovering log #3
+2026/11/29-19:54:01.112 26b0 Reusing old log C:\Users\PC\Downloads\marketflow-main\.wwebjs_auth\session\Default\Sync Data\LevelDB/000003.log 
