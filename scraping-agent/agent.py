@@ -154,11 +154,21 @@ def run_maps(job_id, payload):
     req = Request("https://places.googleapis.com/v1/places:searchText", data=body, headers={"Content-Type":"application/json","X-Goog-Api-Key":key,"X-Goog-FieldMask":"places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.businessStatus"})
     with urlopen(req, timeout=25) as response: data = json.loads(response.read().decode())
     places = data.get("places", [])
+    fields = payload.get("fields") or {"emails": True, "phones": True}
+    found = [0]
     for index, place in enumerate(places):
         if job_id in cancelled: raise InterruptedError("Tâche annulée.")
-        save_record(job_id, name=(place.get("displayName") or {}).get("text"), company=(place.get("displayName") or {}).get("text"), phone=place.get("nationalPhoneNumber"), website=place.get("websiteUri"), address=place.get("formattedAddress"), source="Google Places API")
-        update_job(job_id, progress=int((index+1)/max(1,len(places))*100), found=index+1)
-    return len(places)
+        website = place.get("websiteUri")
+        name = (place.get("displayName") or {}).get("text")
+        save_record(job_id, name=name, company=name, phone=place.get("nationalPhoneNumber"), website=website, address=place.get("formattedAddress"), source="Google Places API")
+        found[0] += 1
+        if website and (fields.get("emails") or fields.get("phones")):
+            try:
+                extract_from_url(job_id, website, fields, found)
+            except Exception as exc:
+                print(f"[scraping] {website}: {exc}", flush=True)
+        update_job(job_id, progress=int((index+1)/max(1,len(places))*100), found=found[0])
+    return found[0]
 
 def worker():
     while True:
