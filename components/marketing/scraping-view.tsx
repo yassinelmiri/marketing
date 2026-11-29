@@ -135,7 +135,7 @@ export function ScrapingView() {
         <fieldset className="scraping-wide"><legend>Données à récupérer</legend><div className="scraping-checks"><label><input type="checkbox" checked={wantEmails} onChange={event => setWantEmails(event.target.checked)}/> E-mails</label><label><input type="checkbox" checked={wantPhones} onChange={event => setWantPhones(event.target.checked)}/> Téléphones</label><label><input type="checkbox" checked={wantWebsites} onChange={event => setWantWebsites(event.target.checked)}/> Sites web</label></div></fieldset>
         <label>Limite de pages / résultats<input type="number" min="1" max="500" value={maxPages} onChange={event => setMaxPages(Math.max(1, Math.min(500, Number(event.target.value) || 1)))}/></label>
       </div>
-      <div className="scraping-actions"><span>Les tâches sont ajoutées à une file locale et exécutées indépendamment de l’interface.</span><button type="button" disabled={!agentOnline || loading || (mode === 'website' && !urls.trim())} onClick={() => void launch()}>{loading ? <Loader2 size={16} className="scraping-spin"/> : <Play size={16}/>} Lancer le scraping</button></div>
+      <div className="scraping-actions"><span>Les tâches sont ajoutées à une file locale et exécutées indépendamment de l’interface.</span><button type="button" disabled={!agentOnline || loading || (mode !== 'maps' && !urls.trim())} onClick={() => void launch()}>{loading ? <Loader2 size={16} className="scraping-spin"/> : <Play size={16}/>} Lancer le scraping</button></div>
     </div>
 
     <div className="scraping-panel">
