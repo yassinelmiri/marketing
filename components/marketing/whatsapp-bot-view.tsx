@@ -399,14 +399,37 @@ export function WhatsAppBotView() {
         <div className="wa-crm-lists">
           <div className="wa-crm-heading"><Users aria-hidden="true" /><div><strong>Listes &amp; contacts CRM</strong><span>Sélectionnez directement une liste pour charger ses contacts dans WhatsApp</span></div><span className="wa-crm-total">{crmLists.length} liste(s)</span></div>
           {crmListsLoading ? <p className="wa-saved-empty">Chargement des listes CRM…</p> : crmLists.length === 0 ? <p className="wa-saved-empty">Aucune liste CRM accessible avec votre compte.</p> : (
-            <div className="wa-crm-list-grid">
-              {crmLists.map((list) => (
-                <button key={list.id} type="button" aria-pressed={selectedCrmListId === list.id} className={'wa-crm-list-card' + (selectedCrmListId === list.id ? ' is-selected' : '')} disabled={crmLoadingListId !== null} onClick={() => void loadCrmList(list.id, list.nom)}>
-                  <span className="wa-crm-list-icon"><Users aria-hidden="true" /></span>
-                  <span className="wa-crm-list-copy"><strong>{list.nom}</strong><small><span className="wa-crm-count">{Number(crmListCounts[list.id] ?? 0)}</span> contact(s)</small></span>
-                  <span className="wa-crm-list-action">{crmLoadingListId === list.id ? <><RefreshCw className="wa-crm-spin" /> Chargement</> : selectedCrmListId === list.id ? <><CheckCircle2 /> Sélectionnée</> : <>Utiliser <ExternalLink /></>}</span>
-                </button>
-              ))}
+            <div className="wa-crm-select-wrap">
+              <label className="wa-crm-select-label" htmlFor="wa-crm-list-select">Choisir une liste CRM</label>
+              <div className="wa-crm-select-control">
+                <Users aria-hidden="true" />
+                <select
+                  id="wa-crm-list-select"
+                  value={selectedCrmListId === null ? '' : String(selectedCrmListId)}
+                  disabled={crmLoadingListId !== null}
+                  onChange={(event) => {
+                    const listId = Number(event.target.value)
+                    const selectedList = crmLists.find((list) => list.id === listId)
+                    if (selectedList) void loadCrmList(selectedList.id, selectedList.nom)
+                    else setSelectedCrmListId(null)
+                  }}
+                >
+                  <option value="">Choisir une liste…</option>
+                  {crmLists.map((list) => (
+                    <option key={list.id} value={String(list.id)}>
+                      {list.nom} · {Number(crmListCounts[list.id] ?? 0)} contact(s)
+                    </option>
+                  ))}
+                </select>
+                {crmLoadingListId !== null && <RefreshCw className="wa-crm-select-spinner" aria-label="Chargement" />}
+              </div>
+              {selectedCrmListId !== null && (
+                <p className="wa-crm-selected-hint">
+                  {crmLoadingListId === selectedCrmListId
+                    ? 'Chargement des contacts…'
+                    : 'Liste sélectionnée · ' + Number(crmListCounts[selectedCrmListId] ?? 0) + ' contact(s)'}
+                </p>
+              )}
             </div>
           )}
         </div>
