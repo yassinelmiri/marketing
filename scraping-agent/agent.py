@@ -228,8 +228,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, {"total":total,"emails":emails,"phones":phones,"companies":companies,"jobs":jobs,"running":counts.get("running",0),"queued":counts.get("queued",0),"completed":counts.get("completed",0),"failed":counts.get("failed",0)})
         if path.path == "/records":
             from urllib.parse import parse_qs
-            limit = min(10000, max(1, int(parse_qs(path.query).get("limit",["500"])[0])))
-            with connect() as db: rows = db.execute("SELECT id,name,company,email,phone,website,address,source,created_at FROM records ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            params = parse_qs(path.query)
+            limit = min(10000, max(1, int(params.get("limit",["500"])[0])))
+            offset = max(0, int(params.get("offset",["0"])[0]))
+            with connect() as db: rows = db.execute("SELECT id,name,company,email,phone,website,address,source,created_at FROM records ORDER BY id DESC LIMIT ? OFFSET ?", (limit, offset)).fetchall()
             return self.respond(200, {"records":[dict(r) for r in rows]})
         return self.respond(404, {"error":"Route introuvable."})
     def do_POST(self):
