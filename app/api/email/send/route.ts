@@ -1,27 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import nodemailer from 'nodemailer'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sameOriginError } from '@/lib/api/request-security'
 import { authorizeEmailAccess } from '@/lib/api/email-auth'
-import { decryptSmtpPassword } from '@/lib/supabase/smtp-crypto'
 import { getCasablancaDayStart } from '@/lib/dates/casablanca'
-import { normalizeUniqueRecipients } from '@/lib/email/recipient-utils'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
-
-
-function getPublicOrigin(request: NextRequest) {
-  const configured = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL
-  const vercelHost = process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : ''
-  const candidate = (configured || vercelHost || request.nextUrl.origin).replace(/\/+$/, '')
-  try {
-    const parsed = new URL(candidate)
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.origin
-  } catch {}
-  return request.nextUrl.origin
-}
 
 
 export async function GET(request: NextRequest) {
@@ -121,158 +105,10 @@ export async function GET(request: NextRequest) {
   }
 }
 
+// Keep the legacy endpoint compatible, but always enqueue delivery.
+// The shared campaign endpoint validates access and writes durable recipient rows;
+// no SMTP work is performed inside this HTTP request.
 export async function POST(request: NextRequest) {
-  const origin = sameOriginError(request)
-  if (origin) return origin
-
-  let campaignId: number | null = null
-  let admin: ReturnType<typeof createAdminClient> | null = null
-  try {
-    const auth = await authorizeEmailAccess()
-    if ('response' in auth) return auth.response
-
-    admin = createAdminClient()
-    const body = await request.json()
-    const publicOrigin = getPublicOrigin(request)
-    const smtpId = Number(body.smtp_account_id)
-    const listeId = Number(body.liste_id)
-    const subject = String(body.subject ?? '').trim().slice(0, 250)
-    const message = String(body.message ?? '').trim().slice(0, 50000)
-    const replyTo = String(body.reply_to ?? '').trim().slice(0, 254)
-    const trackingOpens = body.tracking_opens !== false
-    const trackingClicks = body.tracking_clicks !== false
-    const batchSize = Math.min(100, Math.max(1, Number(body.batch_size) || 50))
-    const batchDelay = Math.min(3600, Math.max(0, Number(body.batch_delay_seconds) || 0))
-    const templateId = body.template_id ? Number(body.template_id) : null
-    if (!Number.isInteger(smtpId) || smtpId < 1 || !Number.isInteger(listeId) || listeId < 1 || !subject || !message) {
-      return NextResponse.json({ error: 'Choisissez un compte SMTP, une liste, un objet et un message.' }, { status: 400 })
-    }
-
-    const { data: smtp, error: smtpError } = await admin.from('smtp_accounts')
-      .select('id, name, email, host, port, secure, username, password_encrypted, from_name, is_active')
-      .eq('id', smtpId).eq('is_active', true).maybeSingle()
-    if (smtpError || !smtp) return NextResponse.json({ error: 'Compte SMTP introuvable ou désactivé.' }, { status: 404 })
-
-    const { data: liste, error: listeError } = await admin.from('listes')
-      .select('id, nom').eq('id', listeId).maybeSingle()
-    if (listeError || !liste) return NextResponse.json({ error: 'Liste introuvable.' }, { status: 404 })
-
-    const { data: links, error: linksError } = await admin.from('liste_contacts')
-      .select('contact_id').eq('liste_id', listeId)
-    if (linksError) throw linksError
-    const contactIds = Array.from(new Set((links ?? []).map((item) => Number(item.contact_id)).filter(Number.isFinite)))
-    if (!contactIds.length) return NextResponse.json({ error: 'Cette liste ne contient aucun contact.' }, { status: 400 })
-
-    const { data: contacts, error: contactsError } = await admin.from('contacts')
-      .select('email').in('id', contactIds)
-    if (contactsError) throw contactsError
-    let recipients = normalizeUniqueRecipients((contacts ?? []).map((contact) => contact.email))
-    if (!recipients.length) return NextResponse.json({ error: 'Aucune adresse e-mail valide dans cette liste.' }, { status: 400 })
-    const { data: suppressed, error: suppressedError } = await admin.from('email_unsubscribes').select('email')
-    if (suppressedError) throw suppressedError
-    const excluded = new Set((suppressed ?? []).map((item) => String(item.email).toLowerCase()))
-    recipients = recipients.filter((email) => !excluded.has(email))
-    if (!recipients.length) return NextResponse.json({ error: 'Tous les destinataires sont désabonnés ou exclus.' }, { status: 400 })
-    if (recipients.length > 5000) return NextResponse.json({ error: 'Limite de 5 000 destinataires par campagne. Divisez votre liste en plusieurs campagnes.' }, { status: 400 })
-
-    const { data: campaign, error: insertError } = await admin.from('email_campaigns').insert({
-      smtp_account_id: smtp.id,
-      liste_id: liste.id,
-      created_by: auth.profile.id,
-      created_by_name: String((auth.profile as Record<string, unknown>).full_name || (auth.profile as Record<string, unknown>).name || (auth.profile as Record<string, unknown>).nom_complet || [(auth.profile as Record<string, unknown>).prenom, (auth.profile as Record<string, unknown>).nom].filter(Boolean).join(' ') || auth.user.user_metadata?.full_name || auth.user.user_metadata?.name || auth.user.email || 'Utilisateur'),
-      sender_email: smtp.email,
-      sender_name: smtp.from_name || smtp.name,
-      liste_nom: liste.nom,
-      subject,
-      message,
-      reply_to: replyTo || null,
-      template_id: templateId,
-      tracking_opens: trackingOpens,
-      tracking_clicks: trackingClicks,
-      batch_size: batchSize,
-      batch_delay_seconds: batchDelay,
-      recipients,
-      total_recipients: recipients.length,
-      status: 'pending',
-    }).select('id').single()
-    if (insertError) throw insertError
-    campaignId = Number(campaign.id)
-
-    const transporter = nodemailer.createTransport({
-      host: smtp.host,
-      port: Number(smtp.port),
-      secure: Boolean(smtp.secure),
-      auth: { user: smtp.username, pass: decryptSmtpPassword(smtp.password_encrypted) },
-      connectionTimeout: 15000,
-      greetingTimeout: 15000,
-      socketTimeout: 30000,
-    })
-
-    let sent = 0
-    const failures: string[] = []
-    try {
-      await transporter.verify()
-      for (let offset = 0; offset < recipients.length; offset += batchSize) {
-        const batch = recipients.slice(offset, offset + batchSize)
-        for (const recipient of batch) {
-          try {
-            const pixel = trackingOpens ? '<img src="' + publicOrigin + '/api/email/track/open?campaign=' + campaignId + '&email=' + encodeURIComponent(recipient) + '" width="1" height="1" alt="" style="display:none" />' : ''
-            const { data: unsubscribeToken, error: tokenError } = await admin.from('email_unsubscribe_tokens').upsert({ email: recipient, campaign_id: campaignId }, { onConflict: 'email,campaign_id' }).select('token').single()
-            if (tokenError) throw tokenError
-            const unsubscribeLink = publicOrigin + '/api/email/unsubscribe/' + unsubscribeToken.token
-            let html = /<[a-z][\s\S]*?>/i.test(message) ? message : message.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch] ?? ch)).replace(/\n/g, '<br>')
-            if (trackingClicks) html = html.replace(/href=[\"'](https?:\/\/[^\"']+)[\"']/gi, (_match, url) => 'href="' + publicOrigin + '/api/email/track/click?campaign=' + campaignId + '&email=' + encodeURIComponent(recipient) + '&url=' + encodeURIComponent(url) + '"')
-            const mailOptions = {
-              from: { name: smtp.from_name || smtp.name, address: smtp.email },
-              to: recipient,
-              ...(replyTo ? { replyTo } : {}),
-              subject,
-              headers: {
-                'List-Unsubscribe': '<' + unsubscribeLink + '>',
-                'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-              },
-              html: '<div>' + html + '</div>' + '<p style="font-size:12px;color:#666;margin-top:24px"><a href="' + unsubscribeLink + '">Se désabonner</a></p>' + pixel,
-              text: message.replace(/<[^>]*>/g, ' ') + '\n\nSe désabonner : ' + unsubscribeLink,
-            }
-            await transporter.sendMail(mailOptions)
-            sent += 1
-          } catch (error) { console.error('[email/send] delivery failed:', error); failures.push(recipient) }
-        }
-        if (offset + batchSize < recipients.length && batchDelay > 0) await new Promise((resolve) => setTimeout(resolve, batchDelay * 1000))
-      }
-    } finally {
-      transporter.close()
-    }
-
-    const status = sent === recipients.length ? 'sent' : sent > 0 ? 'partial' : 'failed'
-    const { error: updateError } = await admin.from('email_campaigns').update({
-      sent_count: sent,
-      failed_count: failures.length,
-      failed_recipients: failures,
-      status,
-      sent_at: new Date().toISOString(),
-    }).eq('id', campaignId)
-    if (updateError) throw updateError
-
-    return NextResponse.json({
-      success: true,
-      campaignId,
-      sender: smtp.email,
-      total: recipients.length,
-      sent,
-      failed: failures.length,
-      failedRecipients: failures.slice(0, 20),
-      message: `Envoi terminé : ${sent}/${recipients.length} e-mail(s) envoyé(s). Historique enregistré.`,
-    })
-  } catch (error) {
-    console.error('[email/send] failed:', error)
-    if (campaignId !== null && admin) {
-      await admin.from('email_campaigns').update({ status: 'failed' }).eq('id', campaignId)
-    }
-    const message = error instanceof Error ? error.message : ''
-    const safeMessage = /Invalid login|authentication|credentials/i.test(message)
-      ? 'Authentification SMTP refusée. Vérifiez l’adresse et le mot de passe SMTP.'
-      : 'Échec de l’envoi. Vérifiez les paramètres SMTP et réessayez.'
-    return NextResponse.json({ error: safeMessage }, { status: 500 })
-  }
+  const { POST: enqueueCampaign } = await import('@/app/api/email/campaigns/route')
+  return enqueueCampaign(request)
 }
