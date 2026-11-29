@@ -1,5 +1,6 @@
 import type { EmailCampaign, EmailTemplate, EmailUnsubscribe, SmtpAccount } from '@/lib/email/types'
 import { normalizeTemplate } from '@/lib/email/view-utils'
+import { readSessionCache, writeSessionCache, removeSessionCache } from '@/lib/session-cache'
 
 type ApiResponse = {
   accounts?: SmtpAccount[]
@@ -15,12 +16,8 @@ export type EmailSenderData = {
   unsubscribes: EmailUnsubscribe[]
 }
 
-const EMAIL_DATA_ENDPOINTS = [
-  '/api/email/smtp-accounts',
-  '/api/email/send',
-  '/api/email/templates',
-  '/api/email/unsubscribes',
-] as const
+const STATIC_DATA_TTL = 5 * 60 * 1000
+const staticCacheKey = (userId: number) => `${userId}:email:static-data`
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { cache: 'no-store' })
@@ -31,16 +28,42 @@ async function fetchJson<T>(url: string): Promise<T> {
   return data as T
 }
 
-/** Load the independent email workspace resources concurrently. */
-export async function loadEmailSenderData(): Promise<EmailSenderData> {
-  const responses = await Promise.all(EMAIL_DATA_ENDPOINTS.map((endpoint) => fetchJson<ApiResponse>(endpoint)))
+/**
+ * SMTP metadata (never credentials) and reusable templates are cached per user
+ * for five minutes. Campaign progress and unsubscribe addresses are always fresh.
+ */
+export async function loadEmailSenderData(userId: number): Promise<EmailSenderData> {
+  const cachedStatic = readSessionCache<{ accounts: SmtpAccount[]; templates: EmailTemplate[] }>(staticCacheKey(userId))
+
+  const staticPromise = cachedStatic
+    ? Promise.resolve(cachedStatic)
+    : Promise.all([
+        fetchJson<ApiResponse>('/api/email/smtp-accounts'),
+        fetchJson<ApiResponse>('/api/email/templates'),
+      ]).then(([accountsResponse, templatesResponse]) => {
+        const value = {
+          accounts: accountsResponse.accounts ?? [],
+          templates: Array.isArray(templatesResponse.templates)
+            ? templatesResponse.templates.map(normalizeTemplate)
+            : [],
+        }
+        writeSessionCache(staticCacheKey(userId), value, STATIC_DATA_TTL)
+        return value
+      })
+
+  const [staticData, campaignsResponse, unsubscribesResponse] = await Promise.all([
+    staticPromise,
+    fetchJson<ApiResponse>('/api/email/send'),
+    fetchJson<ApiResponse>('/api/email/unsubscribes'),
+  ])
 
   return {
-    accounts: responses[0].accounts ?? [],
-    campaigns: responses[1].campaigns ?? [],
-    templates: Array.isArray(responses[2].templates)
-      ? responses[2].templates.map(normalizeTemplate)
-      : [],
-    unsubscribes: responses[3].unsubscribes ?? [],
+    ...staticData,
+    campaigns: campaignsResponse.campaigns ?? [],
+    unsubscribes: unsubscribesResponse.unsubscribes ?? [],
   }
+}
+
+export function invalidateEmailStaticCache(userId: number): void {
+  removeSessionCache(staticCacheKey(userId))
 }
