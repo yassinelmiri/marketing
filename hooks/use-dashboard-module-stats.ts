@@ -30,6 +30,7 @@ export function useDashboardModuleStats(isAdmin: boolean, userId: number | strin
     let active = true
     let pending = 0
     let failures = 0
+    let inFlight = false
     const latest = { ...moduleStats }
 
     const persist = () => {
@@ -64,11 +65,16 @@ export function useDashboardModuleStats(isAdmin: boolean, userId: number | strin
         failures++
       } finally {
         pending--
-        if (pending === 0) persist()
+        if (pending === 0) {
+          inFlight = false
+          persist()
+        }
       }
     }
 
     const loadModules = () => {
+      if (inFlight) return
+      inFlight = true
       failures = 0
       pending = 3
       void loadOne('/api/email/send', 'email')
