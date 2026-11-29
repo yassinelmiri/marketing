@@ -26,7 +26,7 @@ export const NAV_ITEMS: NavigationItem[] = [
   { key: 'campagnes', label: 'Campagnes', icon: BarChart3 },
   { key: 'prospection', label: 'Prospection', icon: Search },
   { key: 'listes', label: 'Listes & contacts', icon: Users },
-  { key: 'scraping', label: 'Scrapping', icon: Globe },
+  { key: 'scraping', label: 'Scraping', icon: Globe },
   { key: 'tasks', label: 'Gestion des tâches', icon: ListTodo },
   { key: 'whatsapp', label: 'Campagnes WhatsApp', icon: MessageCircle },
   { key: 'email', label: 'E-mail', icon: Mail },
@@ -53,8 +53,8 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
     subtitle: 'Ajoutez des contacts, classez-les dans des listes et retrouvez facilement leurs informations.',
   },
   scraping: {
-    title: 'Scrapping',
-    subtitle: 'Collecte et organisation de données web — bientôt disponible.',
+    title: 'Scraping',
+    subtitle: 'Collectez, suivez et exportez des données publiques avec un traitement local asynchrone.',
   },
   tasks: {
     title: 'Gestion des tâches',
