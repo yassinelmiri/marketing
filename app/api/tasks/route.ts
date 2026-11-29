@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sameOriginError } from '@/lib/api/request-security'
 import { getNextRecurringDueDate } from '@/lib/tasks/recurrence'
+import { cleanTaskText, isTaskDate, normalizeTaskAssigneeIds, normalizeTaskRecurrenceInterval } from '@/lib/tasks/validation'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -55,7 +56,7 @@ async function createNextOccurrence(admin: ReturnType<typeof createAdminClient>,
   const { data: task, error: taskError } = await admin.from('tasks').select('*').eq('id', taskId).maybeSingle()
   if (taskError || !task || task.recurrence_frequency === 'none' || !task.due_date) return
 
-  const interval = Math.max(1, Math.min(365, Number(task.recurrence_interval) || 1))
+  const interval = normalizeTaskRecurrenceInterval(task.recurrence_interval)
   const nextDueDate = getNextRecurringDueDate(
     String(task.due_date),
     task.recurrence_frequency,
@@ -107,11 +108,6 @@ async function createNextOccurrence(admin: ReturnType<typeof createAdminClient>,
   })))
 }
 
-function cleanText(value: unknown, max: number) {
-  return typeof value === 'string' ? value.trim().slice(0, max) : ''
-}
-
-
 
 export async function GET() {
   const result = await access()
@@ -141,13 +137,18 @@ export async function GET() {
     return NextResponse.json({ error: 'Chargement des affectations impossible.' }, { status: 500 })
   }
 
-  const memberIds = Array.from(new Set((assignments ?? []).map((assignment) => Number(assignment.user_id))))
   const visibleTaskIds = new Set<number>()
   if (!isAdmin) {
     for (const assignment of assignments ?? []) {
       if (Number(assignment.user_id) === profile.id) visibleTaskIds.add(Number(assignment.task_id))
     }
   }
+
+  // Only build member/assignee indexes from assignments that can be returned to this user.
+  const relevantAssignments = isAdmin
+    ? (assignments ?? [])
+    : (assignments ?? []).filter((assignment) => visibleTaskIds.has(Number(assignment.task_id)))
+  const memberIds = Array.from(new Set(relevantAssignments.map((assignment) => Number(assignment.user_id))))
   const { data: assignedProfiles } = !isAdmin && memberIds.length
     ? await admin.from('user_profiles').select('id,prenom,nom,email').in('id', memberIds)
     : { data: [] }
@@ -156,7 +157,7 @@ export async function GET() {
   const profileById = new Map((profiles ?? []).map((member) => [Number(member.id), member]))
   const assigneesByTask = new Map<number, number[]>()
 
-  for (const assignment of assignments ?? []) {
+  for (const assignment of relevantAssignments) {
     const taskId = Number(assignment.task_id)
     const list = assigneesByTask.get(taskId) ?? []
     list.push(Number(assignment.user_id))
@@ -198,18 +199,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
   }
 
-  const title = cleanText(body.title, 160)
-  const description = cleanText(body.description, 5000)
+  const title = cleanTaskText(body.title, 160)
+  const description = cleanTaskText(body.description, 5000)
   const priority = body.priority
   const status = body.status
   const dueDate =
-    typeof body.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.due_date) ? body.due_date : null
+    isTaskDate(body.due_date) ? body.due_date : null
   const recurrenceFrequency = body.recurrence_frequency ?? 'none'
-  const recurrenceInterval = Math.max(1, Math.min(365, Number(body.recurrence_interval) || 1))
-  const recurrenceUntil = typeof body.recurrence_until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.recurrence_until) ? body.recurrence_until : null
-  const assigneeIds = Array.isArray(body.assignee_ids)
-    ? [...new Set(body.assignee_ids.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))]
-    : []
+  const recurrenceInterval = normalizeTaskRecurrenceInterval(body.recurrence_interval)
+  const recurrenceUntil = isTaskDate(body.recurrence_until) ? body.recurrence_until : null
+  const assigneeIds = normalizeTaskAssigneeIds(body.assignee_ids)
 
   if (!title) return NextResponse.json({ error: 'Le titre de la tâche est obligatoire.' }, { status: 400 })
   if (!validPriority(priority) || !validStatus(status) || !validRecurrence(recurrenceFrequency)) {
@@ -335,20 +334,18 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true })
   }
 
-  const title = cleanText(body.title, 160)
-  const description = cleanText(body.description, 5000)
+  const title = cleanTaskText(body.title, 160)
+  const description = cleanTaskText(body.description, 5000)
   const recurrenceFrequency = body.recurrence_frequency ?? task.recurrence_frequency ?? 'none'
-  const recurrenceInterval = Math.max(1, Math.min(365, Number(body.recurrence_interval ?? task.recurrence_interval) || 1))
-  const recurrenceUntil = typeof body.recurrence_until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.recurrence_until) ? body.recurrence_until : body.recurrence_until === null ? null : (task.recurrence_until ?? null)
+  const recurrenceInterval = normalizeTaskRecurrenceInterval(body.recurrence_interval ?? task.recurrence_interval)
+  const recurrenceUntil = isTaskDate(body.recurrence_until) ? body.recurrence_until : body.recurrence_until === null ? null : (task.recurrence_until ?? null)
   if (!title || !validPriority(body.priority) || !validStatus(body.status) || !validRecurrence(recurrenceFrequency)) {
     return NextResponse.json({ error: 'Titre, priorité ou statut invalide.' }, { status: 400 })
   }
 
   const dueDate =
-    typeof body.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.due_date) ? body.due_date : null
-  const assigneeIds = Array.isArray(body.assignee_ids)
-    ? [...new Set(body.assignee_ids.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0))]
-    : []
+    isTaskDate(body.due_date) ? body.due_date : null
+  const assigneeIds = normalizeTaskAssigneeIds(body.assignee_ids)
 
   if (recurrenceFrequency !== 'none' && !dueDate) return NextResponse.json({ error: 'Une date limite est obligatoire pour une tâche répétitive.' }, { status: 400 })
   if (recurrenceUntil && dueDate && recurrenceUntil < dueDate) return NextResponse.json({ error: 'La date de fin doit être après la première échéance.' }, { status: 400 })

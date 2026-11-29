@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Activity, ArrowRight, CheckCircle2, Database, Filter, Loader2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Database, Filter, Loader2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { buildProspectionFieldMapping, getProspectionFieldLabel, PROSPECTION_CANONICAL_FIELDS, readProspectionField } from '@/lib/prospection/view-utils'
 
 type FieldFilter = { id: number; field: string; operator: string; value: string }
 type SearchResult = { records: Record<string, unknown>[]; fields: string[]; total: number | null; totalPages: number | null; page: number; pageSize: number; rawCount?: number }
@@ -10,33 +11,6 @@ const operators = [
   { value: 'starts_with', label: 'Commence par' }, { value: 'gt', label: 'Supérieur à' },
   { value: 'gte', label: 'Supérieur ou égal' }, { value: 'lt', label: 'Inférieur à' }, { value: 'lte', label: 'Inférieur ou égal' },
 ]
-const aliases: Record<string, string[]> = {
-  'E-mail': ['email', 'e-mail', 'mail'], 'Téléphone': ['phone', 'telephone', 'tel', 'mobile', 'phone_number'],
-  'Âge': ['age'], 'Ville': ['city', 'ville', 'locality'], 'Pays': ['country', 'pays'],
-  'Code postal': ['postal_code', 'postcode', 'zip', 'zipcode', 'code_postal'],
-  'Nom': ['name', 'nom', 'full_name', 'fullname'], 'Prénom': ['first_name', 'firstname', 'prenom'],
-  'Entreprise': ['company', 'company_name', 'organisation', 'organization'],
-}
-const aliasLabelByField = new Map(Object.entries(aliases).flatMap(([label, names]) => names.map(name => [name, label] as const)))
-const fieldLabel = (field: string) => aliasLabelByField.get(field.toLowerCase()) ?? field.replace(/[._-]/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
-const readField = (record: Record<string, unknown>, field: string) => {
-  const value = field.split('.').reduce<unknown>((current, key) => current && typeof current === 'object' ? (current as Record<string, unknown>)[key] : undefined, record)
-  return value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)
-}
-const fieldAliases = Object.values(aliases).flat()
-const canonicalFields = [
-  { key: 'name', label: 'Nom complet', aliases: ['name','nom','full_name','fullname'] },
-  { key: 'firstName', label: 'Prénom', aliases: ['first_name','firstname','prenom','given_name'] },
-  { key: 'lastName', label: 'Nom', aliases: ['last_name','lastname','surname','family_name'] },
-  { key: 'email', label: 'E-mail', aliases: ['email','e-mail','mail'] },
-  { key: 'phone', label: 'Téléphone', aliases: ['phone','telephone','tel','mobile','phone_number'] },
-  { key: 'age', label: 'Âge', aliases: ['age'] },
-  { key: 'city', label: 'Ville', aliases: ['city','ville','locality'] },
-  { key: 'country', label: 'Pays', aliases: ['country','pays'] },
-  { key: 'postalCode', label: 'Code postal', aliases: ['postal_code','postcode','zip','zipcode','code_postal'] },
-  { key: 'address', label: 'Adresse', aliases: ['address','street','adresse'] },
-]
-
 export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<void> }) {
   const [fields, setFields] = useState<string[]>([])
   const [filters, setFilters] = useState<FieldFilter[]>([])
@@ -63,8 +37,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
       if (!response.ok) throw new Error(data.error || 'Impossible de découvrir les champs de cette API.')
       const detected = Array.isArray(data.fields) ? data.fields as string[] : []
       setFields(detected)
-      const detectedByLowercase = new Map(detected.map(field => [field.toLowerCase(), field]))
-      setMapping(current => Object.keys(current).length ? current : Object.fromEntries(canonicalFields.map(item => [item.key, item.aliases.map(alias => detectedByLowercase.get(alias)).find(Boolean) ?? ''])))
+      setMapping(current => Object.keys(current).length ? current : buildProspectionFieldMapping(detected))
       if (!detected.length) throw new Error('Aucun champ détecté. Vérifiez l’URL et le format JSON de l’API.')
     } catch (err) { setError(err instanceof Error ? err.message : 'Erreur de connexion.') }
     finally { setLoadingFields(false) }
@@ -126,7 +99,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
     try {
       const response = await fetch('/api/prospection', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'save-list', name: listName.trim(), description: listDescription, mapping, target: activeFilters.map(filter => `${fieldLabel(filter.field)} ${filter.operator} ${filter.value}`).join(' · '), records: result.records }),
+        body: JSON.stringify({ action: 'save-list', name: listName.trim(), description: listDescription, mapping, target: activeFilters.map(filter => `${getProspectionFieldLabel(filter.field)} ${filter.operator} ${filter.value}`).join(' · '), records: result.records }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Impossible de sauvegarder la liste.')
@@ -138,7 +111,6 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   }
 
   const preview = result?.records.slice(0, 8) ?? []
-  const suggested = fields.filter(field => fieldAliases.includes(field.toLowerCase()))
   return <section className="workspace-section prospection-page">
     <div className="prospection-panel" style={panel}>
       <header className="prospection-header" style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:14, flexWrap:'wrap', marginBottom:24 }}>
@@ -158,7 +130,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', margin:'18px 0 10px', gap:10 }}><strong style={{fontSize:14,color:'#344054'}}>Filtres de recherche</strong><button type="button" style={secondary} disabled={!fields.length || filters.length>=15} onClick={addFilter}><Plus size={15}/> Ajouter un critère</button></div>
       {filters.length === 0 ? <div style={emptyFilter}>Aucun critère ajouté. Vous pouvez lancer une recherche sans filtre ou ajouter des caractéristiques.</div> : <div style={{display:'grid',gap:10}}>
         {filters.map(filter=><div key={filter.id} style={filterRow}>
-          <select aria-label="Champ" style={control} value={filter.field} onChange={event=>updateFilter(filter.id,{field:event.target.value})}>{fields.map(field=><option key={field} value={field}>{fieldLabel(field)} — {field}</option>)}</select>
+          <select aria-label="Champ" style={control} value={filter.field} onChange={event=>updateFilter(filter.id,{field:event.target.value})}>{fields.map(field=><option key={field} value={field}>{getProspectionFieldLabel(field)} — {field}</option>)}</select>
           <select aria-label="Opérateur" style={control} value={filter.operator} onChange={event=>updateFilter(filter.id,{operator:event.target.value})}>{operators.map(op=><option key={op.value} value={op.value}>{op.label}</option>)}</select>
           <input aria-label="Valeur" style={control} value={filter.value} placeholder="Valeur recherchée" onChange={event=>updateFilter(filter.id,{value:event.target.value})}/>
           <button type="button" style={iconButton} onClick={()=>removeFilter(filter.id)} aria-label="Supprimer le critère"><Trash2 size={16}/></button>
@@ -190,11 +162,11 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
         <div className="prospection-mapping-panel" style={mappingPanel}>
           <strong style={{fontSize:13,color:'#344054'}}>Correspondance des champs de contacts</strong>
           <p style={sub}>Associez les champs de l’API aux champs de votre base. Les correspondances automatiques peuvent être modifiées.</p>
-          <div style={mappingGrid}>{canonicalFields.map(item=><label key={item.key} style={fieldLabelStyle}>{item.label}<select style={control} value={mapping[item.key] ?? ''} onChange={event=>setMapping(current=>({...current,[item.key]:event.target.value}))}><option value="">Non disponible / ignorer</option>{result.fields.map(field=><option key={field} value={field}>{field}</option>)}</select></label>)}</div>
+          <div style={mappingGrid}>{PROSPECTION_CANONICAL_FIELDS.map(item=><label key={item.key} style={fieldLabelStyle}>{item.label}<select style={control} value={mapping[item.key] ?? ''} onChange={event=>setMapping(current=>({...current,[item.key]:event.target.value}))}><option value="">Non disponible / ignorer</option>{result.fields.map(field=><option key={field} value={field}>{field}</option>)}</select></label>)}</div>
         </div>
         <div className="prospection-preview-table" style={{overflowX:'auto',border:'1px solid #e7eaf0',borderRadius:12,marginTop:16}}>
-          <table style={{width:'100%',borderCollapse:'collapse',minWidth:680}}><thead><tr style={{background:'#f8f9fc',textAlign:'left'}}>{result.fields.slice(0,7).map(field=><th key={field} style={th}>{fieldLabel(field)}</th>)}</tr></thead>
-          <tbody>{preview.map((record,index)=><tr key={String(record.id??record.email??index)} style={{borderTop:'1px solid #edf0f5'}}>{result.fields.slice(0,7).map(field=><td key={field} style={td}>{readField(record,field)||'—'}</td>)}</tr>)}</tbody></table>
+          <table style={{width:'100%',borderCollapse:'collapse',minWidth:680}}><thead><tr style={{background:'#f8f9fc',textAlign:'left'}}>{result.fields.slice(0,7).map(field=><th key={field} style={th}>{getProspectionFieldLabel(field)}</th>)}</tr></thead>
+          <tbody>{preview.map((record,index)=><tr key={String(record.id??record.email??index)} style={{borderTop:'1px solid #edf0f5'}}>{result.fields.slice(0,7).map(field=><td key={field} style={td}>{readProspectionField(record,field)||'—'}</td>)}</tr>)}</tbody></table>
         </div>
         <p style={{fontSize:12,color:'#7b8494',marginTop:8}}>Aperçu de {preview.length} ligne(s) sur {result.records.length.toLocaleString('fr-FR')}.</p>
 
@@ -219,8 +191,6 @@ const stepTitle:CSSProperties={margin:0,fontSize:16,color:'#202a3d'}
 const infoBar:CSSProperties={display:'flex',alignItems:'center',gap:9,padding:'11px 13px',borderRadius:10,background:'#f7f8fc',color:'#586579',fontSize:12}
 const apiModes:CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,marginTop:12}
 const modeLabel:CSSProperties={display:'flex',flexDirection:'column',gap:6,color:'#536075',fontSize:12,fontWeight:650}
-const chips:CSSProperties={display:'flex',gap:7,flexWrap:'wrap',marginTop:12}
-const chip:CSSProperties={fontSize:11,padding:'5px 9px',borderRadius:20,background:'#f59e0b',color:'#674ac5'}
 const emptyFilter:CSSProperties={padding:18,border:'1px dashed #d8dce6',borderRadius:10,color:'#8791a2',fontSize:13,textAlign:'center'}
 const filterRow:CSSProperties={display:'grid',gridTemplateColumns:'minmax(150px,1.1fr) minmax(145px,.8fr) minmax(160px,1fr) 38px',gap:9,alignItems:'center'}
 const control:CSSProperties={width:'100%',minHeight:40,border:'1px solid #dfe3ec',borderRadius:9,padding:'8px 10px',color:'#202a3d',background:'#fff',fontSize:13}

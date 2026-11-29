@@ -74,8 +74,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Campagne introuvable.' }, { status: 404 })
     }
 
-    const page = Math.max(1, Number(request.nextUrl.searchParams.get('page')) || 1)
-    const pageSize = Math.max(10, Math.min(100, Number(request.nextUrl.searchParams.get('pageSize')) || 50))
+    const page = Math.max(1, Math.min(100000, Math.floor(Number(request.nextUrl.searchParams.get('page')) || 1)))
+    const pageSize = Math.max(10, Math.min(100, Math.floor(Number(request.nextUrl.searchParams.get('pageSize')) || 50)))
     const [{ data: recipients, count, error: recipientsError }, ...statusResults] = await Promise.all([
       auth.admin.from('whatsapp_campaign_recipients')
         .select('id,contact_name,phone,status', { count: 'exact' })
@@ -289,14 +289,13 @@ export async function PATCH(request: NextRequest) {
     })
     if (logError) console.error('[whatsapp/campaigns] activity log failed:', logError.message)
 
-    const [{ count: pendingCount, error: pendingError }, ...statusCounts] = await Promise.all([
-      auth.admin.from('whatsapp_campaign_recipients').select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).in('status', ['pending','opened']),
-      ...(['sent','failed','skipped','pending','opened'] as const).map((item) =>
+    const statusCounts = await Promise.all(
+      (['sent','failed','skipped','pending','opened'] as const).map((item) =>
         auth.admin.from('whatsapp_campaign_recipients').select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('status', item)
       ),
-    ])
-    if (pendingError || statusCounts.some((item) => item.error)) return NextResponse.json({ error: 'Actualisation du suivi impossible.' }, { status: 500 })
-    const allDone = Number(pendingCount ?? 0) === 0
+    )
+    if (statusCounts.some((item) => item.error)) return NextResponse.json({ error: 'Actualisation du suivi impossible.' }, { status: 500 })
+    const allDone = Number(statusCounts[3].count ?? 0) + Number(statusCounts[4].count ?? 0) === 0
     const counts = { total: 0, sent: 0, failed: 0, skipped: 0, pending: 0 }
     for (let index = 0; index < statusCounts.length; index++) {
       const count = Number(statusCounts[index].count ?? 0)

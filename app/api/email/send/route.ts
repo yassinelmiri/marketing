@@ -5,6 +5,7 @@ import { sameOriginError } from '@/lib/api/request-security'
 import { authorizeEmailAccess } from '@/lib/api/email-auth'
 import { decryptSmtpPassword } from '@/lib/supabase/smtp-crypto'
 import { getCasablancaDayStart } from '@/lib/dates/casablanca'
+import { normalizeUniqueRecipients } from '@/lib/email/recipient-utils'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -35,12 +36,24 @@ export async function GET(request: NextRequest) {
     const { data, error } = await query
     if (error) throw error
     const ids = (data ?? []).map((item) => Number(item.id))
-    const { data: events, error: eventsError } = ids.length ? await admin.from('email_campaign_events').select('campaign_id,recipient_email,event_type,target_url').in('campaign_id', ids).limit(5000) : { data: [], error: null }
+    const detailsRequested = request.nextUrl.searchParams.get('details') === '1'
+    const kind = detailsRequested ? request.nextUrl.searchParams.get('kind') || 'open' : null
+    const campaignById = new Map((data ?? []).map((item) => [Number(item.id), item]))
+    // Load only the event data required for this request. Sent/failed recipient
+    // details do not need tracking events; unread only needs open events.
+    const eventTypes = detailsRequested
+      ? kind === 'open' || kind === 'click' ? [kind] : kind === 'unread' ? ['open'] : []
+      : null
+    const shouldLoadEvents = ids.length > 0 && (!eventTypes || eventTypes.length > 0)
+    const eventQuery = shouldLoadEvents
+      ? admin.from('email_campaign_events').select('campaign_id,recipient_email,event_type,target_url').in('campaign_id', ids)
+      : null
+    const { data: events, error: eventsError } = eventQuery
+      ? await (eventTypes ? eventQuery.in('event_type', eventTypes) : eventQuery).limit(5000)
+      : { data: [], error: null }
     if (eventsError) throw eventsError
 
-    if (request.nextUrl.searchParams.get('details') === '1') {
-      const kind = request.nextUrl.searchParams.get('kind') || 'open'
-      const campaignById = new Map((data ?? []).map((item) => [Number(item.id), item]))
+    if (detailsRequested) {
       if (kind === 'open' || kind === 'click') {
         const unique = new Map<string, { campaign_id: number; campaign_subject: string; recipient_email: string; event_type: string; target_url: string | null; created_at: null }>()
         for (const event of (events ?? []).filter((item) => item.event_type === kind && campaignById.has(Number(item.campaign_id)))) {
@@ -153,9 +166,7 @@ export async function POST(request: NextRequest) {
     const { data: contacts, error: contactsError } = await admin.from('contacts')
       .select('email').in('id', contactIds)
     if (contactsError) throw contactsError
-    let recipients = Array.from(new Set((contacts ?? [])
-      .map((contact) => String(contact.email ?? '').trim().toLowerCase())
-      .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))))
+    let recipients = normalizeUniqueRecipients((contacts ?? []).map((contact) => contact.email))
     if (!recipients.length) return NextResponse.json({ error: 'Aucune adresse e-mail valide dans cette liste.' }, { status: 400 })
     const { data: suppressed, error: suppressedError } = await admin.from('email_unsubscribes').select('email')
     if (suppressedError) throw suppressedError
