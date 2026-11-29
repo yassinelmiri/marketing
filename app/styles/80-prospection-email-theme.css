@@ -331,3 +331,20 @@
     outline-offset: 3px;
   }
 }
+
+/* Force the mobile drawer state to follow the React open class.
+   Keep this after the visual theme rules so they cannot override its transform. */
+@media (max-width: 900px) {
+  .workspace-root .workspace-sidebar {
+    transition: transform 0.25s ease !important;
+    will-change: transform;
+  }
+
+  .workspace-root .workspace-sidebar:not(.is-open) {
+    transform: translate3d(-105%, 0, 0) !important;
+  }
+
+  .workspace-root .workspace-sidebar.is-open {
+    transform: translate3d(0, 0, 0) !important;
+  }
+}
