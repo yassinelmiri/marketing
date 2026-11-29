@@ -51,11 +51,17 @@ export async function GET() {
     return NextResponse.json({ error: 'État des opérations indisponible. Vérifiez les migrations Supabase.' }, { status: 503 })
   }
 
+  const logs = logsResult.data ?? []
+  const actorIds = [...new Set(logs.map((item) => Number(item.user_id)).filter((id) => Number.isSafeInteger(id) && id > 0))]
+  const { data: actors } = actorIds.length
+    ? await auth.admin.from('user_profiles').select('id,prenom,nom').in('id', actorIds)
+    : { data: [] }
+  const actorNames = new Map((actors ?? []).map((actor) => [Number(actor.id), [actor.prenom, actor.nom].filter(Boolean).join(' ') || 'Utilisateur']))
   const tasks = tasksResult.data ?? []
   const emailCampaigns = emailResult.data ?? []
   const whatsappCampaigns = whatsappResult.data ?? []
   return NextResponse.json({
-    logs: logsResult.data ?? [],
+    logs: logs.map((item) => ({ ...item, user_name: item.user_id ? actorNames.get(Number(item.user_id)) ?? 'Utilisateur' : 'Compte supprimé' })),
     operations: {
       activeTasks: tasks.length,
       inProgressTasks: tasks.filter((item) => item.status === 'in_progress').length,
