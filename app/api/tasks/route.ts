@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sameOriginError } from '@/lib/api/request-security'
 import { getNextRecurringDueDate } from '@/lib/tasks/recurrence'
+import { cleanTaskText, isTaskDate, normalizeTaskAssigneeIds, normalizeTaskRecurrenceInterval } from '@/lib/tasks/validation'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -107,11 +108,6 @@ async function createNextOccurrence(admin: ReturnType<typeof createAdminClient>,
   })))
 }
 
-function cleanText(value: unknown, max: number) {
-  return typeof value === 'string' ? value.trim().slice(0, max) : ''
-}
-
-
 
 export async function GET() {
   const result = await access()
@@ -198,18 +194,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
   }
 
-  const title = cleanText(body.title, 160)
-  const description = cleanText(body.description, 5000)
+  const title = cleanTaskText(body.title, 160)
+  const description = cleanTaskText(body.description, 5000)
   const priority = body.priority
   const status = body.status
   const dueDate =
     typeof body.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.due_date) ? body.due_date : null
   const recurrenceFrequency = body.recurrence_frequency ?? 'none'
-  const recurrenceInterval = Math.max(1, Math.min(365, Number(body.recurrence_interval) || 1))
+  const recurrenceInterval = normalizeTaskRecurrenceInterval(body.recurrence_interval)
   const recurrenceUntil = typeof body.recurrence_until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.recurrence_until) ? body.recurrence_until : null
-  const assigneeIds = Array.isArray(body.assignee_ids)
-    ? [...new Set(body.assignee_ids.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))]
-    : []
+  const assigneeIds = normalizeTaskAssigneeIds(body.assignee_ids)
 
   if (!title) return NextResponse.json({ error: 'Le titre de la tâche est obligatoire.' }, { status: 400 })
   if (!validPriority(priority) || !validStatus(status) || !validRecurrence(recurrenceFrequency)) {
@@ -346,9 +340,7 @@ export async function PATCH(request: NextRequest) {
 
   const dueDate =
     typeof body.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.due_date) ? body.due_date : null
-  const assigneeIds = Array.isArray(body.assignee_ids)
-    ? [...new Set(body.assignee_ids.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0))]
-    : []
+  const assigneeIds = normalizeTaskAssigneeIds(body.assignee_ids)
 
   if (recurrenceFrequency !== 'none' && !dueDate) return NextResponse.json({ error: 'Une date limite est obligatoire pour une tâche répétitive.' }, { status: 400 })
   if (recurrenceUntil && dueDate && recurrenceUntil < dueDate) return NextResponse.json({ error: 'La date de fin doit être après la première échéance.' }, { status: 400 })
