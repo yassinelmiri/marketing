@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import {
   AlertCircle, CheckCircle2, CircleHelp, ExternalLink, FileSpreadsheet,
-  MessageCircle, Pause, Play, RefreshCw, SkipForward, Upload, XCircle,
+  MessageCircle, Pause, Play, RefreshCw, SkipForward, Upload, Users, XCircle,
 } from 'lucide-react'
 import { parseWhatsAppImportFile, type WhatsAppImportContact, type WhatsAppContactStatus } from '@/lib/whatsapp/file-parser'
 import { findNextWhatsAppContactIndex, getWhatsAppContactStats, getWhatsAppContactStatusLabel } from '@/lib/whatsapp/view-utils'
 import { useWhatsAppCampaigns } from '@/hooks/use-whatsapp-campaigns'
+import { createClient } from '@/lib/supabase/client'
+import { normalizePhone } from '@/lib/whatsapp/contact-import'
 
 type ContactStatus = WhatsAppContactStatus
 type WhatsAppContact = WhatsAppImportContact
@@ -30,6 +32,11 @@ export function WhatsAppBotView() {
   const [savedTotalPages, setSavedTotalPages] = useState(1)
   const [selectedSavedId, setSelectedSavedId] = useState('')
   const [saving, setSaving] = useState(false)
+  const [crmLists, setCrmLists] = useState<{ id: number; nom: string }[]>([])
+  const [crmListCounts, setCrmListCounts] = useState<Record<number, number>>({})
+  const [crmListsLoading, setCrmListsLoading] = useState(false)
+  const [selectedCrmListId, setSelectedCrmListId] = useState<number | null>(null)
+  const [crmLoadingListId, setCrmLoadingListId] = useState<number | null>(null)
   const [nextDelaySeconds, setNextDelaySeconds] = useState(5)
   const [advanceCountdown, setAdvanceCountdown] = useState(false)
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -37,8 +44,36 @@ export function WhatsAppBotView() {
   const { savedCampaigns, loadingSaved, refreshSavedCampaigns } = useWhatsAppCampaigns(setError)
 
   useEffect(() => {
+    let active = true
+    async function loadCrmLists() {
+      setCrmListsLoading(true)
+      try {
+        const supabase = createClient()
+        const [listsResult, countsResponse] = await Promise.all([
+          supabase.from('listes').select('id, nom').order('date_creation', { ascending: false }),
+          fetch('/api/contacts?counts=1', { cache: 'no-store' }),
+        ])
+        if (listsResult.error) throw listsResult.error
+        const lists = (listsResult.data ?? []).map((item) => ({ id: Number(item.id), nom: String(item.nom ?? 'Liste sans nom') }))
+        let counts: Record<number, number> = {}
+        if (countsResponse.ok) {
+          const countData = await countsResponse.json()
+          counts = (countData.listCounts ?? {}) as Record<number, number>
+        }
+        if (active) {
+          setCrmLists(lists)
+          setCrmListCounts(counts)
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'Impossible de charger les listes CRM.')
+      } finally {
+        if (active) setCrmListsLoading(false)
+      }
+    }
+    void loadCrmLists()
     void refreshSavedCampaigns()
     return () => {
+      active = false
       if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current)
     }
   }, [refreshSavedCampaigns])
@@ -177,6 +212,70 @@ export function WhatsAppBotView() {
     }
   }
 
+  async function loadCrmList(listId: number, listName: string) {
+    setCrmLoadingListId(listId)
+    setSelectedCrmListId(listId)
+    setError('')
+    setNotice('')
+    try {
+      const firstParams = new URLSearchParams({ listId: String(listId), page: '1', pageSize: '100' })
+      const firstResponse = await fetch('/api/contacts?' + firstParams.toString(), { cache: 'no-store' })
+      const firstData = await firstResponse.json()
+      if (!firstResponse.ok) throw new Error(firstData.error || 'Chargement des contacts CRM impossible.')
+      const allRows = [...(firstData.contacts ?? [])]
+      const totalPages = Math.max(1, Number(firstData.totalPages ?? 1))
+      for (let page = 2; page <= totalPages; page += 1) {
+        const params = new URLSearchParams({ listId: String(listId), page: String(page), pageSize: '100' })
+        const response = await fetch('/api/contacts?' + params.toString(), { cache: 'no-store' })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Chargement des contacts CRM impossible.')
+        allRows.push(...(data.contacts ?? []))
+      }
+
+      const seen = new Set<string>()
+      let invalidCount = 0
+      let duplicateCount = 0
+      const imported: WhatsAppContact[] = []
+      allRows.forEach((row: { id: number; nom?: string | null; prenom?: string | null; mobile?: string | null; telephone?: string | null }) => {
+        const phone = normalizePhone(row.mobile) ?? normalizePhone(row.telephone)
+        if (!phone) {
+          if (String(row.mobile ?? row.telephone ?? '').trim()) invalidCount += 1
+          return
+        }
+        if (seen.has(phone)) {
+          duplicateCount += 1
+          return
+        }
+        seen.add(phone)
+        imported.push({
+          id: String(row.id) + '-' + phone,
+          name: [row.prenom, row.nom].filter(Boolean).join(' ').trim(),
+          phone,
+          status: 'pending',
+        })
+      })
+      if (!imported.length) throw new Error('Cette liste ne contient aucun numéro de téléphone valide.')
+
+      setContacts(imported)
+      setCampaignId(null)
+      setSavedCounts(null)
+      setSavedPage(1)
+      setSavedTotalPages(1)
+      setSelectedSavedId('')
+      setActiveIndex(0)
+      setFileName('CRM · ' + listName)
+      setDuplicates(duplicateCount)
+      setInvalid(invalidCount)
+      setConsentConfirmed(false)
+      setPaused(false)
+      setNotice(imported.length + ' contact(s) chargé(s) depuis « ' + listName + ' ». Confirmez le consentement avant de créer la campagne.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Chargement des contacts CRM impossible.')
+    } finally {
+      setCrmLoadingListId(null)
+    }
+  }
+
   async function saveCampaign() {
     if (!contacts.length || !message.trim() || !consentConfirmed || saving) return
     setSaving(true)
@@ -297,6 +396,20 @@ export function WhatsAppBotView() {
           <button type="button" className="wa-icon-button" disabled={loadingSaved} onClick={() => void refreshSavedCampaigns()} aria-label="Actualiser"><RefreshCw /></button>
         </div>
         {savedCampaigns.length === 0 && <p className="wa-saved-empty">{loadingSaved ? 'Chargement…' : 'Aucune campagne sauvegardée pour le moment.'}</p>}
+        <div className="wa-crm-lists">
+          <div className="wa-crm-heading"><Users aria-hidden="true" /><div><strong>Listes &amp; contacts CRM</strong><span>Sélectionnez directement une liste pour charger ses contacts dans WhatsApp</span></div><span className="wa-crm-total">{crmLists.length} liste(s)</span></div>
+          {crmListsLoading ? <p className="wa-saved-empty">Chargement des listes CRM…</p> : crmLists.length === 0 ? <p className="wa-saved-empty">Aucune liste CRM accessible avec votre compte.</p> : (
+            <div className="wa-crm-list-grid">
+              {crmLists.map((list) => (
+                <button key={list.id} type="button" className={'wa-crm-list-card' + (selectedCrmListId === list.id ? ' is-selected' : '')} disabled={crmLoadingListId !== null} onClick={() => void loadCrmList(list.id, list.nom)}>
+                  <span className="wa-crm-list-icon"><Users aria-hidden="true" /></span>
+                  <span className="wa-crm-list-copy"><strong>{list.nom}</strong><small>{Number(crmListCounts[list.id] ?? 0)} contact(s)</small></span>
+                  <span className="wa-crm-list-action">{crmLoadingListId === list.id ? 'Chargement…' : selectedCrmListId === list.id ? 'Sélectionnée' : 'Utiliser'}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="wa-grid">
