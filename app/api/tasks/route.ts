@@ -56,7 +56,7 @@ async function createNextOccurrence(admin: ReturnType<typeof createAdminClient>,
   const { data: task, error: taskError } = await admin.from('tasks').select('*').eq('id', taskId).maybeSingle()
   if (taskError || !task || task.recurrence_frequency === 'none' || !task.due_date) return
 
-  const interval = Math.max(1, Math.min(365, Number(task.recurrence_interval) || 1))
+  const interval = normalizeTaskRecurrenceInterval(task.recurrence_interval)
   const nextDueDate = getNextRecurringDueDate(
     String(task.due_date),
     task.recurrence_frequency,
@@ -338,7 +338,7 @@ export async function PATCH(request: NextRequest) {
   const description = cleanTaskText(body.description, 5000)
   const recurrenceFrequency = body.recurrence_frequency ?? task.recurrence_frequency ?? 'none'
   const recurrenceInterval = normalizeTaskRecurrenceInterval(body.recurrence_interval ?? task.recurrence_interval)
-  const recurrenceUntil = typeof body.recurrence_until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.recurrence_until) ? body.recurrence_until : body.recurrence_until === null ? null : (task.recurrence_until ?? null)
+  const recurrenceUntil = isTaskDate(body.recurrence_until) ? body.recurrence_until : body.recurrence_until === null ? null : (task.recurrence_until ?? null)
   if (!title || !validPriority(body.priority) || !validStatus(body.status) || !validRecurrence(recurrenceFrequency)) {
     return NextResponse.json({ error: 'Titre, priorité ou statut invalide.' }, { status: 400 })
   }
