@@ -6,6 +6,7 @@ import { Activity, AlertCircle, CheckCircle2, Clock3, Mail, MessageCircle, Refre
 type ActivityLog = {
   id: number
   user_id: number | null
+  user_name?: string
   action: string
   description: string
   entity_type: string | null
@@ -123,7 +124,7 @@ export function CommandCenterView() {
           </select>
         </div>
         {loading && !snapshot ? <p className="workspace-note">Chargement de l’historique…</p> : logs.length ? (
-          <div className="command-center-log-list">{logs.map((item) => <article className="command-center-log" key={item.id}><span className="command-center-log-icon"><Activity size={16} /></span><div><strong>{ACTION_LABELS[item.action] ?? item.action}</strong><p>{item.description}</p><small>{dateLabel(item.created_at)}{item.entity_type ? ' · ' + item.entity_type + (item.entity_id ? ' #' + item.entity_id : '') : ''}</small></div></article>)}</div>
+          <div className="command-center-log-list">{logs.map((item) => <article className="command-center-log" key={item.id}><span className="command-center-log-icon"><Activity size={16} /></span><div><strong>{ACTION_LABELS[item.action] ?? item.action}</strong><p>{item.description}</p><small>{dateLabel(item.created_at)} · {item.user_name ?? 'Utilisateur'}{item.entity_type ? ' · ' + item.entity_type + (item.entity_id ? ' #' + item.entity_id : '') : ''}</small></div></article>)}</div>
         ) : <p className="command-center-empty">Aucune action ne correspond à votre recherche.</p>}
       </section>
     </section>
