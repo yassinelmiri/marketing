@@ -36,6 +36,10 @@ const ACTION_LABELS: Record<string, string> = {
   campaign_members_updated: 'Équipe affectée',
   campaign_lists_updated: 'Listes associées',
   campaign_comment_added: 'Commentaire ajouté',
+  task_created: 'Tâche créée',
+  task_updated: 'Tâche modifiée',
+  task_completed: 'Tâche terminée',
+  task_deleted: 'Tâche supprimée',
 }
 const dateLabel = (value: string) => new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -69,7 +73,7 @@ export function CommandCenterView() {
     return rows.filter((row) => {
       const matchesText = !term || [row.description, row.action, row.entity_type, row.entity_id]
         .some((value) => String(value ?? '').toLocaleLowerCase('fr').includes(term))
-      const matchesFilter = filter === 'all' || (filter === 'campaign' ? row.action.startsWith('campaign_') : row.action === filter)
+      const matchesFilter = filter === 'all' || (filter === 'campaign' ? row.action.startsWith('campaign_') : filter === 'task' ? row.action.startsWith('task_') : row.action === filter)
       return matchesText && matchesFilter
     })
   }, [snapshot, query, filter])
@@ -119,6 +123,7 @@ export function CommandCenterView() {
           <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filtrer les actions">
             <option value="all">Toutes les actions</option>
             <option value="campaign">Campagnes</option>
+            <option value="task">Tâches</option>
             <option value="page_view">Navigation</option>
             <option value="logout">Déconnexions</option>
           </select>
