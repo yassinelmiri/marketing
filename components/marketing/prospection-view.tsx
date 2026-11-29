@@ -29,7 +29,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const [paginationMode, setPaginationMode] = useState('page')
   const [filterMode, setFilterMode] = useState('query')
   const [tablePage, setTablePage] = useState(1)
-  const [tablePageSize, setTablePageSize] = useState(25)
+  const [tablePageSize, setTablePageSize] = useState(10)
 
   const loadFields = useCallback(async () => {
     setLoadingFields(true); setError('')
@@ -176,7 +176,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
             </select>
           </label>
         </div>
-        <div className="prospection-preview-table" style={{overflow:'auto',maxWidth:'100%',border:'1px solid #e7eaf0',borderRadius:12}}>
+        <div className="prospection-preview-table" style={{display:'block',width:'100%',maxWidth:'100%',overflowX:'auto',overflowY:'hidden',overscrollBehaviorX:'contain',WebkitOverflowScrolling:'touch',border:'1px solid #e7eaf0',borderRadius:12}}>
           <table style={{width:'100%',borderCollapse:'collapse',minWidth:Math.max(680,result.fields.length*155)}}>
             <thead><tr style={{background:'#f8f9fc',textAlign:'left'}}>{result.fields.map(field=><th key={field} style={{...th,whiteSpace:'nowrap'}} title={field}>{getProspectionFieldLabel(field)}</th>)}</tr></thead>
             <tbody>{tableRows.map((record,index)=><tr key={String(record.id??record.email??record.phone??(safeTablePage+'-'+index))} style={{borderTop:'1px solid #edf0f5'}}>{result.fields.map(field=>{const value=readProspectionField(record,field);return <td key={field} style={td} title={value == null ? '' : String(value)}>{value == null || value === '' ? '—' : String(value)}</td>})}</tr>)}</tbody>
