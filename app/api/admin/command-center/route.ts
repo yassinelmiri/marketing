@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 const ACTIONS = new Set([
   'page_view', 'logout', 'campaign_created', 'campaign_updated',
   'campaign_deleted', 'campaign_members_updated', 'campaign_lists_updated',
-  'campaign_comment_added',
+  'campaign_comment_added', 'task_created', 'task_updated', 'task_completed', 'task_deleted',
 ])
 
 async function authorize() {
