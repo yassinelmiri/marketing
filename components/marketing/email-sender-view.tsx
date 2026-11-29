@@ -5,7 +5,7 @@ import type { ListeContact } from '@/lib/storage'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setSelectedSenderIds, setSelectedListIds } from '@/store/email-campaign-slice'
 import { composeTemplateHtml, normalizeText, displayMessage, displayValue, formatDateValue } from '@/lib/email/view-utils'
-import { loadEmailSenderData } from '@/lib/email/data-loader'
+import { invalidateEmailStaticCache, loadEmailSenderData } from '@/lib/email/data-loader'
 import {
  EMPTY_SMTP_FORM,
  campaignDateToInput,
@@ -20,7 +20,7 @@ const tabs=[['dashboard','Dashboard',LayoutDashboard],['campaigns','Campagnes',S
 
 
 
-export function EmailSenderView({listes,contactListCounts,isAdmin}:{listes:ListeContact[];contactListCounts:Record<number,number>;isAdmin:boolean}){
+export function EmailSenderView({listes,contactListCounts,isAdmin,userId}:{listes:ListeContact[];contactListCounts:Record<number,number>;isAdmin:boolean;userId:number}){
  const [tab,setTab]=useState('dashboard'),[editingId,setEditingId]=useState<number|null>(null),[accounts,setAccounts]=useState<SMTP[]>([]),[campaigns,setCampaigns]=useState<Campaign[]>([]),[templates,setTemplates]=useState<Template[]>([]),[unsubs,setUnsubs]=useState<Unsub[]>([])
  const [template,setTemplate]=useState<number|''>(''),[subject,setSubject]=useState(''),[message,setMessage]=useState(''),[campaignBody,setCampaignBody]=useState(''),[replyTo,setReplyTo]=useState(''),[launchAt,setLaunchAt]=useState('')
  const dispatch=useAppDispatch()
@@ -46,7 +46,7 @@ export function EmailSenderView({listes,contactListCounts,isAdmin}:{listes:Liste
   const requestId=++refreshRequestId.current
   if(showLoading)setLoading(true)
   try{
-   const data=await loadEmailSenderData()
+   const data=await loadEmailSenderData(userId)
    // Ignore stale refreshes; a newer refresh or unmount supersedes this one.
    if(requestId!==refreshRequestId.current)return
    setAccounts(data.accounts)
@@ -92,7 +92,7 @@ export function EmailSenderView({listes,contactListCounts,isAdmin}:{listes:Liste
   const csv=rows.map(row=>row.map(value=>'\"'+String(value).replace(/\"/g,'\"\"')+'\"').join(';')).join('\r\n');
   const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='email-'+(activityKind||'activity')+'.csv';link.click();URL.revokeObjectURL(url);
  }
- async function post(url:string,method:string,body:any){const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Opération impossible');return d}
+ async function post(url:string,method:string,body:any){const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Opération impossible');if(url.includes('/api/email/smtp-accounts')||url.includes('/api/email/templates'))invalidateEmailStaticCache(userId);return d}
  async function campaignAction(id:number,action:'pause'|'resume'){try{const d=await post('/api/email/campaigns','PATCH',{id,action});flash(action==='pause'?'Campagne mise en pause':'Campagne relancée');await refresh(false)}catch(e){setError(e instanceof Error?e.message:'Action impossible')}}
  function editCampaign(c:Campaign){
   if(c.sent_count>0||!['pending','scheduled','paused'].includes(c.status)){setError('Cette campagne a déjà commencé et ne peut plus être modifiée.');return}
