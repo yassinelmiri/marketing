@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react'
+import { playUiSound } from '@/lib/ui-sounds'
 
 export type ToastKind = 'success' | 'error' | 'info'
 
@@ -41,6 +42,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         ...toast,
       }
       setToasts((prev) => [...prev, item])
+      playUiSound(item.kind)
       const duration = item.duration ?? 4000
       if (duration > 0) {
         setTimeout(() => remove(id), duration)
