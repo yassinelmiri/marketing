@@ -43,6 +43,7 @@ import { NAV_ITEMS, PAGE_TITLES } from './workspace-config'
 import { createClient } from '@/lib/supabase/client'
 import { loadWorkspaceTeamData } from '@/lib/supabase/workspace-team-data'
 import { useToast } from '@/components/ui/toast'
+import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 
 type WorkspaceProfile = {
   id: number | string
@@ -264,16 +265,22 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     if (useInitialData) initialDataHydrated.current = true
 
     const marketingPromise = useInitialData ? Promise.resolve(null) : loadMarketingData()
-    const contactsCountPromise = fetch('/api/contacts?counts=1', { cache: 'no-store' })
-      .then(async (response) => {
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.error ?? 'Statistiques des contacts indisponibles.')
-        return data as { total?: number; listCounts?: Record<number, number> }
-      })
-      .catch((error) => {
-        console.error('[Workspace] Erreur pendant le chargement des statistiques des contacts:', error)
-        return null
-      })
+    const contactsCacheKey = `${currentUser.id}:dashboard:contact-counts`
+    const cachedContactCounts = readSessionCache<{ total?: number; listCounts?: Record<number, number> }>(contactsCacheKey)
+    const contactsCountPromise = cachedContactCounts
+      ? Promise.resolve(cachedContactCounts)
+      : fetch('/api/contacts?counts=1', { cache: 'no-store' })
+          .then(async (response) => {
+            const data = await response.json()
+            if (!response.ok) throw new Error(data.error ?? 'Statistiques des contacts indisponibles.')
+            const counts = data as { total?: number; listCounts?: Record<number, number> }
+            writeSessionCache(contactsCacheKey, counts, 60_000)
+            return counts
+          })
+          .catch((error) => {
+            console.error('[Workspace] Erreur pendant le chargement des statistiques des contacts:', error)
+            return null
+          })
 
     try {
       const [marketingData, countData, teamData] = await Promise.all([
