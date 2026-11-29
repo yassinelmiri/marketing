@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sameOriginError } from '@/lib/api/request-security'
+import { getContactDateToExclusive, normalizeContactIds, normalizeContactPagination, normalizeContactSearch, validateContactDateRange } from '@/lib/contacts/query-utils'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -44,8 +45,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ total: Number(total ?? 0), listCounts }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
     }
 
-    const page = Math.max(1, Math.min(100000, Number(request.nextUrl.searchParams.get('page')) || 1))
-    const pageSize = Math.max(10, Math.min(100, Number(request.nextUrl.searchParams.get('pageSize')) || 50))
+    const { page, pageSize, from, to } = normalizeContactPagination(request.nextUrl.searchParams.get('page'), request.nextUrl.searchParams.get('pageSize'))
     const listId = Number(request.nextUrl.searchParams.get('listId') || 0)
     const dateFrom = request.nextUrl.searchParams.get('dateFrom') || ''
     const dateTo = request.nextUrl.searchParams.get('dateTo') || ''
