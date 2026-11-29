@@ -37,7 +37,7 @@ import { useToast } from '@/components/ui/toast'
 import { formatDate } from './shared'
 import { IMPORT_FIELD_OPTIONS, buildImportMapping } from '@/lib/contacts/import-mapping'
 import { parseContactImportFile } from '@/lib/contacts/file-parser'
-import { getVisibleListes, buildContactListNamesByContactId } from '@/lib/contacts/list-view-utils'
+import { getVisibleListes, buildContactListNamesByContactId, buildCampaignIdsByListeId } from '@/lib/contacts/list-view-utils'
 
 interface ListesViewProps {
   user: User
@@ -139,15 +139,14 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
     [visibleListes, listePage, listePageSize],
   )
   const selectedListe = listes.find((l) => l.id === selectedListeId) ?? null
-  const selectedListeCampaignCount = useMemo(
-    () => selectedListe ? campagneListes.reduce((count, link) => count + (link.liste_id === selectedListe.id ? 1 : 0), 0) : 0,
-    [campagneListes, selectedListe],
-  )
+  const selectedListeCampaignCount = selectedListe ? (campaignIdsByListeId.get(selectedListe.id)?.length ?? 0) : 0
   const listeContacts = contacts
   const selectedContactIdSet = useMemo(() => new Set(selectedContactIds), [selectedContactIds])
   const listeCampagneIdSet = useMemo(() => new Set(listeCampagneIds), [listeCampagneIds])
   const contactListeIdSet = useMemo(() => new Set(contactListeIds), [contactListeIds])
   const teamUsersById = useMemo(() => new Map(teamUsers.map((member) => [member.id, member])), [teamUsers])
+  const campaignIdsByListeId = useMemo(() => buildCampaignIdsByListeId(campagneListes), [campagneListes])
+  const mappedImportFieldSet = useMemo(() => new Set(Object.values(importMapping).filter(Boolean)), [importMapping])
   const contactListNamesByContactId = useMemo(
     () => buildContactListNamesByContactId(contactLinks, listes),
     [contactLinks, listes],
@@ -235,7 +234,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   }
   function openEditListe(l: ListeContact) {
     setEditingListe(l)
-    setListeCampagneIds(campagneListes.filter((link) => link.liste_id === l.id).map((link) => link.campagne_id))
+    setListeCampagneIds(campaignIdsByListeId.get(l.id) ?? [])
     setListeForm({
       nom: l.nom,
       description: l.description,
@@ -883,7 +882,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
                         <span title={header}>{header}</span>
                         <select value={importMapping[header] ?? ''} onChange={(event) => setImportMapping((current) => ({ ...current, [header]: event.target.value }))}>
                           <option value="">Ignorer cette colonne</option>
-                          {IMPORT_FIELD_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={Object.entries(importMapping).some(([other, value]) => other !== header && value === option.value)}>{option.label}</option>)}
+                          {IMPORT_FIELD_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={mappedImportFieldSet.has(option.value) && importMapping[header] !== option.value}>{option.label}</option>)}
                         </select>
                       </label>
                     ))}
