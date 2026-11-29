@@ -81,3 +81,9 @@
 .scraping-environment-modal p strong{color:#fff}
 .scraping-environment-modal code{color:#f0a17f;font-size:12px}
 .scraping-environment-modal button{width:100%;margin-top:8px;padding:11px 16px;border:1px solid var(--ui-accent);border-radius:10px;background:var(--ui-accent);color:white;font-size:12px;font-weight:750;cursor:pointer}
+
+.scraping-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;color:var(--ui-muted);font-size:11px}
+.scraping-pagination>div{display:flex;gap:7px}
+.scraping-pagination button{padding:8px 11px;border:1px solid var(--ui-border-strong);border-radius:9px;background:rgba(255,255,255,.04);color:#ddd;font-size:11px;cursor:pointer}
+.scraping-pagination button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:480px){.scraping-pagination{align-items:flex-start;flex-direction:column}.scraping-pagination>div{width:100%}.scraping-pagination button{flex:1}}
