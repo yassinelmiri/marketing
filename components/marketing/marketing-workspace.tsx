@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, Clock3, LayoutDashboard, LogOut } from 'lucide-react'
+import { ChevronDown, Clock3, LayoutDashboard, LogOut, X } from 'lucide-react'
 
 import { DashboardView } from './dashboard-view'
 import { CampagnesView } from './campagnes-view'
@@ -565,6 +565,14 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
           <span className="workspace-brand-name">
             anntel<span>marketing</span>
           </span>
+          <button
+            type="button"
+            className="workspace-sidebar-close"
+            aria-label="Fermer le menu"
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         </div>
 
         <div className="workspace-user">
