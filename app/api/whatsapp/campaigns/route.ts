@@ -74,8 +74,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Campagne introuvable.' }, { status: 404 })
     }
 
-    const page = Math.max(1, Number(request.nextUrl.searchParams.get('page')) || 1)
-    const pageSize = Math.max(10, Math.min(100, Number(request.nextUrl.searchParams.get('pageSize')) || 50))
+    const page = Math.max(1, Math.min(100000, Math.floor(Number(request.nextUrl.searchParams.get('page')) || 1)))
+    const pageSize = Math.max(10, Math.min(100, Math.floor(Number(request.nextUrl.searchParams.get('pageSize')) || 50)))
     const [{ data: recipients, count, error: recipientsError }, ...statusResults] = await Promise.all([
       auth.admin.from('whatsapp_campaign_recipients')
         .select('id,contact_name,phone,status', { count: 'exact' })
