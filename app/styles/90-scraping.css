@@ -73,7 +73,7 @@
 .scraping-form-grid>label>small{color:var(--ui-muted);font-size:10px;font-weight:400;line-height:1.5}
 @media(max-width:700px){.scraping-export-actions{width:100%}.scraping-export-actions button{flex:1}.scraping-panel-heading:has(.scraping-export-actions){align-items:flex-start;flex-direction:column}}
 
-.scraping-modal-backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:start center;padding:55px 20px 20px;background:rgba(0,0,0,.62);backdrop-filter:blur(7px);overflow-y:auto}
+.scraping-modal-backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:start center;padding:90px 20px 20px;background:rgba(0,0,0,.62);backdrop-filter:blur(7px);overflow-y:auto}
 .scraping-environment-modal{width:min(100%,480px);padding:26px;border:1px solid var(--ui-border-strong);border-radius:20px;background:linear-gradient(145deg,#292a2b,#191a1b);box-shadow:0 24px 80px rgba(0,0,0,.48);color:var(--ui-text)}
 .scraping-modal-icon{display:grid;place-items:center;width:46px;height:46px;margin-bottom:15px;border:1px solid rgba(232,182,83,.24);border-radius:14px;background:rgba(232,182,83,.1);color:#e8c77f}
 .scraping-environment-modal h3{margin:0 0 12px;color:#fff;font-size:20px;letter-spacing:-.03em}
