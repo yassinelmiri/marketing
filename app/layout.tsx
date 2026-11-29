@@ -1,9 +1,10 @@
 
 import type { Metadata } from 'next'
 import './globals.css'
-import './workspace-feature-overrides.css'
-import './design-system.css'
-import './prospection-email-theme.css'
+import './styles/60-workspace-feature-overrides.css'
+import './styles/70-design-system.css'
+import './styles/80-prospection-email-theme.css'
+import './styles/90-scraping.css'
 import { ToastProvider } from '@/components/ui/toast'
 import { ReduxProvider } from '@/components/providers/redux-provider'
 import SecurityGuard from '@/components/SecurityGuard'

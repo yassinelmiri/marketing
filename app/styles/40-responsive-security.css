@@ -1,0 +1,372 @@
+@media (max-width: 1024px) {
+  .landing-hero {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+  .landing-hero h1 {
+    font-size: 40px;
+  }
+  .landing-feature-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .landing-steps {
+    padding: 48px 24px;
+  }
+  .landing-steps-grid {
+    grid-template-columns: 1fr;
+  }
+  .landing-testimonial-grid {
+    grid-template-columns: 1fr;
+  }
+  .landing-faq {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding: 48px 0;
+  }
+  .landing-footer-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+  }
+  .landing-logos {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .landing-final-cta {
+    padding: 48px 24px;
+    margin: 24px 0;
+  }
+  .landing-final-cta h2 {
+    font-size: 28px;
+  }
+  .landing-hero-stats {
+    gap: 16px;
+    padding: 14px 16px;
+  }
+  .landing-hero-stats-divider {
+    display: none;
+  }
+  .workspace-panels {
+    grid-template-columns: 1fr;
+  }
+  .workspace-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace-content {
+    padding: 24px;
+  }
+  .workspace-topbar {
+    padding: 20px 24px;
+  }
+}
+
+@media (max-width: 900px) {
+  .workspace-root {
+    grid-template-columns: 1fr;
+  }
+  .workspace-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 260px;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 30;
+    height: 100vh;
+  }
+  .workspace-sidebar.is-open {
+    transform: translateX(0);
+  }
+  .workspace-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    border: 0;
+    z-index: 25;
+    cursor: pointer;
+  }
+  .workspace-menu-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 768px) {
+  .landing-shell {
+    padding: 20px;
+  }
+  .landing-header {
+    padding: 8px 0 24px;
+  }
+  .landing-nav {
+    display: none;
+  }
+  .landing-hero {
+    padding: 20px 0 48px;
+  }
+  .landing-hero h1 {
+    font-size: 32px;
+  }
+  .landing-hero-description {
+    font-size: 15px;
+  }
+  .landing-hero-stats {
+    width: 100%;
+  }
+  .landing-section-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .landing-section-heading h2 {
+    font-size: 26px;
+  }
+  .landing-feature-grid {
+    grid-template-columns: 1fr;
+  }
+  .landing-team-panel {
+    flex-direction: column;
+    text-align: center;
+    padding: 28px 20px;
+  }
+  .landing-team-link {
+    margin-left: 0;
+  }
+  .landing-footer {
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+  }
+  .landing-footer-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .landing-footer-bottom {
+    flex-direction: column;
+    text-align: center;
+  }
+  .landing-steps {
+    padding: 40px 20px;
+    border-radius: var(--r-lg);
+  }
+  .landing-faq-intro h2 {
+    font-size: 24px;
+  }
+  .landing-final-cta h2 {
+    font-size: 24px;
+  }
+  .landing-final-cta p {
+    font-size: 14px;
+  }
+  .landing-final-cta-points {
+    gap: 12px;
+    font-size: 12px;
+  }
+  .landing-steps-cta {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .landing-steps-cta .landing-primary-link {
+    width: 100%;
+    justify-content: center;
+  }
+  .landing-logos-row {
+    gap: 16px;
+    font-size: 13px;
+  }
+  .auth-shell {
+    grid-template-columns: 1fr;
+  }
+  .auth-aside {
+    display: none;
+  }
+  .auth-main {
+    padding: 24px;
+  }
+  .auth-card {
+    padding: 28px 24px;
+  }
+  .auth-card-header h2 {
+    font-size: 22px;
+  }
+  .workspace-content {
+    padding: 20px;
+  }
+  .workspace-topbar {
+    padding: 16px 20px;
+  }
+  .workspace-topbar-left h1 {
+    font-size: 18px;
+  }
+  .workspace-topbar-left p {
+    font-size: 12px;
+  }
+  .workspace-metrics {
+    grid-template-columns: 1fr;
+  }
+  .campagne-detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .workspace-modal-body {
+    padding: 18px 20px;
+  }
+  .workspace-modal header,
+  .workspace-modal footer {
+    padding: 14px 20px;
+  }
+  .toast-viewport {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+  .workspace-panel {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .landing-hero h1 {
+    font-size: 26px;
+  }
+  .landing-auth-buttons {
+    gap: 6px;
+  }
+  .landing-auth-login {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  .landing-signup-button {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .auth-card {
+    padding: 24px 20px;
+  }
+  .workspace-panel {
+    padding: 16px;
+  }
+} /* =========================================
+   SECURITY GUARD - WARNING POPUP
+========================================= */
+
+.security-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999999;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+
+  background: rgba(10, 15, 28, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.security-popup {
+  width: 100%;
+  max-width: 430px;
+
+  padding: 35px 28px;
+
+  background: #ffffff;
+  color: #111827;
+
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 20px;
+
+  text-align: center;
+
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.35);
+
+  animation: securityPopupIn 0.25s ease-out;
+}
+.security-icon {
+  width: 70px;
+  height: 70px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  margin: 0 auto 18px;
+
+  font-size: 36px;
+
+  background: #fff7ed;
+  border-radius: 50%;
+}
+.security-popup h2 {
+  margin: 0 0 16px;
+
+  font-size: 23px;
+  font-weight: 700;
+
+  color: #111827;
+}
+.security-popup p {
+  margin: 0 0 12px;
+
+  font-size: 14px;
+  line-height: 1.8;
+
+  color: #4b5563;
+}
+.security-button {
+  width: 100%;
+
+  margin-top: 18px;
+  padding: 14px 20px;
+
+  border: none;
+  border-radius: 10px;
+
+  background: #111827;
+  color: #ffffff;
+
+  font-size: 15px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+.security-button:hover {
+  background: #273449;
+  transform: translateY(-1px);
+}
+.security-button:active {
+  transform: scale(0.98);
+}
+
+@keyframes securityPopupIn {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+  .security-popup {
+    padding: 28px 22px;
+    border-radius: 16px;
+  }
+  .security-popup h2 {
+    font-size: 20px;
+  }
+} /* =========================================
+   DASHBOARD + PERSONAL SETTINGS — REFINED UX
+========================================= */
