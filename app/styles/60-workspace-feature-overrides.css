@@ -1254,3 +1254,32 @@
   .workspace-root [class*="chart-card"]:hover,
   .workspace-root [class*="summary-card"]:hover { transform: none !important; }
 }
+
+/* Gestion des tâches: keep the overdue KPI and overdue task cards clearly red. */
+.workspace-root .taskz-stats > article:nth-child(4) {
+  border: 1px solid rgba(239, 68, 68, .48) !important;
+  background: linear-gradient(135deg, rgba(127, 29, 29, .34), rgba(69, 10, 10, .22)) !important;
+  box-shadow: inset 3px 0 0 #ef4444, 0 8px 22px rgba(127, 29, 29, .12) !important;
+}
+.workspace-root .taskz-stats > article:nth-child(4) .taskz-stat-icon,
+.workspace-root .taskz-stats > article:nth-child(4) .taskz-stat-icon.taskz-red {
+  color: #fecaca !important;
+  background: rgba(220, 38, 38, .2) !important;
+}
+.workspace-root .taskz-stats > article:nth-child(4) strong,
+.workspace-root .taskz-stats > article:nth-child(4) small {
+  color: #fecaca !important;
+}
+.workspace-root .taskz-card.is-late {
+  border: 1px solid rgba(239, 68, 68, .5) !important;
+  border-left: 4px solid #ef4444 !important;
+  background: linear-gradient(110deg, rgba(127, 29, 29, .24), var(--dp-card, #202020) 58%) !important;
+}
+.workspace-root .taskz-card.is-late .taskz-late-tag {
+  color: #fecaca !important;
+  background: rgba(220, 38, 38, .2) !important;
+  border: 1px solid rgba(248, 113, 113, .38) !important;
+}
+.workspace-root .taskz-card.is-late .taskz-meta svg {
+  color: #f87171 !important;
+}
