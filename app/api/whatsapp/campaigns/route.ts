@@ -4,7 +4,8 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getCasablancaDayStart } from '@/lib/dates/casablanca'
 import { sameOriginError } from '@/lib/api/request-security'
-const { getWhatsAppClient } = require('@/lib/whatsapp/client')
+import { getWhatsAppClient } from '@/lib/whatsapp/client'
+
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
@@ -148,7 +149,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
   }
 
-  // ===== إضافة جديدة: الإرسال التلقائي =====
+  // ===== الإرسال الفردي =====
   if (body.action === 'send') {
     const phone = cleanText(body.phone, 20).replace(/\D/g, '')
     const message = cleanText(body.message, 10000)
@@ -156,7 +157,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Numéro ou message manquant.' }, { status: 400 })
     }
     try {
-      const client = getWhatsAppClient()
+      const client = await getWhatsAppClient()
       const chatId = `${phone}@c.us`
       await client.sendMessage(chatId, message)
       return NextResponse.json({ success: true, sent_to: phone })
@@ -165,8 +166,70 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Échec de l\'envoi WhatsApp.' }, { status: 500 })
     }
   }
-  // ===== نهاية الإضافة الجديدة =====
 
+  // ===== الإرسال الجماعي بضغطة واحدة =====
+  if (body.action === 'send_all') {
+    const campaignId = Number(body.campaign_id)
+    if (!campaignId) {
+      return NextResponse.json({ error: 'campaign_id manquant.' }, { status: 400 })
+    }
+
+    const { data: recipients, error: recError } = await auth.admin
+      .from('whatsapp_campaign_recipients')
+      .select('id, phone, contact_name')
+      .eq('campaign_id', campaignId)
+      .eq('status', 'pending')
+
+    if (recError || !recipients?.length) {
+      return NextResponse.json({ error: 'Aucun destinataire en attente.' }, { status: 400 })
+    }
+
+    const { data: campaign } = await auth.admin
+      .from('whatsapp_campaigns')
+      .select('message')
+      .eq('id', campaignId)
+      .single()
+
+    const baseMessage = campaign?.message || ''
+    const client = await getWhatsAppClient()
+    let sent = 0
+    let failed = 0
+
+    for (const recipient of recipients) {
+      const personalized = baseMessage
+        .replaceAll('{nom}', recipient.contact_name || '')
+        .replaceAll('{tel}', '+' + recipient.phone)
+
+      try {
+        const chatId = `${recipient.phone}@c.us`
+        await client.sendMessage(chatId, personalized)
+        sent += 1
+        await auth.admin
+          .from('whatsapp_campaign_recipients')
+          .update({ status: 'sent', updated_at: new Date().toISOString() })
+          .eq('id', recipient.id)
+
+        // تأخير عشوائي بين 10 و 30 ثانية لتقليل خطر الحظر
+        const delay = 10000 + Math.random() * 20000
+        await new Promise((r) => setTimeout(r, delay))
+      } catch (err) {
+        failed += 1
+        await auth.admin
+          .from('whatsapp_campaign_recipients')
+          .update({ status: 'failed', updated_at: new Date().toISOString() })
+          .eq('id', recipient.id)
+      }
+    }
+
+    await auth.admin
+      .from('whatsapp_campaigns')
+      .update({ status: 'completed', updated_at: new Date().toISOString() })
+      .eq('id', campaignId)
+
+    return NextResponse.json({ success: true, sent, failed })
+  }
+
+  // ===== إنشاء حملة جديدة =====
   const name = cleanText(body.name, 160)
   const message = cleanText(body.message, 10000)
   const sourceFile = cleanText(body.source_file, 255)

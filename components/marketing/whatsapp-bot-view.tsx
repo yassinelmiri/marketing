@@ -40,7 +40,11 @@ export function WhatsAppBotView() {
   const [nextDelaySeconds, setNextDelaySeconds] = useState(5)
   const [advanceCountdown, setAdvanceCountdown] = useState(false)
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const [waStatus, setWaStatus] = useState<{ ready: boolean; qr: string | null }>({ ready: false, qr: null })
+  const [showQrModal, setShowQrModal] = useState(false)
   const [sending, setSending] = useState(false)
+
   const { savedCampaigns, loadingSaved, refreshSavedCampaigns } = useWhatsAppCampaigns(setError)
 
   useEffect(() => {
@@ -78,41 +82,32 @@ export function WhatsAppBotView() {
     }
   }, [refreshSavedCampaigns])
 
+  useEffect(() => {
+    let active = true
+    async function pollStatus() {
+      try {
+        const res = await fetch('/api/whatsapp/status', { cache: 'no-store' })
+        const data = await res.json()
+        if (active) {
+          setWaStatus(data)
+          if (!data.ready && data.qr && !showQrModal) setShowQrModal(true)
+          if (data.ready) setShowQrModal(false)
+        }
+      } catch {
+        // تجاهل أخطاء الشبكة المؤقتة
+      }
+    }
+    void pollStatus()
+    const timer = setInterval(pollStatus, 2500)
+    return () => { active = false; clearInterval(timer) }
+  }, [showQrModal])
+
   const current = contacts[activeIndex] ?? null
   const localStats = useMemo(() => getWhatsAppContactStats(contacts), [contacts])
   const stats = campaignId && savedCounts ? savedCounts : localStats
   const progress = stats.total ? Math.round(((stats.sent + stats.failed + stats.skipped) / stats.total) * 100) : 0
   const completed = stats.total > 0 && stats.pending === 0
-  async function sendCurrentAutomatically() {
-    if (!current || !campaignId || paused || !consentConfirmed || !message.trim() || sending) return
-    setSending(true)
-    setError('')
-    try {
-      const personalized = message
-        .replaceAll('{nom}', current.name || '')
-        .replaceAll('{tel}', '+' + current.phone)
 
-      const res = await fetch('/api/whatsapp/campaigns', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'send',
-          phone: current.phone,
-          message: personalized,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Échec de l\'envoi.')
-
-      // بعد نجاح الإرسال، قم بتحديث الحالة مباشرة
-      await completeCurrent('sent')
-      setNotice('Message envoyé automatiquement.')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Échec de l\'envoi.')
-    } finally {
-      setSending(false)
-    }
-  }
   async function importFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
@@ -140,10 +135,6 @@ export function WhatsAppBotView() {
     }
   }
 
-  function openWhatsAppHome() {
-    window.open('https://web.whatsapp.com/', 'wa-campaign')
-  }
-
   async function persistRecipientStatus(contact: WhatsAppContact, status: ContactStatus) {
     if (!campaignId) return
     try {
@@ -160,19 +151,55 @@ export function WhatsAppBotView() {
     }
   }
 
-  function openCurrentChat() {
-    if (!current || paused || !consentConfirmed || !campaignId) return
-    const personalized = message.replaceAll('{nom}', current.name || '').replaceAll('{tel}', '+' + current.phone)
-    const url = 'https://web.whatsapp.com/send?phone=' + encodeURIComponent(current.phone) + '&text=' + encodeURIComponent(personalized)
-    const tab = window.open(url, 'wa-campaign')
-    if (!tab) {
-      setError('Le navigateur a bloqué la fenêtre. Autorisez les pop-ups pour ce site puis réessayez.')
-      return
-    }
-    setContacts((items) => items.map((item, index) => index === activeIndex ? { ...item, status: 'opened' } : item))
-    void persistRecipientStatus(current, 'opened')
+  async function sendCurrentAutomatically() {
+    if (!current || !campaignId || paused || !consentConfirmed || !message.trim() || sending) return
+    setSending(true)
     setError('')
-    setNotice('Conversation ouverte. Vérifiez le destinataire et cliquez vous-même sur Envoyer dans WhatsApp.')
+    try {
+      const personalized = message
+        .replaceAll('{nom}', current.name || '')
+        .replaceAll('{tel}', '+' + current.phone)
+
+      const res = await fetch('/api/whatsapp/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send',
+          phone: current.phone,
+          message: personalized,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Échec de l\'envoi.')
+
+      await completeCurrent('sent')
+      setNotice('Message envoyé automatiquement.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Échec de l\'envoi.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function sendAllAutomatically() {
+    if (!campaignId || paused || !consentConfirmed || sending || !waStatus.ready) return
+    setSending(true)
+    setError('')
+    try {
+      const res = await fetch('/api/whatsapp/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_all', campaign_id: campaignId }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Échec de l\'envoi groupé.')
+      setNotice(`Envoi terminé : ${data.sent} envoyés, ${data.failed} échecs.`)
+      await loadSavedCampaign(campaignId)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Échec de l\'envoi groupé.')
+    } finally {
+      setSending(false)
+    }
   }
 
   async function completeCurrent(status: 'sent' | 'failed' | 'skipped') {
@@ -400,7 +427,7 @@ export function WhatsAppBotView() {
           <h2>Campagnes WhatsApp</h2>
           <p>Importez vos contacts, préparez votre message et envoyez-le manuellement, un destinataire à la fois depuis WhatsApp Web.</p>
         </div>
-        <span className="wa-mode-pill"><span /> Envoi manuel</span>
+        <span className="wa-mode-pill"><span /> {waStatus.ready ? 'Connecté' : 'Envoi manuel'}</span>
       </div>
 
       <div className="wa-notice">
@@ -501,14 +528,46 @@ export function WhatsAppBotView() {
 
       <div className="workspace-panel wa-panel wa-connection-panel">
         <div className="wa-panel-heading">
-          <div><span className="wa-step">03</span><div><h3>Connecter WhatsApp Web</h3><p>Ouvrir une session dans un nouvel onglet</p></div></div>
+          <div><span className="wa-step">03</span><div><h3>Connecter WhatsApp Web</h3><p>Statut de la connexion et QR code</p></div></div>
           <ExternalLink aria-hidden="true" />
         </div>
         <div className="wa-connect-row">
-          <div><strong>WhatsApp Web</strong><span>Scannez le QR code avec votre téléphone si la session n’est pas déjà ouverte.</span></div>
-          <button type="button" className="workspace-primary wa-action-button" onClick={openWhatsAppHome}><ExternalLink aria-hidden="true" /> Ouvrir WhatsApp Web</button>
+          <div>
+            <strong>WhatsApp Web</strong>
+            <span>
+              {waStatus.ready
+                ? '✅ Connecté — les envois automatiques sont possibles.'
+                : waStatus.qr
+                  ? '⚠️ En attente du scan du QR code.'
+                  : '⏳ Initialisation de la connexion…'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="workspace-primary wa-action-button"
+            onClick={() => setShowQrModal(true)}
+            disabled={waStatus.ready}
+          >
+            {waStatus.ready ? 'Connecté' : 'Afficher le QR code'}
+          </button>
         </div>
       </div>
+
+      {showQrModal && !waStatus.ready && (
+        <div className="wa-qr-modal-overlay">
+          <div className="wa-qr-modal">
+            <h3>Connecter WhatsApp</h3>
+            <p>Ouvrez WhatsApp sur votre téléphone, allez dans « Appareils connectés » et scannez le QR code ci-dessous.</p>
+            {waStatus.qr ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={waStatus.qr} alt="WhatsApp QR Code" width={300} height={300} />
+            ) : (
+              <p>⏳ En attente de la génération du QR code…</p>
+            )}
+            <button type="button" className="wa-secondary-button" onClick={() => setShowQrModal(false)}>Fermer</button>
+          </div>
+        </div>
+      )}
 
       {contacts.length > 0 && (
         <div className="workspace-panel wa-panel wa-progress-panel">
@@ -542,20 +601,29 @@ export function WhatsAppBotView() {
               <div className="wa-current-label">DESTINATAIRE ACTUEL · {(savedPage - 1) * 50 + activeIndex + 1} / {stats.total}</div>
               <div className="wa-current-details"><div className="wa-contact-avatar">{(current.name || '+').charAt(0).toUpperCase()}</div><div><strong>{current.name || 'Contact sans nom'}</strong><span>+{current.phone}</span></div><span className={'wa-status wa-status-' + current.status}>{current.status === 'opened' ? 'Conversation ouverte' : 'En attente'}</span></div>
               <div className="wa-current-actions">
-<button
-  type="button"
-  className="workspace-primary wa-action-button"
-  disabled={paused || !campaignId || !consentConfirmed || !message.trim() || sending}
-  onClick={sendCurrentAutomatically}
->
-  {sending ? 'Envoi…' : 'Envoyer automatiquement'}
-</button>
+                <button
+                  type="button"
+                  className="workspace-primary wa-action-button"
+                  disabled={paused || !campaignId || !consentConfirmed || !message.trim() || sending || !waStatus.ready}
+                  onClick={sendCurrentAutomatically}
+                >
+                  {sending ? 'Envoi…' : 'Envoyer automatiquement'}
+                </button>
+                <button
+                  type="button"
+                  className="workspace-primary wa-action-button"
+                  disabled={paused || !campaignId || !consentConfirmed || sending || !waStatus.ready}
+                  onClick={sendAllAutomatically}
+                >
+                  {sending ? 'Envoi en cours…' : 'Envoyer à tous'}
+                </button>
                 <button type="button" className="wa-secondary-button" disabled={paused || current.status !== 'opened'} onClick={() => completeCurrent('sent')}><CheckCircle2 /> Envoyé</button>
                 <button type="button" className="wa-secondary-button" disabled={paused || current.status !== 'opened'} onClick={() => completeCurrent('failed')}><XCircle /> Échec</button>
                 <button type="button" className="wa-secondary-button" disabled={paused} onClick={() => completeCurrent('skipped')}><SkipForward /> Ignorer</button>
               </div>
               {!consentConfirmed && <p className="wa-inline-warning">Confirmez le consentement des destinataires avant d’enregistrer la campagne.</p>}
-              {!campaignId && <p className="wa-inline-warning">Enregistrez d’abord la campagne pour activer le suivi persistant et l’ouverture des conversations.</p>}
+              {!campaignId && <p className="wa-inline-warning">Enregistrez d’abord la campagne pour activer le suivi persistant et l’envoi automatique.</p>}
+              {!waStatus.ready && <p className="wa-inline-warning">Connectez WhatsApp via le QR code avant d’envoyer automatiquement.</p>}
               {current.status === 'opened' && <p className="wa-inline-hint">Après avoir cliqué sur Envoyer dans WhatsApp, revenez ici et confirmez avec « Envoyé ».</p>}
               {advanceCountdown && <p className="wa-inline-hint">Contact suivant dans {nextDelaySeconds} seconde(s)…</p>}
             </div>
