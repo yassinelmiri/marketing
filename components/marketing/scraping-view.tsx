@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, Building2, CheckCircle2, Download, Globe2, Loader2, Mail, MapPin, Phone, Play, RefreshCw, Search, ShieldAlert, Square, XCircle } from 'lucide-react'
+import { Activity, Building2, CheckCircle2, Clock3, Download, Globe2, Loader2, Mail, MapPin, Phone, Play, RefreshCw, Search, ShieldAlert, Square, XCircle } from 'lucide-react'
 
 type ScrapingMode = 'email' | 'phone' | 'website' | 'maps'
 type ScrapingJob = { id: string; mode: ScrapingMode; status: 'queued'|'running'|'completed'|'failed'; progress: number; found: number; error?: string; created_at: string; query?: string }
