@@ -5,6 +5,7 @@ import { sameOriginError } from '@/lib/api/request-security'
 import { authorizeEmailAccess } from '@/lib/api/email-auth'
 import { decryptSmtpPassword } from '@/lib/supabase/smtp-crypto'
 import { getCasablancaDayStart } from '@/lib/dates/casablanca'
+import { normalizeUniqueRecipients } from '@/lib/email/recipient-utils'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -165,9 +166,7 @@ export async function POST(request: NextRequest) {
     const { data: contacts, error: contactsError } = await admin.from('contacts')
       .select('email').in('id', contactIds)
     if (contactsError) throw contactsError
-    let recipients = Array.from(new Set((contacts ?? [])
-      .map((contact) => String(contact.email ?? '').trim().toLowerCase())
-      .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))))
+    let recipients = normalizeUniqueRecipients((contacts ?? []).map((contact) => contact.email))
     if (!recipients.length) return NextResponse.json({ error: 'Aucune adresse e-mail valide dans cette liste.' }, { status: 400 })
     const { data: suppressed, error: suppressedError } = await admin.from('email_unsubscribes').select('email')
     if (suppressedError) throw suppressedError
