@@ -39,6 +39,14 @@ async function access() {
   }
 }
 
+type ActivityAction = 'task_created' | 'task_updated' | 'task_completed' | 'task_deleted'
+async function recordTaskActivity(admin: ReturnType<typeof createAdminClient>, profileId: number, action: ActivityAction, description: string, taskId: number) {
+  const { error } = await admin.from('activity_logs').insert({
+    user_id: profileId, action, description, entity_type: 'tache', entity_id: String(taskId),
+  })
+  if (error) console.warn('[tasks] activity log insertion failed:', error.message)
+}
+
 function validStatus(value: unknown): value is TaskStatus {
   return ['todo', 'in_progress', 'waiting', 'done'].includes(String(value))
 }
@@ -276,6 +284,7 @@ export async function POST(request: NextRequest) {
     })))
 
   if (notificationError) console.warn('[tasks] notification insertion failed:', notificationError.message)
+  await recordTaskActivity(result.admin, result.profile.id, 'task_created', `Tâche créée : ${title}`, Number(task.id))
 
   return NextResponse.json({ task }, { status: 201 })
 }
@@ -319,6 +328,7 @@ export async function PATCH(request: NextRequest) {
       .eq('id', id)
 
     if (error) return NextResponse.json({ error: 'Mise à jour du statut impossible.' }, { status: 500 })
+    if (task.status !== body.status) await recordTaskActivity(result.admin, result.profile.id, body.status === 'done' ? 'task_completed' : 'task_updated', `Statut de la tâche « ${task.title} » changé : ${task.status} → ${body.status}`, id)
     if (task.status !== 'done' && body.status === 'done') await createNextOccurrence(result.admin, id)
 
     if (task.created_by && Number(task.created_by) !== result.profile.id) {
@@ -394,6 +404,7 @@ export async function PATCH(request: NextRequest) {
 
   if (insertError) return NextResponse.json({ error: 'Enregistrement des affectations impossible.' }, { status: 500 })
 
+  await recordTaskActivity(result.admin, result.profile.id, task.status !== body.status && body.status === 'done' ? 'task_completed' : 'task_updated', `Tâche modifiée : ${title}`, id)
   if (task.status !== 'done' && body.status === 'done') await createNextOccurrence(result.admin, id)
 
   const newlyAssigned = assigneeIds.filter((userId) => !previousIds.has(userId))
@@ -430,8 +441,10 @@ export async function DELETE(request: NextRequest) {
   const id = Number(body.id)
   if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 })
 
+  const { data: task } = await result.admin.from('tasks').select('title').eq('id', id).maybeSingle()
   const { error } = await result.admin.from('tasks').delete().eq('id', id)
   if (error) return NextResponse.json({ error: 'Suppression de tâche impossible.' }, { status: 500 })
+  await recordTaskActivity(result.admin, result.profile.id, 'task_deleted', `Tâche supprimée : ${task?.title ?? '#' + id}`, id)
 
   return NextResponse.json({ success: true })
 }
