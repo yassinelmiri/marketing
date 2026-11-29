@@ -73,6 +73,9 @@ export function ScrapingView() {
   }), [records, filter, recordType])
 
   async function launch() {
+    if (!agentOnline) { setError('Agent local non connecté. Lancez py -3 scraping-agent/agent.py dans un terminal, puis réessayez.'); return }
+    if (mode !== 'maps' && !urls.trim()) { setError('Ajoutez au moins une URL de site public à analyser.'); return }
+    if (mode === 'maps' && !sector.trim() && !keywords.trim()) { setError('Indiquez un secteur ou des mots-clés pour la recherche Google Maps.'); return }
     setLoading(true); setError(''); setNotice('')
     try {
       const response = await fetch(AGENT + '/jobs', {
