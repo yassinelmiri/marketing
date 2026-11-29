@@ -70,3 +70,17 @@ export function buildContactListNamesByContactId(
   }
   return namesByContactId
 }
+
+
+/** Indexes campaign associations by list to avoid rescanning every link per list. */
+export function buildCampaignIdsByListeId(
+  campagneListes: { liste_id: number; campagne_id: number }[],
+): Map<number, number[]> {
+  const campaignIdsByListeId = new Map<number, number[]>()
+  for (const link of campagneListes) {
+    const campaignIds = campaignIdsByListeId.get(link.liste_id) ?? []
+    campaignIds.push(link.campagne_id)
+    campaignIdsByListeId.set(link.liste_id, campaignIds)
+  }
+  return campaignIdsByListeId
+}
