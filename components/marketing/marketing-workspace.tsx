@@ -340,13 +340,14 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   const visibleNav = useMemo(() => {
     if (!currentUser) return []
 
-    return NAV_ITEMS.filter((item) => {
-      if (isAdmin) return true
+    if (isAdmin) return NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin)
 
+    const permissionSet = new Set(currentUser.permissions)
+    return NAV_ITEMS.filter((item) => {
       if (item.adminOnly) return false
       if (item.key === 'prospection') return true
 
-      return currentUser.permissions.includes(item.key as ViewKey)
+      return permissionSet.has(item.key as ViewKey)
     })
   }, [currentUser, isAdmin])
 
