@@ -401,10 +401,10 @@ export function WhatsAppBotView() {
           {crmListsLoading ? <p className="wa-saved-empty">Chargement des listes CRM…</p> : crmLists.length === 0 ? <p className="wa-saved-empty">Aucune liste CRM accessible avec votre compte.</p> : (
             <div className="wa-crm-list-grid">
               {crmLists.map((list) => (
-                <button key={list.id} type="button" className={'wa-crm-list-card' + (selectedCrmListId === list.id ? ' is-selected' : '')} disabled={crmLoadingListId !== null} onClick={() => void loadCrmList(list.id, list.nom)}>
+                <button key={list.id} type="button" aria-pressed={selectedCrmListId === list.id} className={'wa-crm-list-card' + (selectedCrmListId === list.id ? ' is-selected' : '')} disabled={crmLoadingListId !== null} onClick={() => void loadCrmList(list.id, list.nom)}>
                   <span className="wa-crm-list-icon"><Users aria-hidden="true" /></span>
-                  <span className="wa-crm-list-copy"><strong>{list.nom}</strong><small>{Number(crmListCounts[list.id] ?? 0)} contact(s)</small></span>
-                  <span className="wa-crm-list-action">{crmLoadingListId === list.id ? 'Chargement…' : selectedCrmListId === list.id ? 'Sélectionnée' : 'Utiliser'}</span>
+                  <span className="wa-crm-list-copy"><strong>{list.nom}</strong><small><span className="wa-crm-count">{Number(crmListCounts[list.id] ?? 0)}</span> contact(s)</small></span>
+                  <span className="wa-crm-list-action">{crmLoadingListId === list.id ? <><RefreshCw className="wa-crm-spin" /> Chargement</> : selectedCrmListId === list.id ? <><CheckCircle2 /> Sélectionnée</> : <>Utiliser <ExternalLink /></>}</span>
                 </button>
               ))}
             </div>
