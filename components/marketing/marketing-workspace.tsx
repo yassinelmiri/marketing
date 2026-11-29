@@ -698,6 +698,11 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
               campagneMembres={campagneMembres}
               commentaires={commentaires}
               onAddComment={handleAddComment}
+              onNavigate={(view) => {
+                setActiveView(view)
+                setVisitedViews((current) => current.includes(view) ? current : [...current, view])
+                setMobileNavOpen(false)
+              }}
             />
             </div>
           )}
