@@ -91,18 +91,6 @@ export function ScrapingView() {
     return () => window.clearInterval(timer)
   }, [refresh])
 
-  useEffect(() => {
-    if (!agentOnline || isVercelDeployment) return
-    const timer = window.setTimeout(() => void loadRecords(), 250)
-    return () => window.clearTimeout(timer)
-  }, [agentOnline, isVercelDeployment, loadRecords])
-
-  useEffect(() => {
-    if (!agentOnline || isVercelDeployment) return
-    const timer = window.setInterval(() => void loadRecords(), 5000)
-    return () => window.clearInterval(timer)
-  }, [agentOnline, isVercelDeployment, loadRecords])
-
   const filteredRecords = records
 
   const loadRecords = useCallback(async () => {
@@ -123,6 +111,18 @@ export function ScrapingView() {
       setError(err instanceof Error ? err.message : 'Erreur de lecture des résultats.')
     }
   }, [filter, recordType, recordsPage, recordsPageSize])
+
+  useEffect(() => {
+    if (!agentOnline || isVercelDeployment) return
+    const timer = window.setTimeout(() => void loadRecords(), 250)
+    return () => window.clearTimeout(timer)
+  }, [agentOnline, isVercelDeployment, loadRecords])
+
+  useEffect(() => {
+    if (!agentOnline || isVercelDeployment) return
+    const timer = window.setInterval(() => void loadRecords(), 5000)
+    return () => window.clearInterval(timer)
+  }, [agentOnline, isVercelDeployment, loadRecords])
 
   async function launch() {
     if (isVercelDeployment || isVercelHost()) { setShowVercelNotice(true); return }
