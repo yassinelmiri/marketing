@@ -348,3 +348,29 @@
     transform: translate3d(0, 0, 0) !important;
   }
 }
+
+/* Prospection results: constrain the scroll viewport to the workspace width. */
+.workspace-root .workspace-main,
+.workspace-root .workspace-content,
+.workspace-root .workspace-content > .workspace-section.prospection-page,
+.workspace-root .workspace-content > .prospection-page,
+.workspace-root .prospection-page,
+.workspace-root .prospection-page > .prospection-panel,
+.workspace-root .prospection-page .prospection-panel {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.workspace-root .prospection-page .prospection-preview-table {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-x: scroll !important;
+  overflow-y: auto !important;
+  scrollbar-width: auto !important;
+  overscroll-behavior-x: contain;
+}
+.workspace-root .prospection-page .prospection-preview-table table {
+  width: max-content !important;
+  min-width: 100% !important;
+}

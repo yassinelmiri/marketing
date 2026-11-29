@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Bell, CheckCheck, ClipboardList, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { playUiSound } from '@/lib/ui-sounds'
 
 type NotificationItem = {
   id: number
@@ -19,13 +20,23 @@ export function NotificationBell({ userId }: { userId: number }) {
   const [items, setItems] = useState<NotificationItem[]>([])
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const seenNotificationIds = useRef<Set<number> | null>(null)
   const unread = useMemo(() => items.reduce((count, item) => count + (item.is_read ? 0 : 1), 0), [items])
 
   async function load() {
     try {
       const response = await fetch('/api/notifications', { cache: 'no-store' })
       const data = await response.json()
-      if (response.ok) setItems((data.notifications ?? []).filter((item: NotificationItem) => !item.type?.includes('chat')))
+      if (response.ok) {
+        const nextItems = (data.notifications ?? []).filter((item: NotificationItem) => !item.type?.includes('chat')) as NotificationItem[]
+        const seen = seenNotificationIds.current
+        if (seen) {
+          const hasNewNotification = nextItems.some((item) => !seen.has(item.id))
+          if (hasNewNotification) playUiSound('notification')
+        }
+        seenNotificationIds.current = new Set(nextItems.map((item) => item.id))
+        setItems(nextItems)
+      }
     } catch {
       // Notifications remain non-blocking if the endpoint is temporarily unavailable.
     }
