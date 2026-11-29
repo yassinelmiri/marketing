@@ -139,13 +139,13 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
     [visibleListes, listePage, listePageSize],
   )
   const selectedListe = listes.find((l) => l.id === selectedListeId) ?? null
-  const selectedListeCampaignCount = selectedListe ? (campaignIdsByListeId.get(selectedListe.id)?.length ?? 0) : 0
   const listeContacts = contacts
   const selectedContactIdSet = useMemo(() => new Set(selectedContactIds), [selectedContactIds])
   const listeCampagneIdSet = useMemo(() => new Set(listeCampagneIds), [listeCampagneIds])
   const contactListeIdSet = useMemo(() => new Set(contactListeIds), [contactListeIds])
   const teamUsersById = useMemo(() => new Map(teamUsers.map((member) => [member.id, member])), [teamUsers])
   const campaignIdsByListeId = useMemo(() => buildCampaignIdsByListeId(campagneListes), [campagneListes])
+  const selectedListeCampaignCount = selectedListe ? (campaignIdsByListeId.get(selectedListe.id)?.length ?? 0) : 0
   const mappedImportFieldSet = useMemo(() => new Set(Object.values(importMapping).filter(Boolean)), [importMapping])
   const contactListNamesByContactId = useMemo(
     () => buildContactListNamesByContactId(contactLinks, listes),
