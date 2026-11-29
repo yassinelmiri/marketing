@@ -4786,3 +4786,249 @@
 .landing-shell .landing-hero-stats > div:not(.landing-hero-stats-divider) span {
   color: #A3A3A3 !important;
 }
+
+/* WhatsApp — align with the shared Marketing workspace design system */
+.wa-campaign {
+  display: grid;
+  gap: 20px;
+  color: var(--text);
+}
+.wa-campaign .wa-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--sh-sm);
+}
+.wa-campaign .wa-hero-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--r-md);
+  background: var(--blue-50);
+  color: var(--blue);
+}
+.wa-campaign .wa-eyebrow { color: var(--blue); }
+.wa-campaign .wa-hero h2 {
+  margin: 5px 0;
+  color: var(--navy);
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+.wa-campaign .wa-hero p,
+.wa-campaign .wa-panel-heading p { color: var(--muted); }
+.wa-campaign .wa-mode-pill {
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.wa-campaign .wa-mode-pill span { background: #16a34a; }
+.wa-campaign .wa-notice,
+.wa-campaign .wa-footnote {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--blue-50);
+  color: var(--text);
+}
+.wa-campaign .wa-notice svg { color: var(--blue); }
+.wa-campaign .wa-notice strong { color: var(--blue-600); }
+.wa-campaign .wa-footnote {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+.wa-campaign .wa-footnote svg { color: #d97706; }
+.wa-campaign .wa-panel {
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--sh-sm);
+}
+.wa-campaign .wa-panel-heading h3,
+.wa-campaign .wa-progress-top h3 { color: var(--text-strong); }
+.wa-campaign .wa-panel-heading > svg { color: var(--blue); }
+.wa-campaign .wa-step {
+  background: var(--blue-50);
+  color: var(--blue);
+}
+.wa-campaign .wa-upload-zone {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.wa-campaign .wa-upload-zone:hover {
+  border-color: var(--blue);
+  background: var(--blue-50);
+}
+.wa-campaign .wa-upload-icon {
+  background: var(--blue-50);
+  color: var(--blue);
+}
+.wa-campaign .wa-upload-zone strong { color: var(--text-strong); }
+.wa-campaign .wa-upload-zone > span:not(.wa-upload-icon),
+.wa-campaign .wa-upload-zone small { color: var(--muted); }
+.wa-campaign .wa-field > span,
+.wa-campaign .wa-consent { color: var(--text); }
+.wa-campaign .wa-field textarea,
+.wa-campaign .wa-saved-row select,
+.wa-campaign .wa-queue-settings input {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+}
+.wa-campaign .wa-token-hint,
+.wa-campaign .wa-saved-empty { color: var(--muted); }
+.wa-campaign .wa-token-hint code {
+  background: var(--blue-50);
+  color: var(--blue-600);
+}
+.wa-campaign .wa-connect-row {
+  border-color: var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.wa-campaign .wa-connect-row strong { color: var(--text-strong); }
+.wa-campaign .wa-connect-row span { color: var(--muted); }
+.wa-campaign .wa-action-button {
+  border: 1px solid var(--blue);
+  border-radius: var(--r-md);
+  background: var(--blue);
+  color: #fff;
+  font-family: inherit;
+  transition: background .15s ease, border-color .15s ease;
+}
+.wa-campaign .wa-action-button:not(:disabled):hover {
+  background: var(--blue-600);
+  border-color: var(--blue-600);
+}
+.wa-campaign .wa-secondary-button,
+.wa-campaign .wa-icon-button {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+}
+.wa-campaign .wa-secondary-button:not(:disabled):hover,
+.wa-campaign .wa-icon-button:not(:disabled):hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+.wa-campaign .wa-saved-row select option { background: var(--surface); color: var(--text); }
+.wa-campaign .wa-crm-lists {
+  border-top-color: var(--border);
+}
+.wa-campaign .wa-crm-heading { color: var(--blue); }
+.wa-campaign .wa-crm-heading strong { color: var(--text-strong); }
+.wa-campaign .wa-crm-heading span,
+.wa-campaign .wa-crm-selected-hint { color: var(--muted); }
+.wa-campaign .wa-crm-total {
+  background: var(--blue-50);
+  color: var(--blue-600);
+}
+.wa-campaign .wa-crm-select-wrap select {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+}
+.wa-campaign .wa-import-summary > div,
+.wa-campaign .wa-stat-row > div {
+  border-color: var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.wa-campaign .wa-import-summary strong,
+.wa-campaign .wa-stat-row strong { color: var(--text-strong); }
+.wa-campaign .wa-import-summary span,
+.wa-campaign .wa-stat-row span { color: var(--muted); }
+.wa-campaign .wa-queue-settings {
+  border-color: var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.wa-campaign .wa-queue-settings > label { color: var(--text); }
+.wa-campaign .wa-queue-settings span,
+.wa-campaign .wa-queue-settings small { color: var(--muted); }
+.wa-campaign .wa-progress-track { background: var(--surface-2); }
+.wa-campaign .wa-progress-track span { background: var(--blue); }
+.wa-campaign .wa-progress-caption { color: var(--muted); }
+.wa-campaign .wa-current-contact {
+  border-color: var(--border);
+  border-radius: var(--r-md);
+  background: var(--blue-50);
+}
+.wa-campaign .wa-current-label { color: var(--blue-600); }
+.wa-campaign .wa-contact-avatar {
+  background: var(--blue);
+  border-radius: var(--r-md);
+}
+.wa-campaign .wa-current-details strong { color: var(--text-strong); }
+.wa-campaign .wa-current-details > div:nth-child(2) span { color: var(--muted); }
+.wa-campaign .wa-status { background: var(--surface-2); color: var(--muted); }
+.wa-campaign .wa-status-sent { background: #dcfce7; color: #166534; }
+.wa-campaign .wa-status-failed { background: #fee2e2; color: #991b1b; }
+.wa-campaign .wa-status-skipped { background: #fef3c7; color: #92400e; }
+.wa-campaign .wa-status-opened { background: var(--blue-50); color: var(--blue-600); }
+.wa-campaign .wa-table-wrap {
+  border-color: var(--border);
+  border-radius: var(--r-md);
+}
+.wa-campaign .wa-table th {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.wa-campaign .wa-table td { color: var(--text); }
+.wa-campaign .wa-table tr.is-current td { background: var(--blue-50); }
+.wa-campaign .wa-complete {
+  border-color: #bbf7d0;
+  border-radius: var(--r-md);
+  background: #f0fdf4;
+  color: #166534;
+}
+.wa-campaign .wa-complete span { color: var(--muted); }
+.wa-campaign .wa-alert-error { background: #fef2f2; color: #991b1b; }
+.wa-campaign .wa-alert-success { background: #f0fdf4; color: #166534; }
+.wa-campaign .wa-qr-modal-overlay {
+  background: rgba(15,23,42,.55);
+  backdrop-filter: blur(5px);
+}
+.wa-campaign .wa-qr-modal {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--sh-lg);
+}
+.wa-campaign .wa-qr-modal h3 { color: var(--text-strong); }
+.wa-campaign .wa-qr-modal p { color: var(--muted); }
+.wa-campaign .wa-qr-modal img { border-color: var(--border); }
+.wa-campaign :is(button,select,input,textarea):focus-visible {
+  outline: 3px solid rgba(37,99,235,.2);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .wa-campaign { gap: 16px; }
+  .wa-campaign .wa-hero { padding: 18px; }
+  .wa-campaign .wa-panel { padding: 17px; }
+  .wa-campaign .wa-stat-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .wa-campaign .wa-progress-top { align-items: flex-start; flex-direction: column; }
+  .wa-campaign .wa-progress-actions { width: 100%; }
+}
+@media (max-width: 480px) {
+  .wa-campaign .wa-hero { align-items: flex-start; flex-wrap: wrap; }
+  .wa-campaign .wa-hero h2 { font-size: 20px; }
+  .wa-campaign .wa-mode-pill { margin-left: 0; }
+  .wa-campaign .wa-panel { padding: 15px; }
+  .wa-campaign .wa-connect-row { align-items: flex-start; flex-direction: column; }
+  .wa-campaign .wa-current-details { flex-wrap: wrap; }
+  .wa-campaign .wa-current-actions > * { flex: 1 1 100%; }
+  .wa-campaign .wa-qr-modal { padding: 20px 16px; }
+}

@@ -1,0 +1,61 @@
+2026/11/29-18:40:03.609 3238 Reusing MANIFEST C:\Users\PC\Downloads\marketflow-main\.wwebjs_auth\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
+2026/11/29-18:40:03.614 3238 Recovering log #47
+2026/11/29-18:40:03.665 3238 Reusing old log C:\Users\PC\Downloads\marketflow-main\.wwebjs_auth\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/000047.log 
+2026/11/29-18:40:30.681 3c74 Level-0 table #53: started
+2026/11/29-18:40:30.855 3c74 Level-0 table #53: 1137603 bytes OK
+2026/11/29-18:40:30.862 3c74 Delete type=0 #47
+2026/11/29-18:40:31.713 2814 Compacting 1@1 + 4@2 files
+2026/11/29-18:40:31.853 2814 Generated table #54@1: 68071 keys, 2224514 bytes
+2026/11/29-18:40:32.245 2814 Generated table #55@1: 24089 keys, 2178622 bytes
+2026/11/29-18:40:32.476 2814 Generated table #56@1: 21482 keys, 2154810 bytes
+2026/11/29-18:40:32.477 2814 Compacted 1@1 + 4@2 files => 6557946 bytes
+2026/11/29-18:40:32.488 2814 compacted to: files[ 0 0 3 0 0 0 0 ]
+2026/11/29-18:40:32.489 2814 Delete type=2 #45
+2026/11/29-18:40:32.489 2814 Delete type=2 #46
+2026/11/29-18:40:32.489 2814 Delete type=2 #49
+2026/11/29-18:40:32.490 2814 Delete type=2 #50
+2026/11/29-18:40:32.490 2814 Delete type=2 #53
+2026/11/29-18:40:57.304 2814 Level-0 table #58: started
+2026/11/29-18:40:57.548 2814 Level-0 table #58: 1180463 bytes OK
+2026/11/29-18:40:57.585 2814 Delete type=0 #52
+2026/11/29-18:40:58.455 3238 Compacting 1@1 + 3@2 files
+2026/11/29-18:40:58.719 3238 Generated table #59@1: 63355 keys, 2219772 bytes
+2026/11/29-18:40:58.859 3238 Generated table #60@1: 52830 keys, 2205480 bytes
+2026/11/29-18:40:58.985 3238 Generated table #61@1: 13503 keys, 2193290 bytes
+2026/11/29-18:40:59.208 3238 Generated table #62@1: 9046 keys, 654176 bytes
+2026/11/29-18:40:59.208 3238 Compacted 1@1 + 3@2 files => 7272718 bytes
+2026/11/29-18:40:59.211 3238 compacted to: files[ 0 0 4 0 0 0 0 ]
+2026/11/29-18:40:59.212 3238 Delete type=2 #54
+2026/11/29-18:40:59.212 3238 Delete type=2 #55
+2026/11/29-18:40:59.212 3238 Delete type=2 #56
+2026/11/29-18:40:59.212 3238 Delete type=2 #58
+2026/11/29-18:41:17.578 4ebc Level-0 table #64: started
+2026/11/29-18:41:17.644 4ebc Level-0 table #64: 1076849 bytes OK
+2026/11/29-18:41:17.648 4ebc Delete type=0 #57
+2026/11/29-18:41:17.650 4ebc Compacting 1@1 + 4@2 files
+2026/11/29-18:41:18.012 4ebc Generated table #65@1: 57751 keys, 2211545 bytes
+2026/11/29-18:41:18.206 4ebc Generated table #66@1: 68519 keys, 2221344 bytes
+2026/11/29-18:41:18.306 4ebc Generated table #67@1: 8263 keys, 2171689 bytes
+2026/11/29-18:41:18.379 4ebc Generated table #68@1: 14734 keys, 1068522 bytes
+2026/11/29-18:41:18.379 4ebc Compacted 1@1 + 4@2 files => 7673100 bytes
+2026/11/29-18:41:18.383 4ebc compacted to: files[ 0 0 4 0 0 0 0 ]
+2026/11/29-18:41:18.384 4ebc Delete type=2 #59
+2026/11/29-18:41:18.384 4ebc Delete type=2 #60
+2026/11/29-18:41:18.384 4ebc Delete type=2 #61
+2026/11/29-18:41:18.384 4ebc Delete type=2 #62
+2026/11/29-18:41:18.384 4ebc Delete type=2 #64
+2026/11/29-18:41:27.655 2814 Level-0 table #70: started
+2026/11/29-18:41:27.787 2814 Level-0 table #70: 1087146 bytes OK
+2026/11/29-18:41:27.792 2814 Delete type=0 #63
+2026/11/29-18:41:28.760 2814 Compacting 1@1 + 4@2 files
+2026/11/29-18:41:28.942 2814 Generated table #71@1: 51131 keys, 2203403 bytes
+2026/11/29-18:41:29.300 2814 Generated table #72@1: 86894 keys, 2239809 bytes
+2026/11/29-18:41:29.384 2814 Generated table #73@1: 8866 keys, 2163494 bytes
+2026/11/29-18:41:29.482 2814 Generated table #74@1: 20611 keys, 1622672 bytes
+2026/11/29-18:41:29.482 2814 Compacted 1@1 + 4@2 files => 8229378 bytes
+2026/11/29-18:41:29.485 2814 compacted to: files[ 0 0 4 0 0 0 0 ]
+2026/11/29-18:41:29.486 2814 Delete type=2 #65
+2026/11/29-18:41:29.486 2814 Delete type=2 #66
+2026/11/29-18:41:29.486 2814 Delete type=2 #67
+2026/11/29-18:41:29.486 2814 Delete type=2 #68
+2026/11/29-18:41:29.486 2814 Delete type=2 #70

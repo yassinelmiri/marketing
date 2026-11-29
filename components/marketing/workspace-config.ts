@@ -10,13 +10,12 @@ import {
   Globe,
   ListTodo,
   Search,
-  Activity,
 } from 'lucide-react'
 
 import type { ViewKey } from '@/lib/permissions'
 
 type NavigationItem = {
-  key: ViewKey | 'listes' | 'command-center'
+  key: ViewKey | 'listes'
   label: string
   icon: typeof LayoutDashboard
   adminOnly?: boolean
@@ -32,7 +31,6 @@ export const NAV_ITEMS: NavigationItem[] = [
   { key: 'whatsapp', label: 'Campagnes WhatsApp', icon: MessageCircle },
   { key: 'email', label: 'E-mail', icon: Mail },
   { key: 'sms', label: 'SMS', icon: Smartphone },
-  { key: 'command-center', label: 'Centre de commandes', icon: Activity, adminOnly: true },
   { key: 'admin-users', label: 'Administration', icon: ShieldCheck, adminOnly: true },
   { key: 'settings', label: 'Paramètres', icon: Settings },
 ]
@@ -73,10 +71,6 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
   sms: {
     title: 'Envoi SMS',
     subtitle: 'Accédez à l’espace de préparation et de gestion des campagnes SMS.',
-  },
-  'command-center': {
-    title: 'Centre de commandes',
-    subtitle: 'Surveillez les opérations et consultez l’historique des actions de votre espace.',
   },
   'admin-users': {
     title: 'Administration',
