@@ -1333,3 +1333,34 @@
 @media(max-width:1000px){.command-center-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.command-center-grid{grid-template-columns:1fr}.command-center-heading{align-items:flex-start;flex-direction:column}}
 @media(max-width:520px){.command-center-stats{grid-template-columns:1fr 1fr;gap:9px}.command-center-stats article{padding:12px;gap:9px}.command-center-stat-icon{width:34px;height:34px}.command-center-stats strong{font-size:21px}.command-center-toolbar{flex-direction:column}.command-center-toolbar select{width:100%}}
+
+
+/* WhatsApp CRM list picker — refined cards and responsive layout */
+.wa-saved-panel{overflow:hidden}
+.wa-saved-panel>.wa-panel-heading{padding-bottom:15px;border-bottom:1px solid var(--workspace-border,rgba(148,163,184,.14))}
+.wa-crm-lists{margin-top:22px;padding:18px;border:1px solid var(--workspace-border,rgba(148,163,184,.16));border-radius:17px;background:linear-gradient(145deg,rgba(148,163,184,.055),rgba(148,163,184,.018))}
+.wa-crm-heading{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.wa-crm-heading>svg{width:38px;height:38px;padding:10px;flex:none;border-radius:12px;color:#FF9B73;background:rgba(232,91,42,.13)}
+.wa-crm-heading>div{display:grid;gap:4px;min-width:0;flex:1}
+.wa-crm-heading>div strong{font-size:14px;font-weight:800;color:var(--workspace-text,#f1f1f1)}
+.wa-crm-heading>div span{font-size:11px;line-height:1.5;color:var(--workspace-muted,#a5a5a5)}
+.wa-crm-total{flex:none;padding:6px 10px;border:1px solid rgba(232,91,42,.22);border-radius:999px;background:rgba(232,91,42,.09);color:#FFAD8B;font-size:10px;font-weight:800}
+.wa-crm-list-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:11px}
+.wa-crm-list-card{position:relative;display:flex;align-items:center;gap:12px;min-width:0;min-height:82px;padding:13px 14px;border:1px solid var(--workspace-border,rgba(255,255,255,.12));border-radius:14px;background:rgba(255,255,255,.025);color:var(--workspace-text,#f1f1f1);text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}
+.wa-crm-list-card:hover:not(:disabled){transform:translateY(-2px);border-color:rgba(232,91,42,.55);background:rgba(232,91,42,.065);box-shadow:0 8px 22px rgba(0,0,0,.13)}
+.wa-crm-list-card:focus-visible{outline:2px solid #FF9B73;outline-offset:3px}
+.wa-crm-list-card.is-selected{border-color:#E85B2A;background:linear-gradient(120deg,rgba(232,91,42,.14),rgba(232,91,42,.045));box-shadow:inset 0 0 0 1px rgba(232,91,42,.14)}
+.wa-crm-list-card:disabled{cursor:wait;opacity:.7}
+.wa-crm-list-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border:1px solid rgba(232,91,42,.18);border-radius:13px;background:rgba(232,91,42,.11);color:#FF9B73}
+.wa-crm-list-icon svg{width:19px;height:19px}
+.wa-crm-list-copy{display:grid;gap:5px;min-width:0;flex:1}
+.wa-crm-list-copy strong{overflow:hidden;color:var(--workspace-text,#f1f1f1);font-size:12px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.wa-crm-list-copy small{display:flex;align-items:center;gap:5px;color:var(--workspace-muted,#a5a5a5);font-size:10px}
+.wa-crm-count{display:inline-grid;min-width:22px;height:20px;place-items:center;padding:0 6px;border-radius:7px;background:rgba(148,163,184,.12);color:var(--workspace-text,#f1f1f1);font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
+.wa-crm-list-action{display:inline-flex;align-items:center;justify-content:flex-end;gap:5px;flex:none;color:#FFAD8B;font-size:10px;font-weight:800;white-space:nowrap}
+.wa-crm-list-action svg{width:13px;height:13px}
+.wa-crm-list-card.is-selected .wa-crm-list-action{color:#75D6A2}
+.wa-crm-spin{animation:wa-crm-rotate .9s linear infinite}
+@keyframes wa-crm-rotate{to{transform:rotate(360deg)}}
+@media(max-width:640px){.wa-crm-lists{padding:13px}.wa-crm-heading{align-items:flex-start;flex-wrap:wrap}.wa-crm-total{margin-left:50px}.wa-crm-list-grid{grid-template-columns:1fr}.wa-crm-list-card{min-height:74px;padding:11px}.wa-crm-list-action{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.wa-crm-list-card,.wa-crm-spin{transition:none;animation:none}}
