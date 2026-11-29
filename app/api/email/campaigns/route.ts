@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sameOriginError } from '@/lib/api/request-security'
 import { authorizeEmailAccess } from '@/lib/api/email-auth'
+import { getEmailCampaignSettings, normalizePositiveIds } from '@/lib/email/campaign-settings'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -18,18 +19,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const smtpIdValues: unknown[] = Array.isArray(body.smtp_account_ids) ? body.smtp_account_ids : [body.smtp_account_id]
     const listeIdValues: unknown[] = Array.isArray(body.liste_ids) ? body.liste_ids : [body.liste_id]
-    const smtpIds: number[] = Array.from(new Set<number>(
-      smtpIdValues.map(Number).filter((id): id is number => Number.isSafeInteger(id) && id > 0),
-    ))
-    const listeIds: number[] = Array.from(new Set<number>(
-      listeIdValues.map(Number).filter((id): id is number => Number.isSafeInteger(id) && id > 0),
-    ))
-    const subject = String(body.subject ?? '').trim().slice(0, 250)
-    const message = String(body.message ?? '').trim().slice(0, 50000)
-    const replyTo = String(body.reply_to ?? '').trim().slice(0, 254)
-    const batchSize = Math.min(100, Math.max(1, Number(body.batch_size) || 25))
-    const batchDelay = Math.min(3600, Math.max(0, Number(body.batch_delay_seconds) || 0))
-    const scheduledAt = body.scheduled_at ? new Date(body.scheduled_at) : new Date()
+    const smtpIds = normalizePositiveIds(smtpIdValues)
+    const listeIds = normalizePositiveIds(listeIdValues)
+    const { subject, message, replyTo, batchSize, batchDelay, scheduledAt } = getEmailCampaignSettings(body)
     const templateId = body.template_id ? Number(body.template_id) : null
     if (!smtpIds.length || !listeIds.length || !subject || !message || Number.isNaN(scheduledAt.getTime())) {
       return NextResponse.json({ error: 'Vérifiez l’expéditeur, les listes, l’objet, le contenu et la date de lancement.' }, { status: 400 })
@@ -131,12 +123,7 @@ export async function PATCH(request: NextRequest) {
       if (!['pending', 'scheduled', 'paused'].includes(campaign.status) || Number(campaign.sent_count) > 0 || campaign.worker_locked_at) {
         return NextResponse.json({ error: 'Modification impossible : la campagne a déjà commencé. Vous pouvez modifier uniquement une campagne non envoyée.' }, { status: 409 })
       }
-      const subject = String(body.subject ?? '').trim().slice(0, 250)
-      const message = String(body.message ?? '').trim().slice(0, 50000)
-      const replyTo = String(body.reply_to ?? '').trim().slice(0, 254)
-      const batchSize = Math.min(100, Math.max(1, Number(body.batch_size) || 25))
-      const batchDelay = Math.min(3600, Math.max(0, Number(body.batch_delay_seconds) || 0))
-      const scheduledAt = body.scheduled_at ? new Date(body.scheduled_at) : new Date()
+      const { subject, message, replyTo, batchSize, batchDelay, scheduledAt } = getEmailCampaignSettings(body)
       if (!subject || !message || Number.isNaN(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() - 60000) {
         return NextResponse.json({ error: 'Vérifiez l’objet, le contenu et la date de lancement.' }, { status: 400 })
       }
