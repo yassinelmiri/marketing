@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { sameOriginError } from '@/lib/api/request-security'
 import { authorizeEmailAccess } from '@/lib/api/email-auth'
 import { getEmailCampaignSettings, normalizePositiveIds } from '@/lib/email/campaign-settings'
+import { normalizeUniqueRecipients } from '@/lib/email/recipient-utils'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -60,7 +61,7 @@ export async function POST(request: NextRequest) {
     ])
     if (contactsError) throw contactsError
     if (suppressedError) throw suppressedError
-    let recipients = Array.from(new Set((contacts ?? []).map((x) => String(x.email ?? '').trim().toLowerCase()).filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))))
+    let recipients = normalizeUniqueRecipients((contacts ?? []).map((contact) => contact.email))
     const excluded = new Set((suppressed ?? []).map((x) => String(x.email).toLowerCase()))
     recipients = recipients.filter((email) => !excluded.has(email))
     if (!recipients.length) return NextResponse.json({ error: 'Aucun destinataire valide après exclusion des désabonnements.' }, { status: 400 })
