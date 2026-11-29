@@ -6,7 +6,7 @@ import {
   MessageCircle, Pause, Play, RefreshCw, SkipForward, Upload, XCircle,
 } from 'lucide-react'
 import { parseWhatsAppImportFile, type WhatsAppImportContact, type WhatsAppContactStatus } from '@/lib/whatsapp/file-parser'
-import { getWhatsAppContactStats } from '@/lib/whatsapp/view-utils'
+import { findNextWhatsAppContactIndex, getWhatsAppContactStats, getWhatsAppContactStatusLabel } from '@/lib/whatsapp/view-utils'
 import { useWhatsAppCampaigns } from '@/hooks/use-whatsapp-campaigns'
 
 type ContactStatus = WhatsAppContactStatus
@@ -123,15 +123,7 @@ export function WhatsAppBotView() {
       if (!response.ok) throw new Error(data.error || 'Enregistrement du suivi impossible.')
       setContacts((items) => items.map((item, index) => index === activeIndex ? { ...item, status } : item))
       if (data.counts) setSavedCounts(data.counts)
-      let nextIndex = -1
-      for (let index = activeIndex + 1; index < contacts.length; index += 1) {
-        const statusAtIndex = contacts[index].status
-        if (statusAtIndex === 'pending' || statusAtIndex === 'opened') {
-          nextIndex = index
-          break
-        }
-      }
-      if (nextIndex < 0 && activeIndex < contacts.length - 1) nextIndex = activeIndex + 1
+      const nextIndex = findNextWhatsAppContactIndex(contacts, activeIndex)
       if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current)
       if (nextIndex >= 0 || (savedPage < savedTotalPages && campaignId)) {
         setAdvanceCountdown(nextDelaySeconds > 0)
@@ -404,7 +396,7 @@ export function WhatsAppBotView() {
           <div className="wa-table-wrap">
             <table className="wa-table"><thead><tr><th>Contact</th><th>Téléphone</th><th>Statut</th></tr></thead><tbody>
               {contacts.slice(Math.max(0, activeIndex - 2), Math.min(contacts.length, activeIndex + 5)).map((contact) => (
-                <tr key={contact.id} className={contact.id === current?.id ? 'is-current' : ''}><td>{contact.name || '—'}</td><td>+{contact.phone}</td><td><span className={'wa-status wa-status-' + contact.status}>{contact.status === 'sent' ? 'Confirmé' : contact.status === 'failed' ? 'Échec' : contact.status === 'skipped' ? 'Ignoré' : contact.status === 'opened' ? 'Ouvert' : 'En attente'}</span></td></tr>
+                <tr key={contact.id} className={contact.id === current?.id ? 'is-current' : ''}><td>{contact.name || '—'}</td><td>+{contact.phone}</td><td><span className={'wa-status wa-status-' + contact.status}>{getWhatsAppContactStatusLabel(contact.status)}</span></td></tr>
               ))}
             </tbody></table>
           </div>
