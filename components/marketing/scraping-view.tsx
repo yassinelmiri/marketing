@@ -40,9 +40,12 @@ export function ScrapingView() {
   const [databasePath, setDatabasePath] = useState('')
   const [jobs, setJobs] = useState<ScrapingJob[]>([])
   const [records, setRecords] = useState<ScrapingRecord[]>([])
+  const [recordsTotal, setRecordsTotal] = useState(0)
+  const [recordsPage, setRecordsPage] = useState(0)
   const [stats, setStats] = useState(emptyStats)
   const [filter, setFilter] = useState('')
   const [recordType, setRecordType] = useState('all')
+  const recordsPageSize = 50
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -54,22 +57,21 @@ export function ScrapingView() {
       setJobs([])
       setStats(emptyStats)
       setRecords([])
+      setRecordsTotal(0)
       return
     }
     try {
-      const [health, jobsResponse, statsResponse, recordsResponse] = await Promise.all([
+      const [health, jobsResponse, statsResponse] = await Promise.all([
         fetch(AGENT + '/health', { cache: 'no-store' }),
         fetch(AGENT + '/jobs', { cache: 'no-store' }),
         fetch(AGENT + '/stats', { cache: 'no-store' }),
-        fetch(AGENT + '/records?limit=10000', { cache: 'no-store' }),
       ])
-      if (![health, jobsResponse, statsResponse, recordsResponse].every(response => response.ok)) throw new Error('Agent local indisponible.')
-      const [healthData, jobsData, statsData, recordsData] = await Promise.all([health.json(), jobsResponse.json(), statsResponse.json(), recordsResponse.json()])
+      if (![health, jobsResponse, statsResponse].every(response => response.ok)) throw new Error('Agent local indisponible.')
+      const [healthData, jobsData, statsData] = await Promise.all([health.json(), jobsResponse.json(), statsResponse.json()])
       setAgentOnline(Boolean(healthData.ok))
       setDatabasePath(typeof healthData.database_path === 'string' ? healthData.database_path : healthData.database || '')
       setJobs(Array.isArray(jobsData.jobs) ? jobsData.jobs : [])
       setStats({ ...emptyStats, ...statsData })
-      setRecords(Array.isArray(recordsData.records) ? recordsData.records : [])
       setError('')
     } catch {
       setAgentOnline(false)
@@ -85,16 +87,36 @@ export function ScrapingView() {
       return
     }
     void refresh()
-    const timer = window.setInterval(() => void refresh(), 2500)
+    const timer = window.setInterval(() => void refresh(), 5000)
     return () => window.clearInterval(timer)
   }, [refresh])
 
-  const filteredRecords = useMemo(() => records.filter(record => {
-    const text = [record.name, record.company, record.email, record.phone, record.website, record.address, record.source].join(' ').toLowerCase()
-    const matchesText = text.includes(filter.toLowerCase())
-    const matchesType = recordType === 'all' || (recordType === 'email' ? Boolean(record.email) : recordType === 'phone' ? Boolean(record.phone) : Boolean(record.company || record.name))
-    return matchesText && matchesType
-  }), [records, filter, recordType])
+  useEffect(() => {
+    if (!agentOnline || isVercelDeployment) return
+    const timer = window.setTimeout(() => void loadRecords(), 250)
+    return () => window.clearTimeout(timer)
+  }, [agentOnline, isVercelDeployment, loadRecords])
+
+  const filteredRecords = records
+
+  const loadRecords = useCallback(async () => {
+    if (isVercelHost()) return
+    try {
+      const params = new URLSearchParams({
+        limit: String(recordsPageSize),
+        offset: String(recordsPage * recordsPageSize),
+        q: filter.trim(),
+        type: recordType,
+      })
+      const response = await fetch(AGENT + '/records?' + params.toString(), { cache: 'no-store' })
+      if (!response.ok) throw new Error('Impossible de charger les résultats locaux.')
+      const data = await response.json()
+      setRecords(Array.isArray(data.records) ? data.records : [])
+      setRecordsTotal(Number(data.total) || 0)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur de lecture des résultats.')
+    }
+  }, [filter, recordType, recordsPage, recordsPageSize])
 
   async function launch() {
     if (isVercelDeployment || isVercelHost()) { setShowVercelNotice(true); return }
@@ -122,10 +144,11 @@ export function ScrapingView() {
 
   async function getExportRows() {
     const allRows: ScrapingRecord[] = []
-    const pageSize = 10000
+    const pageSize = 1000
     let offset = 0
     while (true) {
-      const response = await fetch(AGENT + '/records?limit=' + pageSize + '&offset=' + offset, { cache: 'no-store' })
+      const params = new URLSearchParams({ limit: String(pageSize), offset: String(offset), q: filter.trim(), type: recordType })
+      const response = await fetch(AGENT + '/records?' + params.toString(), { cache: 'no-store' })
       if (!response.ok) throw new Error('Impossible de lire la base locale pour l’export.')
       const data = await response.json()
       const page: ScrapingRecord[] = Array.isArray(data.records) ? data.records : []
@@ -133,12 +156,7 @@ export function ScrapingView() {
       if (page.length < pageSize) break
       offset += page.length
     }
-    return allRows.filter(record => {
-      const text = [record.name, record.company, record.email, record.phone, record.website, record.address, record.source].join(' ').toLowerCase()
-      const matchesText = text.includes(filter.toLowerCase())
-      const matchesType = recordType === 'all' || (recordType === 'email' ? Boolean(record.email) : recordType === 'phone' ? Boolean(record.phone) : Boolean(record.company || record.name))
-      return matchesText && matchesType
-    }).map(record => ({
+    return allRows.map(record => ({
       'Entreprise / Nom': record.company || record.name || '',
       'E-mail': record.email || '',
       'Téléphone': record.phone || '',
@@ -221,8 +239,9 @@ export function ScrapingView() {
 
     <div className="scraping-panel">
       <div className="scraping-panel-heading"><div><span className="scraping-step">03 · DONNÉES LOCALES</span><h3>Résultats collectés</h3></div><div className="scraping-export-actions"><button type="button" className="scraping-export secondary" onClick={() => void exportFile('csv')} disabled={!stats.total}><Download size={15}/> CSV</button><button type="button" className="scraping-export" onClick={() => void exportFile('xlsx')} disabled={!stats.total}><FileSpreadsheet size={15}/> Excel</button></div></div>
-      <div className="scraping-record-toolbar"><label><Search size={16}/><input value={filter} onChange={event => setFilter(event.target.value)} placeholder="Rechercher dans les résultats…"/></label><select value={recordType} onChange={event => setRecordType(event.target.value)}><option value="all">Toutes les données</option><option value="email">Avec e-mail</option><option value="phone">Avec téléphone</option><option value="company">Entreprises</option></select><span>{filteredRecords.length.toLocaleString('fr-FR')} résultat(s)</span></div>
-      <div className="scraping-table-wrap"><table><thead><tr><th>Entreprise / Nom</th><th>E-mail</th><th>Téléphone</th><th>Site web</th><th>Adresse</th><th>Source</th></tr></thead><tbody>{filteredRecords.slice(0,100).map(record => <tr key={record.id}><td>{record.company || record.name || '—'}</td><td>{record.email || '—'}</td><td>{record.phone || '—'}</td><td>{record.website || '—'}</td><td>{record.address || '—'}</td><td>{record.source || '—'}</td></tr>)}</tbody></table>{!filteredRecords.length && <div className="scraping-empty">Aucune donnée locale. Les résultats apparaîtront ici après les premières collectes.</div>}</div>
+      <div className="scraping-record-toolbar"><label><Search size={16}/><input value={filter} onChange={event => { setFilter(event.target.value); setRecordsPage(0) }} placeholder="Rechercher dans les résultats…"/></label><select value={recordType} onChange={event => { setRecordType(event.target.value); setRecordsPage(0) }}><option value="all">Toutes les données</option><option value="email">Avec e-mail</option><option value="phone">Avec téléphone</option><option value="company">Entreprises</option></select><span>{recordsTotal.toLocaleString('fr-FR')} résultat(s)</span></div>
+      <div className="scraping-table-wrap"><table><thead><tr><th>Entreprise / Nom</th><th>E-mail</th><th>Téléphone</th><th>Site web</th><th>Adresse</th><th>Source</th></tr></thead><tbody>{filteredRecords.slice(0,100).map(record => <tr key={record.id}><td>{record.company || record.name || '—'}</td><td>{record.email || '—'}</td><td>{record.phone || '—'}</td><td>{record.website || '—'}</td><td>{record.address || '—'}</td><td>{record.source || '—'}</td></tr>)}</tbody></table>{!filteredRecords.length && <div className="scraping-empty">Aucun résultat pour ces filtres. Modifiez la recherche ou lancez une collecte.</div>}</div>
+      <div className="scraping-pagination"><span>Page {recordsPage + 1} sur {Math.max(1, Math.ceil(recordsTotal / recordsPageSize))}</span><div><button type="button" disabled={recordsPage === 0} onClick={() => setRecordsPage(page => Math.max(0, page - 1))}>Précédent</button><button type="button" disabled={(recordsPage + 1) * recordsPageSize >= recordsTotal} onClick={() => setRecordsPage(page => page + 1)}>Suivant</button></div></div>
     </div>
 
     <div className="scraping-kpi-grid">{kpis.map(item => { const Icon = item.icon; return <article className="scraping-kpi" key={item.label}><span><Icon size={18}/></span><small>{item.label}</small><strong>{item.value.toLocaleString('fr-FR')}</strong></article> })}</div>
