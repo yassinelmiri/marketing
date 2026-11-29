@@ -47,17 +47,13 @@ export async function GET(request: NextRequest) {
     const page = Math.max(1, Math.min(100000, Number(request.nextUrl.searchParams.get('page')) || 1))
     const pageSize = Math.max(10, Math.min(100, Number(request.nextUrl.searchParams.get('pageSize')) || 50))
     const listId = Number(request.nextUrl.searchParams.get('listId') || 0)
-    const rawSearch = (request.nextUrl.searchParams.get('q') || '').trim().slice(0, 100)
     const dateFrom = request.nextUrl.searchParams.get('dateFrom') || ''
     const dateTo = request.nextUrl.searchParams.get('dateTo') || ''
-    const validDate = (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value)
-    if (!validDate(dateFrom) || !validDate(dateTo) || (dateFrom && dateTo && dateFrom > dateTo)) {
+    if (!validateContactDateRange(dateFrom, dateTo)) {
       return NextResponse.json({ error: 'Période de dates invalide.' }, { status: 400 })
     }
-    const dateToExclusive = dateTo ? new Date(Date.parse(dateTo + 'T00:00:00.000Z') + 86400000).toISOString() : null
-    const search = rawSearch.replace(/[,%()\\"]/g, ' ').replace(/\s+/g, ' ').trim()
-    const from = (page - 1) * pageSize
-    const to = from + pageSize - 1
+    const dateToExclusive = getContactDateToExclusive(dateTo)
+    const search = normalizeContactSearch(request.nextUrl.searchParams.get('q'))
 
     const searchFilter = search
       ? 'nom.ilike.%' + search + '%,prenom.ilike.%' + search + '%,email.ilike.%' + search + '%,telephone.ilike.%' + search + '%,ville.ilike.%' + search + '%'
@@ -145,7 +141,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const body = await request.json()
     const rawIds = Array.isArray(body?.ids) ? body.ids : []
-    const ids: number[] = Array.from(new Set<number>((rawIds as unknown[]).map((value) => Number(value))))
+    const ids = normalizeContactIds(rawIds)
     if (ids.length === 0 || ids.length > 100 || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
       return NextResponse.json({ error: 'Sélection invalide. Choisissez entre 1 et 100 contacts.' }, { status: 400 })
     }
