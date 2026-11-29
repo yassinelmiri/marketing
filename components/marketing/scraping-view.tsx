@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Activity, Building2, CheckCircle2, Clock3, Download, FileSpreadsheet, Globe2, Loader2, Mail, MapPin, Phone, Play, RefreshCw, Search, ShieldAlert, Square, XCircle } from 'lucide-react'
 import * as XLSX from 'xlsx'
 
@@ -87,9 +87,12 @@ export function ScrapingView() {
       return
     }
     void refresh()
-    const timer = window.setInterval(() => void refresh(), 5000)
+    const timer = window.setInterval(() => {
+      void refresh()
+      if (agentOnline) void loadRecords()
+    }, 5000)
     return () => window.clearInterval(timer)
-  }, [refresh])
+  }, [refresh, loadRecords, agentOnline])
 
   useEffect(() => {
     if (!agentOnline || isVercelDeployment) return
