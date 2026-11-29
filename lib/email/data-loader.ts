@@ -42,7 +42,7 @@ export async function loadEmailSenderData(userId: number): Promise<EmailSenderDa
         fetchJson<ApiResponse>('/api/email/templates'),
       ]).then(([accountsResponse, templatesResponse]) => {
         const value = {
-          accounts: accountsResponse.accounts ?? [],
+          accounts: (accountsResponse.accounts ?? []).map((account) => ({\n            id: account.id, name: account.name, email: account.email, host: account.host,\n            port: account.port, secure: account.secure, username: account.username,\n            from_name: account.from_name, is_active: account.is_active,\n          })),
           templates: Array.isArray(templatesResponse.templates)
             ? templatesResponse.templates.map(normalizeTemplate)
             : [],
