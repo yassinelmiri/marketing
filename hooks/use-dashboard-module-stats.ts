@@ -6,11 +6,23 @@ import {
   createEmptyDashboardModuleStats,
   type DashboardModuleStats,
 } from '@/lib/dashboard/view-utils'
+import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 
-export function useDashboardModuleStats(isAdmin: boolean) {
-  const [moduleStats, setModuleStats] = useState<DashboardModuleStats>(createEmptyDashboardModuleStats())
-  const [moduleError, setModuleError] = useState('')
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+type CachedModuleStats = { stats: DashboardModuleStats; error: string; updatedAt: string }
+const CACHE_TTL = 60_000
+
+export function useDashboardModuleStats(isAdmin: boolean, userId: number | string) {
+  const cacheKey = `${userId}:dashboard:module-stats`
+  const [moduleStats, setModuleStats] = useState<DashboardModuleStats>(() =>
+    readSessionCache<CachedModuleStats>(cacheKey)?.stats ?? createEmptyDashboardModuleStats(),
+  )
+  const [moduleError, setModuleError] = useState(() =>
+    readSessionCache<CachedModuleStats>(cacheKey)?.error ?? '',
+  )
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(() => {
+    const cached = readSessionCache<CachedModuleStats>(cacheKey)
+    return cached?.updatedAt ? new Date(cached.updatedAt) : null
+  })
 
   useEffect(() => {
     if (!isAdmin) return
@@ -37,25 +49,35 @@ export function useDashboardModuleStats(isAdmin: boolean) {
 
       if (!active) return
 
-      setModuleStats(buildDashboardModuleStats({
+      const failures = [emailResult, whatsappResult, tasksResult]
+        .filter((result) => result.status === 'rejected').length
+      const nextError = failures
+        ? `${failures} module(s) n'ont pas pu charger leurs statistiques selon vos accès.`
+        : ''
+      const nextStats = buildDashboardModuleStats({
         email: emailResult.status === 'fulfilled' ? emailResult.value : null,
         whatsapp: whatsappResult.status === 'fulfilled' ? whatsappResult.value : null,
         tasks: tasksResult.status === 'fulfilled' ? tasksResult.value : null,
-      }))
+      })
+      const updatedAt = new Date()
 
-      const failures = [emailResult, whatsappResult, tasksResult]
-        .filter((result) => result.status === 'rejected').length
-      setModuleError(failures ? `${failures} module(s) n'ont pas pu charger leurs statistiques selon vos accès.` : '')
-      setLastUpdated(new Date())
+      setModuleStats(nextStats)
+      setModuleError(nextError)
+      setLastUpdated(updatedAt)
+      writeSessionCache<CachedModuleStats>(cacheKey, {
+        stats: nextStats,
+        error: nextError,
+        updatedAt: updatedAt.toISOString(),
+      }, CACHE_TTL)
     }
 
     void loadModules()
-    const interval = window.setInterval(() => void loadModules(), 60000)
+    const interval = window.setInterval(() => void loadModules(), CACHE_TTL)
     return () => {
       active = false
       window.clearInterval(interval)
     }
-  }, [isAdmin])
+  }, [isAdmin, cacheKey])
 
   return { moduleStats, moduleError, lastUpdated }
 }
