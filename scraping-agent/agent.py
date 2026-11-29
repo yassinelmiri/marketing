@@ -17,7 +17,7 @@ PORT = int(os.environ.get("SCRAPING_AGENT_PORT", "8765"))
 ALLOWED_ORIGINS = set(x.strip() for x in os.environ.get("SCRAPING_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if x.strip())
 USER_AGENT = "AnntelMarketingLocalResearchBot/1.0 (+user-initiated public business data collection)"
 EMAIL_RE = re.compile(r"(?i)(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-PHONE_RE = re.compile(r"(?<!\w)(?:\\+?\d[\d .()/-]{6,}\d)(?!\w)")
+PHONE_RE = re.compile(r"(?<!\w)(?:\+?\d[\d .()/-]{6,}\d)(?!\w)")
 EMAIL_BLACKLIST = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".css", ".js")
 queue = deque()
 queue_lock = threading.Lock()
@@ -213,7 +213,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self): self.send_response(204); self.cors(); self.end_headers()
     def do_GET(self):
         path = urlparse(self.path)
-        if path.path == "/health": return self.respond(200, {"ok":True,"storage":"sqlite","database":os.path.basename(DB_PATH)})
+        if path.path == "/health": return self.respond(200, {"ok":True,"storage":"sqlite","database":os.path.basename(DB_PATH),"database_path":os.path.abspath(DB_PATH)})
         if path.path == "/jobs":
             with connect() as db: rows = db.execute("SELECT id,mode,status,progress,found,query,error,created_at FROM jobs ORDER BY created_at DESC LIMIT 100").fetchall()
             return self.respond(200, {"jobs":[dict(r) for r in rows]})
@@ -228,7 +228,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, {"total":total,"emails":emails,"phones":phones,"companies":companies,"jobs":jobs,"running":counts.get("running",0),"queued":counts.get("queued",0),"completed":counts.get("completed",0),"failed":counts.get("failed",0)})
         if path.path == "/records":
             from urllib.parse import parse_qs
-            limit = min(1000, max(1, int(parse_qs(path.query).get("limit",["500"])[0])))
+            limit = min(10000, max(1, int(parse_qs(path.query).get("limit",["500"])[0])))
             with connect() as db: rows = db.execute("SELECT id,name,company,email,phone,website,address,source,created_at FROM records ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
             return self.respond(200, {"records":[dict(r) for r in rows]})
         return self.respond(404, {"error":"Route introuvable."})
