@@ -71,7 +71,8 @@ export function useDashboardModuleStats(isAdmin: boolean, userId: number | strin
       }, CACHE_TTL)
     }
 
-    void loadModules()
+    const cached = readSessionCache<CachedModuleStats>(cacheKey)
+    if (!cached) void loadModules()
     const interval = window.setInterval(() => void loadModules(), CACHE_TTL)
     return () => {
       active = false
