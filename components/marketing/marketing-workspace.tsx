@@ -569,7 +569,11 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
             type="button"
             className="workspace-sidebar-close"
             aria-label="Fermer le menu"
-            onClick={() => setMobileNavOpen(false)}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              setMobileNavOpen(false)
+            }}
           >
             <X size={20} aria-hidden="true" />
           </button>
