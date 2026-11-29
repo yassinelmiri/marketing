@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { ArrowRight, CheckCircle2, Database, Filter, Loader2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { ArrowRight, ChevronLeft, ChevronRight, CheckCircle2, Database, Filter, Loader2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { buildProspectionFieldMapping, getProspectionFieldLabel, PROSPECTION_CANONICAL_FIELDS, readProspectionField } from '@/lib/prospection/view-utils'
 
 type FieldFilter = { id: number; field: string; operator: string; value: string }
@@ -30,6 +30,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const [filterMode, setFilterMode] = useState('query')
   const [tablePage, setTablePage] = useState(1)
   const [tablePageSize, setTablePageSize] = useState(10)
+  const tableScrollRef = useRef<HTMLDivElement>(null)
 
   const loadFields = useCallback(async () => {
     setLoadingFields(true); setError('')
@@ -176,10 +177,17 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
             </select>
           </label>
         </div>
-        <div className="prospection-preview-table" style={{display:'block',width:'100%',maxWidth:'100%',overflowX:'auto',overflowY:'hidden',overscrollBehaviorX:'contain',WebkitOverflowScrolling:'touch',border:'1px solid #e7eaf0',borderRadius:12}}>
-          <table style={{width:'100%',borderCollapse:'collapse',minWidth:Math.max(680,result.fields.length*155)}}>
-            <thead><tr style={{background:'#f8f9fc',textAlign:'left'}}>{result.fields.map(field=><th key={field} style={{...th,whiteSpace:'nowrap'}} title={field}>{getProspectionFieldLabel(field)}</th>)}</tr></thead>
-            <tbody>{tableRows.map((record,index)=><tr key={String(record.id??record.email??record.phone??(safeTablePage+'-'+index))} style={{borderTop:'1px solid #edf0f5'}}>{result.fields.map(field=>{const value=readProspectionField(record,field);return <td key={field} style={td} title={value == null ? '' : String(value)}>{value == null || value === '' ? '—' : String(value)}</td>})}</tr>)}</tbody>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap',marginBottom:8}}>
+          <span style={{fontSize:12,color:'#667085'}}>Le tableau contient {result.fields.length} colonnes. Faites défiler horizontalement pour voir les colonnes à droite.</span>
+          <div style={{display:'flex',gap:8}}>
+            <button type="button" style={secondary} onClick={()=>tableScrollRef.current?.scrollBy({left:-650,behavior:'smooth'})}><ChevronLeft size={15}/> Vers la gauche</button>
+            <button type="button" style={secondary} onClick={()=>tableScrollRef.current?.scrollBy({left:650,behavior:'smooth'})}>Vers la droite <ChevronRight size={15}/></button>
+          </div>
+        </div>
+        <div ref={tableScrollRef} className="prospection-preview-table" tabIndex={0} aria-label="Tableau des résultats, défilement horizontal possible" style={{display:'block',width:'100%',maxWidth:'100%',minWidth:0,overflowX:'auto',overflowY:'auto',overscrollBehaviorX:'contain',WebkitOverflowScrolling:'touch',border:'1px solid #e7eaf0',borderRadius:12,scrollbarWidth:'auto'}}>
+          <table style={{width:'max-content',minWidth:'100%',borderCollapse:'collapse'}}>
+            <thead><tr style={{background:'#f8f9fc',textAlign:'left'}}>{result.fields.map(field=><th key={field} style={{...th,whiteSpace:'nowrap',minWidth:150}} title={field}>{getProspectionFieldLabel(field)}</th>)}</tr></thead>
+            <tbody>{tableRows.map((record,index)=><tr key={String(record.id??record.email??record.phone??(safeTablePage+'-'+index))} style={{borderTop:'1px solid #edf0f5'}}>{result.fields.map(field=>{const value=readProspectionField(record,field);return <td key={field} style={{...td,minWidth:150}} title={value == null ? '' : String(value)}>{value == null || value === '' ? '—' : String(value)}</td>})}</tr>)}</tbody>
           </table>
         </div>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginTop:12}}>
