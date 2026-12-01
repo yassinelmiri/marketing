@@ -12,7 +12,7 @@ type Config = {
 export function ProspectionSqlSettings() {
   const toast = useToast()
   const [config, setConfig] = useState<Config>({
-    provider: 'postgres', host: '', port: '5432', database: '', username: '',
+    provider: 'rest', host: '', port: '5432', database: '', username: '',
     password: '', passwordConfigured: false, ssl: true, schema: 'public', table: '', mapping: {},
   })
   const [tables, setTables] = useState<string[]>([])
@@ -80,7 +80,8 @@ export function ProspectionSqlSettings() {
       </div>
       <form onSubmit={save}>
         <div className="settings-fields">
-          <label className="settings-field"><span>Type de base</span><select value={config.provider} onChange={event => setConfig(current => ({ ...current, provider: event.target.value, port: event.target.value === 'sqlserver' ? '1433' : event.target.value === 'mysql' || event.target.value === 'mariadb' ? '3306' : '5432', schema: event.target.value === 'sqlserver' ? 'dbo' : event.target.value === 'mysql' || event.target.value === 'mariadb' ? current.database : 'public' }))}><option value="postgres">PostgreSQL</option><option value="supabase">Supabase (PostgreSQL)</option><option value="mysql">MySQL</option><option value="mariadb">MariaDB</option><option value="sqlserver">Microsoft SQL Server</option></select></label>
+          <label className="settings-field"><span>Type de base</span><select value={config.provider} onChange={event => setConfig(current => ({ ...current, provider: event.target.value, port: event.target.value === 'sqlserver' ? '1433' : event.target.value === 'mysql' || event.target.value === 'mariadb' ? '3306' : '5432', schema: event.target.value === 'sqlserver' ? 'dbo' : event.target.value === 'mysql' || event.target.value === 'mariadb' ? current.database : 'public' }))}><option value="rest">REST API existante (SQL désactivé)</option><option value="postgres">PostgreSQL</option><option value="supabase">Supabase (PostgreSQL)</option><option value="mysql">MySQL</option><option value="mariadb">MariaDB</option><option value="sqlserver">Microsoft SQL Server</option></select></label>
+          {config.provider !== 'rest' && <>
           <label className="settings-field"><span>Serveur / Host</span><input required value={config.host} onChange={event => setConfig(current => ({ ...current, host: event.target.value }))} placeholder="db.example.com" /></label>
           <label className="settings-field"><span>Port</span><input required type="number" min="1" max="65535" value={config.port} onChange={event => setConfig(current => ({ ...current, port: event.target.value }))} /></label>
           <label className="settings-field"><span>Base de données</span><input required value={config.database} onChange={event => setConfig(current => ({ ...current, database: event.target.value }))} /></label>
@@ -88,18 +89,23 @@ export function ProspectionSqlSettings() {
           <label className="settings-field"><span>Mot de passe {config.passwordConfigured ? '(déjà enregistré — vide pour conserver)' : ''}</span><input type="password" value={config.password} onChange={event => setConfig(current => ({ ...current, password: event.target.value }))} autoComplete="new-password" /></label>
           <label className="settings-field"><span>Schéma</span><input value={config.schema} onChange={event => setConfig(current => ({ ...current, schema: event.target.value }))} /></label>
           <label className="settings-field"><span>Table source</span><select value={config.table} onChange={event => setConfig(current => ({ ...current, table: event.target.value }))}><option value="">Choisir une table</option>{tables.map(table => <option key={table} value={table}>{table}</option>)}</select></label>
+          </>}
         </div>
-        <label className="settings-api-clear"><input type="checkbox" checked={config.ssl} onChange={event => setConfig(current => ({ ...current, ssl: event.target.checked }))} /> Activer SSL/TLS</label>
+        {config.provider !== 'rest' && <label className="settings-api-clear"><input type="checkbox" checked={config.ssl} onChange={event => setConfig(current => ({ ...current, ssl: event.target.checked }))} /> Activer SSL/TLS</label>}
+        {config.provider === 'rest' && <p>La prospection utilise actuellement la configuration REST existante. Choisissez un fournisseur SQL pour activer une connexion en lecture seule.</p>}
         <div className="settings-form-footer">
           <p><ShieldCheck aria-hidden="true" /> Mot de passe chiffré AES-256-GCM. Privilégiez un utilisateur SQL SELECT uniquement.</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {config.provider !== 'rest' && <>
             <button type="button" className="workspace-secondary" disabled={busy} onClick={() => action('test')}>Tester la connexion</button>
             <button type="button" className="workspace-secondary" disabled={busy} onClick={() => action('tables')}>Lister les tables</button>
             <button type="submit" className="workspace-primary" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer SQL'}</button>
+            </>}
+            {config.provider === 'rest' && <button type="button" className="workspace-secondary" disabled={busy} onClick={async () => { setBusy(true); setError(''); try { const response = await fetch('/api/admin/prospection-sql-config', { method: 'DELETE', credentials: 'same-origin' }); const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Désactivation impossible.'); setConfig(current => ({ ...current, provider: 'rest', password: '', passwordConfigured: false, table: '' })); setMessage('Connexion SQL désactivée. La configuration REST est utilisée.'); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Désactivation impossible.'); } finally { setBusy(false); } }}>Désactiver SQL / revenir à REST</button>}
           </div>
         </div>
       </form>
-      {config.table && <div style={{ marginTop: 16 }}><button type="button" className="workspace-secondary" disabled={busy} onClick={() => action('columns')}>Lister les colonnes de {config.table}</button>{columns.length > 0 && <div className="settings-fields" style={{ marginTop: 14 }}>
+      {config.provider !== 'rest' && config.table && <div style={{ marginTop: 16 }}><button type="button" className="workspace-secondary" disabled={busy} onClick={() => action('columns')}>Lister les colonnes de {config.table}</button>{columns.length > 0 && <div className="settings-fields" style={{ marginTop: 14 }}>
         {(['name','firstName','lastName','email','phone','city','postalCode','address','country'] as const).map(field => <label className="settings-field" key={field}>
           <span>{{ name: 'Nom complet', firstName: 'Prénom', lastName: 'Nom', email: 'E-mail', phone: 'Téléphone', city: 'Ville', postalCode: 'Code postal', address: 'Adresse', country: 'Pays' }[field]}</span>
           <select value={config.mapping[field] || ''} onChange={event => setConfig(current => ({ ...current, mapping: { ...current.mapping, [field]: event.target.value } }))}>
