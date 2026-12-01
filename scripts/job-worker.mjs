@@ -80,6 +80,86 @@ async function processJob(job) {
       await log(job.id,'info','WhatsApp campaign completed; recipients processed: '+Number(doneCount||0))
       return
     }
+    if(job.job_type==='prospection.list.save') {
+      const payload=job.payload||{}
+      const records=Array.isArray(payload.records)?payload.records:[]
+      if(!records.length||records.length>5000)throw new Error('Invalid Prospection records payload (1–5,000 required)')
+      const mapping=payload.mapping&&typeof payload.mapping==='object'?payload.mapping:{}
+      const flatten=(value,prefix='',out={})=>{
+        if(!value||typeof value!=='object'||Array.isArray(value)){if(prefix)out[prefix]=value==null?'':String(value);return out}
+        for(const [key,child] of Object.entries(value)){const p=prefix?prefix+'.'+key:key;if(child&&typeof child==='object'&&!Array.isArray(child))flatten(child,p,out);else out[p]=child==null?'':Array.isArray(child)?child.join(', '):String(child)}
+        return out
+      }
+      const candidates={
+        name:[mapping.name,'name','nom','full_name','fullname','contact_name'],
+        firstName:[mapping.firstName,'first_name','firstname','prenom','given_name'],
+        lastName:[mapping.lastName,'last_name','lastname','surname','family_name'],
+        email:[mapping.email,'email','e-mail','mail'],
+        phone:[mapping.phone,'phone','telephone','tel','mobile','phone_number'],
+        city:[mapping.city,'city','ville','locality'],
+        postalCode:[mapping.postalCode,'postal_code','postcode','zip','zipcode','code_postal'],
+        address:[mapping.address,'address','street','adresse'],
+        country:[mapping.country,'country','pays'],
+        age:[mapping.age,'age'],
+      }
+      for(const key of Object.keys(candidates))candidates[key]=candidates[key].filter(Boolean).map(v=>String(v).toLowerCase())
+      const standard=new Set(['id','name','nom','full_name','fullname','first_name','firstname','prenom','last_name','lastname','surname','family_name','email','e-mail','mail','phone','telephone','tel','mobile','phone_number','city','ville','locality','postal_code','postcode','zip','zipcode','code_postal','address','street','adresse','country','pays','age'])
+      const result=job.result&&typeof job.result==='object'?job.result:{}
+      let listId=Number(result.listId||0)
+      let offset=Math.max(0,Number(result.offset||0))
+      let saved=Number(result.saved||0)
+      if(!listId){
+        const {data:list,error:listError}=await supabase.from('listes').insert({nom:String(payload.name||'Prospection API').slice(0,120),description:String(payload.description||'Liste générée depuis Prospection API').slice(0,500),cible:String(payload.target||'Prospection API').slice(0,240),note:payload.note||null,ajoute_par_nom:String(payload.user_name||'').slice(0,200),created_by:Number(payload.user_id)}).select('id').single()
+        if(listError||!list)throw listError||new Error('Création de liste impossible')
+        listId=Number(list.id)
+        const checkpoint={listId,offset:0,saved:0}
+        await supabase.from('background_jobs').update({result:checkpoint,processed_items:0,progress:0,total_items:records.length,updated_at:new Date().toISOString()}).eq('id',job.id)
+        await log(job.id,'info','Liste créée; import des contacts démarré')
+      }
+      const batchSize=100
+      while(offset<records.length&&!stopping){
+        const {data:currentJob,error:readJobError}=await supabase.from('background_jobs').select('status').eq('id',job.id).single()
+        if(readJobError)throw readJobError
+        if(currentJob.status==='cancelled'){await log(job.id,'warn','Import annulé par l’administrateur');return}
+        const rawBatch=records.slice(offset,offset+batchSize)
+        const rows=[]
+        const keys=new Set()
+        for(const record of rawBatch){
+          const values=flatten(record)
+          const normalized=new Map()
+          for(const [key,value] of Object.entries(values))if(!normalized.has(key.toLowerCase()))normalized.set(key.toLowerCase(),value)
+          const get=field=>{for(const name of candidates[field]){const value=normalized.get(name);if(value)return String(value).slice(0,500)}return ''}
+          const fullName=get('name'),firstName=get('firstName'),lastName=get('lastName'),email=get('email'),phone=get('phone'),city=get('city'),postal=get('postalCode'),address=get('address'),country=get('country'),age=get('age')
+          const dedupe=email?'e:'+email.toLowerCase():phone?'p:'+phone.replace(/\D/g,''):'n:'+([fullName,firstName,lastName].filter(Boolean).join(' ').toLowerCase())
+          if(keys.has(dedupe))continue
+          keys.add(dedupe)
+          const extra=Object.entries(values).filter(([key])=>!standard.has(key.toLowerCase())).map(([key,value])=>key+': '+value).join(' | ')
+          rows.push({nom:fullName||[firstName,lastName].filter(Boolean).join(' ')||email||phone||'Contact',prenom:firstName||null,email:email||null,telephone:phone||null,mobile:phone||null,ville:city||null,code_postal:postal||null,address:address||null,pays:country||null,age:age&&/^\d+$/.test(age)?Number(age):null,commentaire:[extra,country?'Pays: '+country:'',age?'Âge: '+age:''].filter(Boolean).join(' | ')||null,created_by:Number(payload.user_id)})
+        }
+        const emails=[...new Set(rows.map(r=>r.email).filter(Boolean))]
+        const phones=[...new Set(rows.map(r=>r.telephone).filter(Boolean))]
+        const existingByKey=new Map()
+        if(emails.length){const {data,error}=await supabase.from('contacts').select('id,email,telephone').in('email',emails);if(error)throw error;for(const row of data||[]){if(row.email)existingByKey.set('e:'+String(row.email).toLowerCase(),Number(row.id));if(row.telephone)existingByKey.set('p:'+String(row.telephone).replace(/\D/g,''),Number(row.id))}}
+        if(phones.length){const {data,error}=await supabase.from('contacts').select('id,email,telephone').in('telephone',phones);if(error)throw error;for(const row of data||[]){if(row.email)existingByKey.set('e:'+String(row.email).toLowerCase(),Number(row.id));if(row.telephone)existingByKey.set('p:'+String(row.telephone).replace(/\D/g,''),Number(row.id))}}
+        const contactIds=[]
+        const newRows=[]
+        for(const row of rows){const key=row.email?'e:'+row.email.toLowerCase():row.telephone?'p:'+row.telephone.replace(/\D/g,''):null;const existing=key?existingByKey.get(key):null;if(existing)contactIds.push(existing);else newRows.push(row)}
+        if(newRows.length){const {data:inserted,error}=await supabase.from('contacts').insert(newRows).select('id,email,telephone');if(error)throw error;for(const row of inserted||[]){contactIds.push(Number(row.id));if(row.email)existingByKey.set('e:'+String(row.email).toLowerCase(),Number(row.id));if(row.telephone)existingByKey.set('p:'+String(row.telephone).replace(/\D/g,''),Number(row.id))}}
+        const uniqueIds=[...new Set(contactIds)]
+        if(uniqueIds.length){const {data:alreadyLinked,error:linkReadError}=await supabase.from('liste_contacts').select('contact_id').eq('liste_id',listId).in('contact_id',uniqueIds);if(linkReadError)throw linkReadError;const linkedSet=new Set((alreadyLinked||[]).map(x=>Number(x.contact_id)));const links=uniqueIds.filter(id=>!linkedSet.has(id)).map(contact_id=>({liste_id:listId,contact_id}));if(links.length){const {error:linkError}=await supabase.from('liste_contacts').insert(links);if(linkError)throw linkError}}
+        offset+=rawBatch.length
+        saved+=uniqueIds.length
+        const checkpoint={listId,offset,saved}
+        const progress=Math.min(99,Math.floor(offset/records.length*100))
+        const {error:updateError}=await supabase.from('background_jobs').update({result:checkpoint,processed_items:offset,total_items:records.length,progress,locked_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',job.id)
+        if(updateError)throw updateError
+        await log(job.id,'info',`Processed ${offset}/${records.length} records; ${saved} contact links saved`)
+      }
+      if(stopping){await supabase.from('background_jobs').update({status:'queued',available_at:new Date(Date.now()+5000).toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id);return}
+      await supabase.from('background_jobs').update({status:'completed',progress:100,processed_items:records.length,result:{listId,offset:records.length,saved},finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id)
+      await log(job.id,'info',`Prospection list import completed: ${saved} contacts linked`)
+      return
+    }
     throw new Error('No registered handler for job type '+job.job_type)
   } catch(error) {
     const message=error instanceof Error?error.message:String(error)
@@ -99,7 +179,7 @@ async function main(){
   while(!stopping){
     await enqueueEmailTickIfNeeded()
     if(activeWorkers.size>=concurrency){await new Promise(r=>setTimeout(r,pollMs));continue}
-    const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send']})
+    const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send','prospection.list.save']})
     if(error) {console.error('[job-worker] claim failed:',error.message);await new Promise(r=>setTimeout(r,pollMs));continue}
     const job=Array.isArray(data)?data[0]:null
     if(job){
