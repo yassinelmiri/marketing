@@ -31,7 +31,7 @@ export function validateSqlConnection(value: unknown): SqlConnection {
   return {
     provider: input.provider as SqlProvider, host, port, database, username, password,
     ssl: input.ssl === true,
-    schema: typeof input.schema === 'string' && /^[\w$-]{1,63}$/.test(input.schema) ? input.schema : (input.provider === 'sqlserver' ? 'dbo' : 'public'),
+    schema: typeof input.schema === 'string' && /^[\w$-]{1,63}$/.test(input.schema) ? input.schema : (input.provider === 'sqlserver' ? 'dbo' : input.provider === 'mysql' || input.provider === 'mariadb' ? database : 'public'),
   }
 }
 
@@ -55,7 +55,7 @@ export async function withSqlConnection<T>(config: SqlConnection, callback: (con
       connectTimeout: 10000, multipleStatements: false,
     })
     try { return await callback({ query: async (sql: string, params?: unknown[]) => {
-      const translated = sql.replace(/\$(\\d+)/g, '?')
+      const translated = sql.replace(/\$(\d+)/g, '?')
       const [rows] = await connection.execute(translated, params || [])
       return { rows }
     } }) } finally { await connection.end().catch(() => undefined) }
