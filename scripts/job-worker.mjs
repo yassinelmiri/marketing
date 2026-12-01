@@ -59,7 +59,7 @@ async function processJob(job) {
         const {data:campaign,error:campaignError}=await supabase.from('whatsapp_campaigns').select('status,consent_confirmed_at').eq('id',campaignId).maybeSingle()
         if(campaignError||!campaign)throw new Error('WhatsApp campaign unavailable')
         if(!campaign.consent_confirmed_at)throw new Error('Campaign consent confirmation is missing')
-        if(campaign.status==='paused'){await new Promise(r=>setTimeout(r,3000));continue}
+        if(campaign.status==='paused'){await supabase.from('background_jobs').update({locked_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',job.id);await new Promise(r=>setTimeout(r,3000));continue}
         if(campaign.status==='completed'){break}
         const response=await fetch(appUrl+'/api/whatsapp/campaigns/worker',{method:'POST',headers:{Authorization:'Bearer '+cronSecret,'Content-Type':'application/json'},body:JSON.stringify({campaign_id:campaignId}),cache:'no-store',signal:AbortSignal.timeout(45000)})
         const outcome=await response.json().catch(()=>({}))
@@ -69,7 +69,7 @@ async function processJob(job) {
         if(countError)throw countError
         const total=Math.max(1,Number(job.total_items||0))
         const progress=Math.min(99,Math.floor((Number(count||0)/total)*100))
-        await supabase.from('background_jobs').update({processed_items:Number(count||0),progress,total_items:total,updated_at:new Date().toISOString()}).eq('id',job.id)
+        await supabase.from('background_jobs').update({processed_items:Number(count||0),progress,total_items:total,locked_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',job.id)
         if(outcome.completed)break
         await new Promise(r=>setTimeout(r,delayMs))
       }
