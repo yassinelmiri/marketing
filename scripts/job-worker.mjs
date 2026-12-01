@@ -44,8 +44,8 @@ async function processJob(job) {
       const rows=Array.isArray(job.payload?.rows)?job.payload.rows:[]
       if(!Number.isSafeInteger(listeId)||listeId<=0||!Number.isSafeInteger(userId)||userId<=0||!rows.length)throw new Error('Invalid contacts import payload')
       const errors=[]
-      let created=Number(job.processed_items||0)
-      let processed=created+Number(job.failed_items||0)
+      let created=Number(job.result?.created||0)
+      let processed=Number(job.processed_items||0)
       const chunkSize=25
       await log(job.id,'info','Contact import started; '+rows.length+' row(s)')
       for(let start=processed;start<rows.length&&!stopping;start+=chunkSize){
@@ -71,7 +71,7 @@ async function processJob(job) {
         }
         const progress=Math.floor(processed/rows.length*100)
         const {error:updateError}=await supabase.from('background_jobs').update({
-          processed_items:created,failed_items:errors.length,progress,total_items:rows.length,
+          processed_items:processed,progress,total_items:rows.length,
           result:{created,errors:errors.slice(-100)},locked_at:new Date().toISOString(),updated_at:new Date().toISOString()
         }).eq('id',job.id)
         if(updateError)throw updateError
@@ -79,7 +79,7 @@ async function processJob(job) {
       }
       if(stopping){await supabase.from('background_jobs').update({status:'queued',available_at:new Date(Date.now()+5000).toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id);return}
       await supabase.from('background_jobs').update({
-        status:'completed',progress:100,processed_items:created,failed_items:errors.length,total_items:rows.length,
+        status:'completed',progress:100,processed_items:processed,total_items:rows.length,
         result:{created,errors},finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()
       }).eq('id',job.id)
       await log(job.id,'info','Contact import completed: '+created+' created, '+errors.length+' errors')
