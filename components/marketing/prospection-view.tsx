@@ -21,6 +21,10 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const [preparationProgress, setPreparationProgress] = useState(0)
   const [preparationPage, setPreparationPage] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [saveQueued, setSaveQueued] = useState(false)
+  const [importJobId, setImportJobId] = useState<string | null>(null)
+  const [importJob, setImportJob] = useState<{status:string;progress:number;processed_items:number;total_items:number;error_message?:string|null;result?:any}|null>(null)
+  const [importModalOpen, setImportModalOpen] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [listName, setListName] = useState('')
@@ -48,6 +52,26 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
 
   useEffect(() => { void loadFields() }, [loadFields])
 
+  useEffect(() => {
+    if (!importJobId || !importModalOpen || ['completed','failed','cancelled'].includes(importJob?.status || '')) return
+    let cancelled = false
+    const poll = async () => {
+      try {
+        const response = await fetch('/api/jobs', { cache: 'no-store' })
+        if (!response.ok) return
+        const data = await response.json()
+        const job = Array.isArray(data.jobs) ? data.jobs.find((item:any) => String(item.id) === importJobId) : null
+        if (!job || cancelled) return
+        setImportJob({ status: job.status, progress: Number(job.progress || 0), processed_items: Number(job.processed_items || 0), total_items: Number(job.total_items || result?.records.length || 0), error_message: job.error_message, result: job.result })
+        if (job.status === 'completed') { setNotice('Import terminé avec succès. La liste est maintenant disponible dans le module Listes.'); void onSaved?.() }
+        else if (job.status === 'failed') setError(job.error_message || 'L’import a échoué. Consultez le Job Center pour les détails.')
+      } catch { /* transient polling error */ }
+    }
+    void poll()
+    const timer = window.setInterval(() => void poll(), 2000)
+    return () => { cancelled = true; window.clearInterval(timer) }
+  }, [importJobId, importModalOpen, importJob?.status, result?.records.length, onSaved])
+
   const addFilter = () => {
     const available = fields.filter(field => !filters.some(filter => filter.field === field))
     if (!available.length) return
@@ -60,7 +84,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const activeFilters = useMemo(() => filters.filter(filter => filter.value.trim()).map(({ field, operator, value }) => ({ field, operator, value })), [filters])
 
   async function searchAll() {
-    setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setError(''); setNotice(''); setResult(null)
+    setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setError(''); setNotice(''); setResult(null); setSaveQueued(false)
     try {
       const all: Record<string, unknown>[] = []
       let page = 1
@@ -106,9 +130,12 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Impossible de sauvegarder la liste.')
-      setNotice(`Liste « ${listName} » créée avec ${data.saved} contacts. Elle est maintenant disponible dans Listes et Campagnes.`)
+      setSaveQueued(true)
+      setImportJobId(String(data.jobId))
+      setImportJob({ status: data.status || 'queued', progress: 0, processed_items: 0, total_items: Number(data.total || result.records.length), result: null })
+      setImportModalOpen(true)
+      setNotice(data.duplicate ? `Import déjà soumis récemment. Job ID : ${data.jobId}.` : `Import de « ${listName} » lancé en arrière-plan. Job ID : ${data.jobId}.`)
       setListName(''); setListDescription('')
-      await onSaved?.()
     } catch (err) { setError(err instanceof Error ? err.message : 'Erreur de sauvegarde.') }
     finally { setSaving(false) }
   }
@@ -116,6 +143,9 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const tablePageCount = Math.max(1, Math.ceil((result?.records.length ?? 0) / tablePageSize))
   const safeTablePage = Math.min(tablePage, tablePageCount)
   const tableRows = result?.records.slice((safeTablePage - 1) * tablePageSize, safeTablePage * tablePageSize) ?? []
+  const importPercent = Math.max(0, Math.min(100, Number(importJob?.progress || 0)))
+  const importFinished = ['completed','failed','cancelled'].includes(importJob?.status || '')
+  const importStatusLabel:Record<string,string> = {queued:'En attente de traitement',processing:'Import en cours…',completed:'Import terminé avec succès',failed:'Import échoué',cancelled:'Import annulé'}
   return <section className="workspace-section prospection-page">
     <div className="prospection-panel" style={panel}>
       <header className="prospection-header" style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:14, flexWrap:'wrap', marginBottom:24 }}>
@@ -206,9 +236,26 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
           <label style={fieldLabelStyle}>Nom de la liste<input style={control} value={listName} onChange={event=>setListName(event.target.value)} placeholder="Ex. Prospects Casablanca — Décembre"/></label>
           <label style={fieldLabelStyle}>Description (facultatif)<input style={control} value={listDescription} onChange={event=>setListDescription(event.target.value)} placeholder="Description de la cible"/></label>
         </div>
-        <div style={{display:'flex',justifyContent:'flex-end',marginTop:16}}><button type="button" style={primary} disabled={saving||!listName.trim()||!result.records.length} onClick={()=>void saveList()}>{saving?<Loader2 size={16}/>:<CheckCircle2 size={16}/>} {saving?'Enregistrement…':'Sauvegarder dans mes listes'} <ArrowRight size={15}/></button></div>
+        <div style={{display:'flex',justifyContent:'flex-end',marginTop:16}}><button type="button" style={primary} disabled={saving||saveQueued||!listName.trim()||!result.records.length} onClick={()=>void saveList()}>{saving?<Loader2 size={16}/>:<CheckCircle2 size={16}/>} {saving?'Enregistrement…':saveQueued?'Import déjà soumis':'Sauvegarder dans mes listes'} <ArrowRight size={15}/></button></div>
       </>}
     </div>
+    {importModalOpen && <div role="dialog" aria-modal="true" aria-labelledby="prospection-import-title" style={importOverlay}>
+      <div style={importDialog}>
+        <button type="button" aria-label="Fermer la fenêtre" onClick={()=>setImportModalOpen(false)} style={importClose}>×</button>
+        <div style={{display:'flex',justifyContent:'center',marginBottom:14}}><div style={{position:'relative',width:132,height:132}}>
+          <svg width="132" height="132" viewBox="0 0 132 132" style={{transform:'rotate(-90deg)'}}><circle cx="66" cy="66" r="56" fill="none" stroke="#eeeaf9" strokeWidth="10"/><circle cx="66" cy="66" r="56" fill="none" stroke={importJob?.status==='failed'?'#dc4758':importJob?.status==='completed'?'#22a06b':'#7655d9'} strokeWidth="10" strokeLinecap="round" strokeDasharray={351.86} strokeDashoffset={351.86*(1-importPercent/100)} style={{transition:'stroke-dashoffset .6s ease,stroke .25s ease'}}/></svg>
+          <div style={{position:'absolute',inset:0,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center'}}><strong style={{fontSize:28,color:'#1f2937'}}>{importPercent}%</strong><span style={{fontSize:11,color:'#7b8494'}}>progression</span></div>
+        </div></div>
+        <h3 id="prospection-import-title" style={{textAlign:'center',margin:'0 0 8px',fontSize:20,color:'#202a3d'}}>{importStatusLabel[importJob?.status||'queued']||'Import en cours'}</h3>
+        <p style={{textAlign:'center',fontSize:13,color:'#697586',margin:'0 0 18px'}}>{importJob?.status==='completed'?'Vos contacts sont prêts et la liste est disponible.':importJob?.status==='failed'?'Une erreur est survenue pendant le traitement.':'Vous pouvez continuer à utiliser l’application; le traitement continue en arrière-plan.'}</p>
+        <div style={{height:8,background:'#f0edf8',borderRadius:99,overflow:'hidden',marginBottom:18}}><div style={{height:'100%',width:importPercent+'%',background:importJob?.status==='failed'?'#dc4758':'#7655d9',borderRadius:99,transition:'width .5s ease'}}/></div>
+        <div style={{display:'flex',justifyContent:'space-between',gap:10,fontSize:12,color:'#697586',marginBottom:8}}><span>Contacts traités</span><strong style={{color:'#344054'}}>{Number(importJob?.processed_items||0).toLocaleString('fr-FR')} / {Number(importJob?.total_items||result?.records.length||0).toLocaleString('fr-FR')}</strong></div>
+        {importJob?.status==='completed' && <div style={importSuccess}><CheckCircle2 size={17}/> Import complété. {importJob.result?.saved != null ? `${Number(importJob.result.saved).toLocaleString('fr-FR')} contacts liés à la liste.` : 'La liste est disponible dans Listes.'}</div>}
+        {importJob?.status==='failed' && <div style={importError}>{importJob.error_message||'Import échoué. Consultez le Job Center pour les logs.'}</div>}
+        {importJobId && <p style={{fontSize:11,color:'#98a2b3',textAlign:'center',margin:'14px 0 0'}}>Job ID : {importJobId}</p>}
+        <div style={{display:'flex',justifyContent:'center',marginTop:18}}><button type="button" style={primary} onClick={()=>setImportModalOpen(false)}>{importFinished?'Fermer':'Continuer en arrière-plan'}</button></div>
+      </div>
+    </div>}
   </section>
 }
 
@@ -228,6 +275,11 @@ const iconButton:CSSProperties={width:38,height:38,display:'grid',placeItems:'ce
 const primary:CSSProperties={display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,padding:'10px 15px',border:0,borderRadius:9,background:'#7655d9',color:'#fff',fontWeight:650,cursor:'pointer',fontSize:13}
 const secondary:CSSProperties={display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,padding:'9px 12px',border:'1px solid #dfe3ec',borderRadius:9,background:'#fff',color:'#465268',fontWeight:600,cursor:'pointer',fontSize:12}
 const divider:CSSProperties={height:1,background:'#e9ecf2',margin:'26px 0'}
+const importOverlay:CSSProperties={position:'fixed',inset:0,zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:20,background:'rgba(15,23,42,.48)',backdropFilter:'blur(3px)'}
+const importDialog:CSSProperties={position:'relative',width:'100%',maxWidth:430,padding:'30px 26px 24px',borderRadius:20,background:'#fff',boxShadow:'0 24px 70px rgba(15,23,42,.22)'}
+const importClose:CSSProperties={position:'absolute',right:14,top:12,border:0,background:'transparent',color:'#98a2b3',fontSize:26,cursor:'pointer',lineHeight:1}
+const importSuccess:CSSProperties={display:'flex',alignItems:'center',gap:8,padding:12,borderRadius:10,background:'#effaf4',color:'#177245',fontSize:12,fontWeight:600}
+const importError:CSSProperties={padding:12,borderRadius:10,background:'#fff1f2',color:'#9f1239',fontSize:12}
 const progressPanel:CSSProperties={display:'flex',alignItems:'center',gap:16,marginTop:18,padding:16,border:'1px solid #e7e2f8',borderRadius:14,background:'linear-gradient(110deg,#fbfaff,#fff)'}
 const progressCircleWrap:CSSProperties={width:76,height:76,flex:'0 0 76px',display:'grid',placeItems:'center'}
 const resultStats:CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:10}

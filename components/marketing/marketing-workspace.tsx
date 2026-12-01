@@ -17,6 +17,7 @@ import { NotificationBell } from './notification-bell'
 import { TasksView } from './tasks-view'
 import { ProspectionView } from './prospection-view'
 import { ScrapingView } from './scraping-view'
+import { BackgroundJobsView } from './background-jobs-view'
 
 import {
   type Campagne,
@@ -776,6 +777,10 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
 
           {visitedViews.includes('sms') && (
             <div hidden={activeView !== 'sms'}><SmsSenderView listes={listes} contactListCounts={contactListCounts} /></div>
+          )}
+
+          {visitedViews.includes('jobs') && (
+            <div hidden={activeView !== 'jobs'}><BackgroundJobsView /></div>
           )}
 
           {visitedViews.includes('admin-users') && (

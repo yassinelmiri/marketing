@@ -36,7 +36,9 @@ Principes :
 
 ### Limites actuelles observées
 
-- Le worker cron est configuré à une fréquence d'une minute dans `vercel.json`.
+- `vercel.json` configure actuellement un cron quotidien à 03:00 UTC. Sur Vercel Hobby, un cron ne peut pas être exécuté plusieurs fois par jour; ce fallback quotidien n'est donc pas adapté à une campagne qui doit démarrer rapidement.
+- Pour un traitement fréquent, lancer `npm run worker:email` comme processus persistant sur un serveur Node.js (PM2/systemd). Le worker interroge la route sécurisée `/api/cron/email-campaigns` toutes les 15 secondes par défaut; il est configurable avec `EMAIL_WORKER_INTERVAL_MS`.
+- La campagne et les destinataires sont déjà placés en file Supabase par `/api/email/campaigns`; la requête HTTP de création ne fait pas l'envoi SMTP.
 - Le worker traite au maximum trois campagnes par passage.
 - La concurrence par campagne est plafonnée à dix destinataires, avec une valeur par défaut de cinq.
 - L'API limite actuellement une campagne à 5 000 destinataires.
@@ -52,7 +54,7 @@ Principes :
 3. L'API vérifie la session, la permission `email.access`, les expéditeurs actifs et les listes sélectionnées.
 4. Les adresses sont normalisées, dédupliquées et filtrées contre la liste de désabonnement.
 5. La campagne et ses destinataires sont enregistrés dans Supabase avec le statut `pending` ou `scheduled`.
-6. Le cron appelle le worker avec un secret serveur.
+6. Le worker externe (recommandé sur Vercel Hobby) ou Cron Vercel appelle la route de traitement avec un secret serveur.
 7. Le worker réclame une campagne à l'aide d'un verrou, vérifie les comptes SMTP, puis envoie les destinataires par lots.
 8. Chaque résultat met à jour le destinataire et ajoute une ligne d'historique.
 9. La campagne passe à `sent`, `partial`, `failed` ou reste `sending` selon le résultat.
@@ -164,7 +166,27 @@ Variables serveur nécessaires :
 
 Ne jamais committer les secrets. Toute modification de `SMTP_ENCRYPTION_KEY` nécessite une stratégie de migration des mots de passe déjà chiffrés.
 
-## 10. Tests d'acceptation
+## 10. Worker Email persistant (recommandé pour Vercel Hobby)
+
+L'application peut être hébergée sur Vercel tandis que le worker email tourne sur un serveur Node.js persistant (par exemple le serveur Linux existant). Le worker n'envoie pas de courriels directement depuis le processus UI; il appelle l'endpoint de traitement protégé.
+
+1. Définir `APP_URL` sur l'URL de production du site et `CRON_SECRET` sur le même secret que celui configuré dans l'environnement de production.
+2. Sur un serveur de worker disposant de Node.js et d'un checkout de la version déployée, lancer `npm ci`.
+3. Configurer les deux variables dans l'environnement du worker (ne pas les committer dans Git).
+4. Lancer `npm run worker:email`. Pour la production, gérer ce processus avec PM2 ou systemd afin qu'il redémarre automatiquement.
+5. Vérifier les logs du worker : campagne traitée, HTTP 401 (secret incorrect), HTTP 5xx (route/DB), erreurs réseau ou timeout.
+6. Ajuster `EMAIL_WORKER_INTERVAL_MS` si nécessaire; valeur par défaut 15000 ms (15 secondes).
+
+Le worker doit être lancé une seule fois par environnement de production, sauf si le mécanisme de verrouillage et les limites SMTP sont validés pour plusieurs instances. Le cron Vercel quotidien peut rester un fallback, mais ne doit pas être considéré comme un worker continu.
+
+## 11. Limites d'hébergement et autres modules asynchrones
+
+- **Email** : la préparation et la mise en file sont asynchrones/durables; l'exécution fréquente dépend d'un worker persistant ou d'un cron adapté au plan Vercel.
+- **WhatsApp Web/QR** : `whatsapp-web.js` utilise Puppeteer et un client/session de longue durée; il ne peut pas être maintenu de manière fiable dans une fonction serverless Vercel. Il doit être hébergé sur un Node.js persistant avec stockage de session persistant. L'interface doit afficher clairement cette limitation et les logs de diagnostic.
+- **Campagnes WhatsApp** : le traitement `send_all` actuel effectue l'envoi dans la requête API. Pour une véritable exécution asynchrone, il faut migrer vers une file Supabase et un worker persistant dédié; cette phase n'est pas encore implémentée.
+- **Autres opérations longues** : privilégier la réponse HTTP rapide (acceptation + ID de job), persister la tâche, puis afficher progression/statut depuis la base. Les actions simples CRUD restent synchrones.
+
+## 12. Tests d'acceptation
 
 - Un membre non autorisé ne peut ni lire ni lancer une campagne.
 - Un membre ne peut pas utiliser une liste non assignée.

@@ -41,7 +41,7 @@ export function WhatsAppBotView() {
   const [advanceCountdown, setAdvanceCountdown] = useState(false)
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const [waStatus, setWaStatus] = useState<{ ready: boolean; qr: string | null }>({ ready: false, qr: null })
+  const [waStatus, setWaStatus] = useState<{ ready: boolean; qr: string | null; error?: string | null; logs?: { at: string; level: 'info' | 'warn' | 'error'; message: string }[]; platform?: string; qrSupported?: boolean }>({ ready: false, qr: null, logs: [] })
   const [showQrModal, setShowQrModal] = useState(false)
   const [sending, setSending] = useState(false)
 
@@ -193,7 +193,7 @@ export function WhatsAppBotView() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Échec de l\'envoi groupé.')
-      setNotice(`Envoi terminé : ${data.sent} envoyés, ${data.failed} échecs.`)
+      setNotice(data.queued ? `Campagne mise en file d’attente (${data.pending} destinataires). Suivez la progression dans Tâches en arrière-plan.` : `Envoi terminé : ${data.sent} envoyés, ${data.failed} échecs.`)
       await loadSavedCampaign(campaignId)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Échec de l\'envoi groupé.')
@@ -537,9 +537,11 @@ export function WhatsAppBotView() {
             <span>
               {waStatus.ready
                 ? '✅ Connecté — les envois automatiques sont possibles.'
-                : waStatus.qr
-                  ? '⚠️ En attente du scan du QR code.'
-                  : '⏳ Initialisation de la connexion…'}
+                : waStatus.error
+                  ? '❌ ' + waStatus.error
+                  : waStatus.qr
+                    ? '⚠️ En attente du scan du QR code.'
+                    : '⏳ Initialisation de la connexion…'}
             </span>
           </div>
           <button
@@ -553,6 +555,26 @@ export function WhatsAppBotView() {
         </div>
       </div>
 
+      <details className="workspace-panel wa-panel" open>
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Diagnostic WhatsApp · Logs de connexion</summary>
+        <div style={{ paddingTop: 12 }}>
+          {waStatus.platform === 'serverless' && (
+            <p role="alert">QR non pris en charge sur Vercel/serverless : WhatsApp Web (Puppeteer) nécessite un processus Node.js persistant et un stockage de session persistant.</p>
+          )}
+          {waStatus.error && <p role="alert"><strong>Erreur :</strong> {waStatus.error}</p>}
+          {!waStatus.logs?.length && <p>Aucun événement enregistré pour le moment.</p>}
+          {!!waStatus.logs?.length && (
+            <ol style={{ maxHeight: 240, overflowY: 'auto', paddingLeft: 22 }}>
+              {waStatus.logs.slice().reverse().map((entry, index) => (
+                <li key={entry.at + index} style={{ marginBottom: 8 }}>
+                  <time>{new Date(entry.at).toLocaleString('fr-FR')}</time> · <strong>{entry.level.toUpperCase()}</strong> · {entry.message}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </details>
+
       {showQrModal && !waStatus.ready && (
         <div className="wa-qr-modal-overlay">
           <div className="wa-qr-modal">
@@ -562,7 +584,7 @@ export function WhatsAppBotView() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={waStatus.qr} alt="WhatsApp QR Code" width={300} height={300} />
             ) : (
-              <p>⏳ En attente de la génération du QR code…</p>
+              <p>{waStatus.error ? '❌ ' + waStatus.error : '⏳ En attente de la génération du QR code…'}</p>
             )}
             <button type="button" className="wa-secondary-button" onClick={() => setShowQrModal(false)}>Fermer</button>
           </div>

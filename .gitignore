@@ -1,4 +1,4 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# See https://help.github.com/articles/ignoring-files/ for details.
 
 # dependencies
 /node_modules
@@ -25,5 +25,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
 # Local scraping database and runtime files
 /scraping-agent/data/
+
+# WhatsApp Web runtime authentication/session data (never commit)
+/.wwebjs_auth/
+/.wwebjs_cache/

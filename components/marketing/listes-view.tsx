@@ -115,6 +115,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const [importHeaders, setImportHeaders] = useState<string[]>([])
   const [importMapping, setImportMapping] = useState<Record<string, string>>({})
   const [importFileName, setImportFileName] = useState('')
+  const [importProgress, setImportProgress] = useState<{visible:boolean;status:'idle'|'processing'|'completed'|'failed';percent:number;processed:number;total:number;created:number;errors:number;message:string}>({visible:false,status:'idle',percent:0,processed:0,total:0,created:0,errors:0,message:''})
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Les listes arrivent après le chargement Supabase; sélectionner la première automatiquement.
@@ -436,11 +437,16 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       })
       return mapped
     })
+    const total = mappedRows.length
+    setShowImport(false)
+    setImportProgress({ visible:true, status:'processing', percent:0, processed:0, total, created:0, errors:0, message:'Importation des contacts en cours…' })
     try {
-      const res = await importContactsToListe(selectedListe.id, user.id, mappedRows)
+      const res = await importContactsToListe(selectedListe.id, user.id, mappedRows, (progress) => {
+        setImportProgress(current => ({ ...current, visible:true, status:'processing', processed:progress.processed, total:progress.total, created:progress.created, errors:progress.errors, percent:progress.total ? Math.round(progress.processed / progress.total * 100) : 0, message:'Importation des contacts en cours…' }))
+      })
+      setImportProgress(current => ({ ...current, visible:true, status:'completed', percent:100, processed:total, total, created:res.created, errors:res.errors.length, message:res.errors.length ? 'Import terminé avec des erreurs partielles.' : 'Import terminé avec succès.' }))
       if (res.created > 0) toast.success('Import terminé', `${res.created} contact(s) créé(s).`)
       if (res.errors.length > 0) toast.error('Import partiel', `${res.errors.length} erreur(s).`)
-      setShowImport(false)
       setImportRows([])
       setImportHeaders([])
       setImportMapping({})
@@ -448,6 +454,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       setContactsReloadKey((key) => key + 1)
       await onRefresh()
     } catch (error) {
+      setImportProgress(current => ({ ...current, visible:true, status:'failed', message:error instanceof Error ? error.message : 'Erreur pendant l’import.' }))
       toast.error('Import impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
     }
   }
@@ -615,6 +622,18 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
           ) : (
             <div className={`campagne-table-wrap contacts-table-loading${contactsLoading ? ' is-loading' : ''}`} aria-busy={contactsLoading}>
               {contactsLoading && <div className="contacts-table-progress"><span className="contacts-table-spinner" />Mise à jour des contacts…</div>}
+              {importProgress.visible && <div style={{display:'flex',alignItems:'center',gap:20,padding:'18px 8px',margin:'10px 0 18px',borderBottom:'1px solid rgba(118,85,217,.12)',background:'transparent'}}>
+                <div style={{position:'relative',width:104,height:104,flex:'0 0 104px',filter:'drop-shadow(0 3px 10px rgba(118,85,217,.12))'}}>
+                  <svg width="104" height="104" viewBox="0 0 104 104" style={{transform:'rotate(-90deg)'}}><circle cx="52" cy="52" r="43" fill="none" stroke="rgba(118,85,217,.13)" strokeWidth="7"/><circle cx="52" cy="52" r="43" fill="none" stroke={importProgress.status==='failed'?'#e34c61':importProgress.status==='completed'?'#16a36a':'#7954df'} strokeWidth="7" strokeLinecap="round" strokeDasharray={270} strokeDashoffset={270*(1-importProgress.percent/100)} style={{transition:'stroke-dashoffset .45s ease,stroke .25s ease'}}/></svg>
+                  <div style={{position:'absolute',inset:0,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center'}}><strong style={{fontSize:25,fontWeight:700,letterSpacing:'-.5px',color:importProgress.status==='failed'?'#e34c61':importProgress.status==='completed'?'#16a36a':'#7651d7'}}>{importProgress.percent}%</strong><span style={{fontSize:10,fontWeight:600,color:'#8b849d',letterSpacing:'.5px',textTransform:'uppercase'}}>progression</span></div>
+                </div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}><strong style={{fontSize:15,color:'#303047'}}>{importProgress.status==='processing'?'Importation en cours…':importProgress.status==='completed'?'Import terminé':'Import échoué'}</strong>{importProgress.status!=='processing'&&<button type="button" className="workspace-icon-button" onClick={()=>setImportProgress(current=>({...current,visible:false}))} aria-label="Masquer le suivi d'import">×</button>}</div>
+                  <p style={{fontSize:12,color:'#827b91',margin:'5px 0 14px'}}>{importProgress.message}</p>
+                  <div style={{height:6,background:'rgba(118,85,217,.12)',borderRadius:99,overflow:'hidden',marginBottom:10}}><div style={{height:'100%',width:importProgress.percent+'%',background:importProgress.status==='failed'?'#e34c61':importProgress.status==='completed'?'#16a36a':'linear-gradient(90deg,#8b6ce8,#6844cf)',borderRadius:99,transition:'width .4s ease'}}/></div>
+                  <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',fontSize:12,color:'#827b91'}}><span>Contacts traités</span><strong style={{color:'#4a455c'}}>{importProgress.processed.toLocaleString('fr-FR')} / {importProgress.total.toLocaleString('fr-FR')}</strong><span style={{color:'#16a36a'}}>Créés : {importProgress.created.toLocaleString('fr-FR')} <span style={{color:importProgress.errors?'#e34c61':'#827b91'}}>· Erreurs : {importProgress.errors.toLocaleString('fr-FR')}</span></span></div>
+                </div>
+              </div>}
               <table className="campagne-table">
                 <thead>
                   <tr>
