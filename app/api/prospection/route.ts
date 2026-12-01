@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sameOriginError } from '@/lib/api/request-security'
-import { createDecipheriv } from 'node:crypto'
+import { createDecipheriv, createHash } from 'node:crypto'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -203,6 +203,10 @@ export async function POST(request: NextRequest) {
     }
     const admin = createAdminClient()
     const user = auth.profile
+    const dedupeToken = createHash('sha256').update(JSON.stringify({ user_id: Number(user.id), name: body.name.trim().slice(0, 120), records: body.records })).digest('hex')
+    const { data: existingJob, error: existingJobError } = await admin.from('background_jobs').select('id,status,created_at').eq('job_type', 'prospection.list.save').eq('payload->>dedupe_token', dedupeToken).or('status.in.(queued,processing),status.eq.completed').gte('created_at', new Date(Date.now() - 15 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (existingJobError) throw existingJobError
+    if (existingJob) return NextResponse.json({ success: true, duplicate: true, jobId: existingJob.id, status: existingJob.status, total: body.records.length, message: 'Import déjà soumis récemment; aucune nouvelle tâche créée.' }, { status: 200 })
     const payload = {
       name: body.name.trim().slice(0, 120),
       description: typeof body.description === 'string' ? body.description.slice(0, 500) : 'Liste générée depuis Prospection API',
@@ -211,6 +215,7 @@ export async function POST(request: NextRequest) {
       mapping: body.mapping && typeof body.mapping === 'object' && !Array.isArray(body.mapping) ? body.mapping : {},
       records: body.records,
       user_id: Number(user.id),
+      dedupe_token: dedupeToken,
       user_name: [user.prenom, user.nom].filter(Boolean).join(' '),
     }
     const { data, error } = await admin.from('background_jobs').insert({
@@ -218,7 +223,13 @@ export async function POST(request: NextRequest) {
       title: 'Enregistrement de la liste « ' + payload.name + ' »',
       payload, created_by: Number(user.id), priority: 1, total_items: body.records.length,
     }).select('id').single()
-    if (error) throw error
+    if (error) {
+      if (error.code === '23505') {
+        const { data: racedJob } = await admin.from('background_jobs').select('id,status').eq('job_type', 'prospection.list.save').eq('payload->>dedupe_token', dedupeToken).in('status', ['queued', 'processing']).limit(1).maybeSingle()
+        if (racedJob) return NextResponse.json({ success: true, duplicate: true, jobId: racedJob.id, status: racedJob.status, total: body.records.length, message: 'Import déjà soumis; aucune nouvelle tâche créée.' }, { status: 200 })
+      }
+      throw error
+    }
     return NextResponse.json({ success: true, jobId: data.id, status: 'queued', total: body.records.length, message: 'Liste ajoutée à la file de traitement.' }, { status: 202 })
   } catch (error) {
     console.error('[prospection] enqueue save list failed:', error)
