@@ -39,6 +39,61 @@ async function log(jobId, level, message) {
 async function processJob(job) {
   await log(job.id,'info','Job claimed by '+workerId)
   try {
+    if(job.job_type==='prospection.list.import') {
+      const rows=Array.isArray(job.payload?.rows)?job.payload.rows:[]
+      const userId=Number(job.payload?.created_by)
+      if(!rows.length||rows.length>5000||!Number.isSafeInteger(userId)||userId<=0)throw new Error('Invalid prospection import payload')
+      let listId=Number(job.result?.listId||0)
+      if(!listId){
+        const {data:list,error:listError}=await supabase.from('listes').insert({
+          nom:String(job.payload?.name||'Prospection').slice(0,120),
+          description:job.payload?.description||'Liste générée depuis Prospection API',
+          cible:job.payload?.target||'Prospection API',note:job.payload?.note||null,
+          ajoute_par_nom:job.payload?.author||null,created_by:userId
+        }).select('id').single()
+        if(listError||!list)throw listError||new Error('Unable to create destination list')
+        listId=Number(list.id)
+        const {error:saveResultError}=await supabase.from('background_jobs').update({result:{listId,created:0,errors:[]},updated_at:new Date().toISOString()}).eq('id',job.id)
+        if(saveResultError)throw saveResultError
+      }
+      const errors=Array.isArray(job.result?.errors)?job.result.errors.slice():[]
+      let created=Number(job.result?.created||0),processed=Number(job.processed_items||0)
+      const batchSize=25
+      await log(job.id,'info','Prospection list import started; '+rows.length+' contacts')
+      for(let start=processed;start<rows.length&&!stopping;start+=batchSize){
+        const {data:current,error:currentError}=await supabase.from('background_jobs').select('status').eq('id',job.id).single()
+        if(currentError)throw currentError
+        if(current.status==='cancelled'){await log(job.id,'warn','Import cancelled by user');return}
+        const batchRows=rows.slice(start,start+batchSize)
+        const {data:contacts,error:contactsError}=await supabase.from('contacts').insert(batchRows).select('id')
+        if(contactsError||!contacts){
+          errors.push('Batch '+(Math.floor(start/batchSize)+1)+': '+(contactsError?.message||'insert contacts failed'))
+          processed+=batchRows.length
+        } else {
+          const links=contacts.map(contact=>({liste_id:listId,contact_id:Number(contact.id)}))
+          const {error:linkError}=await supabase.from('liste_contacts').insert(links)
+          if(linkError){
+            await supabase.from('contacts').delete().in('id',contacts.map(c=>c.id))
+            errors.push('Batch '+(Math.floor(start/batchSize)+1)+': '+linkError.message)
+            processed+=batchRows.length
+          } else {created+=contacts.length;processed+=batchRows.length}
+        }
+        const progress=Math.floor(processed/rows.length*100)
+        const {error:updateError}=await supabase.from('background_jobs').update({
+          processed_items:processed,progress,total_items:rows.length,
+          result:{listId,created,errors:errors.slice(-100)},locked_at:new Date().toISOString(),updated_at:new Date().toISOString()
+        }).eq('id',job.id)
+        if(updateError)throw updateError
+        await log(job.id,'info','Progress: '+processed+'/'+rows.length+' records; '+created+' contacts saved')
+      }
+      if(stopping){await supabase.from('background_jobs').update({status:'queued',available_at:new Date(Date.now()+5000).toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id);return}
+      await supabase.from('background_jobs').update({
+        status:'completed',progress:100,processed_items:processed,total_items:rows.length,
+        result:{listId,created,errors},finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()
+      }).eq('id',job.id)
+      await log(job.id,'info','Prospection import completed: list '+listId+'; '+created+' contacts created; '+errors.length+' batch error(s)')
+      return
+    }
     if(job.job_type==='contacts.import') {
       const listeId=Number(job.payload?.liste_id), userId=Number(job.payload?.user_id)
       const rows=Array.isArray(job.payload?.rows)?job.payload.rows:[]
@@ -145,7 +200,7 @@ async function main(){
   while(!stopping){
     await enqueueEmailTickIfNeeded()
     if(activeWorkers.size>=concurrency){await new Promise(r=>setTimeout(r,pollMs));continue}
-    const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send','contacts.import']})
+    const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send','contacts.import','prospection.list.import']})
     if(error) {console.error('[job-worker] claim failed:',error.message);await new Promise(r=>setTimeout(r,pollMs));continue}
     const job=Array.isArray(data)?data[0]:null
     if(job){
