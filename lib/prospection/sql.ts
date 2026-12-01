@@ -55,7 +55,7 @@ export async function withSqlConnection<T>(config: SqlConnection, callback: (con
       connectTimeout: 10000, multipleStatements: false,
     })
     try { return await callback({ query: async (sql: string, params?: unknown[]) => {
-      const translated = sql.replace(/\\$(\\d+)/g, '?')
+      const translated = sql.replace(/\$(\\d+)/g, '?')
       const [rows] = await connection.execute(translated, params || [])
       return { rows }
     } }) } finally { await connection.end().catch(() => undefined) }
