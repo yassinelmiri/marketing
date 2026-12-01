@@ -57,7 +57,10 @@ export function sameOriginError(
 
   const expectedOrigin = getExpectedOrigin(request)
   if (!expectedOrigin) {
-    console.error('[request-security] APP_URL or NEXT_PUBLIC_APP_URL must contain the public application URL in production.')
+    console.error('[request-security] Public origin configuration is missing or invalid.', {
+      nodeEnv: process.env.NODE_ENV ?? '(unset)',
+      requestOrigin: request.nextUrl.origin,
+    })
     return NextResponse.json(
       { error: 'Configuration de l’origine publique manquante ou invalide.' },
       { status: 500 },
@@ -65,6 +68,14 @@ export function sameOriginError(
   }
 
   if (receivedOrigin !== expectedOrigin) {
+    // Keep this diagnostic limited to origin values; never log cookies,
+    // authorization headers, tokens, or the full request headers.
+    console.error('[request-security] Origin mismatch:', {
+      receivedOrigin,
+      expectedOrigin,
+      requestOrigin: request.nextUrl.origin,
+      nodeEnv: process.env.NODE_ENV ?? '(unset)',
+    })
     return NextResponse.json({ error: messages.forbidden ?? 'Origine non autorisée.' }, { status: 403 })
   }
 
