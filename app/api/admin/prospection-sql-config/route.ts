@@ -66,8 +66,13 @@ export async function PUT(request: NextRequest) {
     const password = typeof body.password === 'string' ? body.password.slice(0, 4000) : ''
     const currentConfig = validateSqlConnection({ ...body, password: password || 'temporary-validation' })
     const table = typeof body.table === 'string' ? body.table.trim() : ''
-    if (table && !/^[\w$-]{1,128}$/.test(table)) return NextResponse.json({ error: 'Nom de table invalide.' }, { status: 400 })
-    const mapping = body.mapping && typeof body.mapping === 'object' && !Array.isArray(body.mapping) ? body.mapping : {}
+    if (!table || !/^[\w$-]{1,128}$/.test(table)) return NextResponse.json({ error: 'Choisissez une table source avant d’enregistrer.' }, { status: 400 })
+    const rawMapping = body.mapping && typeof body.mapping === 'object' && !Array.isArray(body.mapping) ? body.mapping as Record<string, unknown> : {}
+    const mapping: Record<string, string> = {}
+    for (const [key, value] of Object.entries(rawMapping)) {
+      if (!['name','firstName','lastName','email','phone','city','postalCode','address','country'].includes(key)) continue
+      if (typeof value === 'string' && value && /^[\w$-]{1,128}$/.test(value)) mapping[key] = value
+    }
     const admin = createAdminClient()
     const { data: current, error: readError } = await admin.from('prospection_api_config').select('encrypted_sql_password').eq('id', true).maybeSingle()
     if (readError) throw readError
