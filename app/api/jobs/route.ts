@@ -53,3 +53,19 @@ export async function PATCH(request: NextRequest) {
   if(error) return NextResponse.json({error:'Relance impossible.'},{status:500})
   return NextResponse.json({success:true,status:'queued'})
 }
+
+export async function POST(request: NextRequest) {
+  const originError=sameOriginError(request,{missing:'Origin manquant.',forbidden:'Origin refusé.'})
+  if(originError) return originError
+  const auth=await authorize()
+  if('response' in auth) return auth.response
+  let body: {job_type?:string;title?:string;module?:string}
+  try{body=await request.json()}catch{return NextResponse.json({error:'Requête invalide.'},{status:400})}
+  if(body.job_type!=='email.campaign.tick') return NextResponse.json({error:'Type de job non disponible pour le moment.'},{status:400})
+  const {data,error}=await auth.admin.from('background_jobs').insert({
+    module:'email',job_type:'email.campaign.tick',title:String(body.title||'Traitement de la file e-mail').slice(0,160),
+    payload:{},created_by:auth.userId,priority:0
+  }).select('id').single()
+  if(error) return NextResponse.json({error:'Création du job impossible.'},{status:500})
+  return NextResponse.json({success:true,id:data.id,status:'queued'},{status:201})
+}
