@@ -131,6 +131,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const [importFileName, setImportFileName] = useState('')
   const [importJobs, setImportJobs] = useState<BackgroundImportJob[]>([])
   const [dismissedImportIds, setDismissedImportIds] = useState<Set<string>>(() => new Set())
+  const autoDismissImportTimers = useRef<Map<string, number>>(new Map())
   const completedImportIds = useRef<Set<string>>(new Set())
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -140,6 +141,24 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       setSelectedListeId(listes[0]?.id ?? null)
     }
   }, [listes, selectedListeId])
+
+  // Masquer automatiquement chaque notification 10 secondes après son apparition.
+  // Cela ne stoppe jamais le traitement : le worker continue en arrière-plan.
+  useEffect(() => {
+    importJobs.forEach((job) => {
+      if (dismissedImportIds.has(job.id) || autoDismissImportTimers.current.has(job.id)) return
+      const timer = window.setTimeout(() => {
+        setDismissedImportIds((current) => new Set([...current, job.id]))
+        autoDismissImportTimers.current.delete(job.id)
+      }, 10_000)
+      autoDismissImportTimers.current.set(job.id, timer)
+    })
+  }, [importJobs, dismissedImportIds])
+
+  useEffect(() => () => {
+    autoDismissImportTimers.current.forEach((timer) => window.clearTimeout(timer))
+    autoDismissImportTimers.current.clear()
+  }, [])
 
   // Suivre les imports de la liste active directement au-dessus du tableau.
   useEffect(() => {
@@ -664,17 +683,17 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
             </div>
           </div>
           {selectedListe && importJobs.some((job) => !dismissedImportIds.has(job.id)) && (
-            <div style={{ display: 'grid', gap: 10, padding: '12px 16px', borderBottom: '1px solid #d9d0f5', background: '#f0ebff' }} aria-live="polite">
+            <div style={{ display: 'grid', gap: 10, padding: '12px 16px', borderBottom: '1px solid #eceaf2', background: '#fff' }} aria-live="polite">
               {importJobs.filter((job) => !dismissedImportIds.has(job.id)).map((job) => {
                 const progress = job.status === 'completed' ? 100 : Math.max(0, Math.min(100, Number(job.progress || 0)))
                 const processed = Number(job.processed_items || 0)
                 const total = Number(job.total_items || 0)
                 const active = ['queued', 'processing'].includes(job.status)
                 return (
-                  <div key={job.id} style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0, padding: '12px 14px', border: '1px solid #d8cdf7', borderRadius: 12, background: '#e7defc', boxShadow: '0 2px 8px rgba(83, 55, 145, .08)' }}>
+                  <div key={job.id} style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0, padding: '16px', border: '1px solid #e9e7ef', borderRadius: 14, background: '#fff', boxShadow: '0 3px 12px rgba(31, 25, 55, .06)' }}>
                     <div style={{ width: 58, height: 58, flex: '0 0 58px', display: 'grid', placeItems: 'center' }}>
                       <svg width="58" height="58" viewBox="0 0 58 58" role="img" aria-label={`Import à ${progress}%`}>
-                        <circle cx="29" cy="29" r="23" fill="none" stroke="#d0c4ee" strokeWidth="5" />
+                        <circle cx="29" cy="29" r="23" fill="none" stroke="#eeeaf5" strokeWidth="5" />
                         <circle cx="29" cy="29" r="23" fill="none" stroke={job.status === 'failed' ? '#dc4658' : '#6841c8'} strokeWidth="5" strokeLinecap="round" strokeDasharray={String(2 * Math.PI * 23)} strokeDashoffset={String(2 * Math.PI * 23 * (1 - progress / 100))} transform="rotate(-90 29 29)" style={{ transition: 'stroke-dashoffset .35s ease' }} />
                         <text x="29" y="33" textAnchor="middle" fill="#35215f" fontSize="11" fontWeight="700">{progress}%</text>
                       </svg>
@@ -686,7 +705,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
                           {job.status === 'queued' ? 'En attente' : job.status === 'processing' ? 'Import en cours' : job.status === 'completed' ? 'Import terminé' : job.status === 'failed' ? 'Échec de l’import' : 'Import annulé'}
                         </span>
                       </div>
-                      <div style={{ height: 6, overflow: 'hidden', borderRadius: 99, background: '#d3c7f0', marginTop: 7 }}>
+                      <div style={{ height: 6, overflow: 'hidden', borderRadius: 99, background: '#eeeaf5', marginTop: 7 }}>
                         <div style={{ height: '100%', width: progress + '%', borderRadius: 99, background: job.status === 'failed' ? '#dc4658' : '#6841c8', transition: 'width .35s ease' }} />
                       </div>
                       <p style={{ margin: '5px 0 0', color: '#594b75', fontSize: 11 }}>
@@ -701,7 +720,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
                       onClick={() => setDismissedImportIds((current) => new Set([...current, job.id]))}
                       aria-label="Masquer cette notification d’import"
                       title="Masquer"
-                      style={{ flex: '0 0 30px', width: 30, height: 30, display: 'grid', placeItems: 'center', border: '1px solid #c8b9ec', borderRadius: 8, background: '#f8f5ff', color: '#59418b', cursor: 'pointer' }}
+                      style={{ flex: '0 0 30px', width: 30, height: 30, display: 'grid', placeItems: 'center', border: '1px solid #e8e6ee', borderRadius: 8, background: '#fff', color: '#625d70', cursor: 'pointer' }}
                     >
                       <X size={16} aria-hidden="true" />
                     </button>
