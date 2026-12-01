@@ -7,8 +7,33 @@ type OriginErrorMessages = {
 }
 
 /**
+ * Resolve the canonical public origin from server configuration.
+ * APP_URL may include an application path (for example /workspace); URL.origin
+ * intentionally strips that path because the Origin header never contains it.
+ */
+function getExpectedOrigin(request: NextRequest): string | null {
+  const configuredUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL
+
+  if (configuredUrl) {
+    try {
+      const url = new URL(configuredUrl)
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+      return url.origin
+    } catch {
+      return null
+    }
+  }
+
+  // Keep local development convenient, but never guess the public origin in
+  // production: reverse proxies can make request.nextUrl.origin an internal URL.
+  return process.env.NODE_ENV === 'production' ? null : request.nextUrl.origin
+}
+
+/**
  * Reject state-changing browser requests that do not originate from this app.
- * Authentication and authorization must still be performed independently.
+ * The canonical public URL comes from trusted server configuration rather than
+ * the request Host / forwarded headers. Authentication and authorization must
+ * still be performed independently.
  */
 export function sameOriginError(
   request: NextRequest,
@@ -19,12 +44,28 @@ export function sameOriginError(
     return NextResponse.json({ error: messages.missing ?? 'Origine manquante.' }, { status: 403 })
   }
 
+  let receivedOrigin: string
   try {
-    if (new URL(origin).origin !== request.nextUrl.origin) {
-      return NextResponse.json({ error: messages.forbidden ?? 'Origine non autorisée.' }, { status: 403 })
+    const parsedOrigin = new URL(origin)
+    if (parsedOrigin.protocol !== 'https:' && parsedOrigin.protocol !== 'http:') {
+      throw new Error('Unsupported origin protocol')
     }
+    receivedOrigin = parsedOrigin.origin
   } catch {
     return NextResponse.json({ error: messages.invalid ?? 'Origine invalide.' }, { status: 403 })
+  }
+
+  const expectedOrigin = getExpectedOrigin(request)
+  if (!expectedOrigin) {
+    console.error('[request-security] APP_URL or NEXT_PUBLIC_APP_URL must contain the public application URL in production.')
+    return NextResponse.json(
+      { error: 'Configuration de l’origine publique manquante ou invalide.' },
+      { status: 500 },
+    )
+  }
+
+  if (receivedOrigin !== expectedOrigin) {
+    return NextResponse.json({ error: messages.forbidden ?? 'Origine non autorisée.' }, { status: 403 })
   }
 
   return null
