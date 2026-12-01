@@ -45,7 +45,7 @@ export async function GET() {
       .eq('id', true).maybeSingle()
     if (error) throw error
     return NextResponse.json({ config: {
-      provider: data?.sql_provider && data.sql_provider !== 'rest' ? data.sql_provider : 'postgres', host: data?.sql_host ?? '', port: data?.sql_port ?? 5432,
+      provider: data?.sql_provider ?? 'rest', host: data?.sql_host ?? '', port: data?.sql_port ?? 5432,
       database: data?.sql_database ?? '', username: data?.sql_username ?? '', passwordConfigured: Boolean(data?.encrypted_sql_password),
       ssl: data?.sql_ssl ?? true, schema: data?.sql_schema ?? 'public', table: data?.sql_table ?? '',
       mapping: data?.sql_mapping ?? {}, updatedAt: data?.updated_at ?? null,
