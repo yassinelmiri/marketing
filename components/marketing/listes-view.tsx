@@ -115,6 +115,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const [importHeaders, setImportHeaders] = useState<string[]>([])
   const [importMapping, setImportMapping] = useState<Record<string, string>>({})
   const [importFileName, setImportFileName] = useState('')
+  const [importProgress, setImportProgress] = useState<{visible:boolean;status:'idle'|'processing'|'completed'|'failed';percent:number;processed:number;total:number;created:number;errors:number;message:string}>({visible:false,status:'idle',percent:0,processed:0,total:0,created:0,errors:0,message:''})
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Les listes arrivent après le chargement Supabase; sélectionner la première automatiquement.
@@ -436,11 +437,16 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       })
       return mapped
     })
+    const total = mappedRows.length
+    setShowImport(false)
+    setImportProgress({ visible:true, status:'processing', percent:0, processed:0, total, created:0, errors:0, message:'Importation des contacts en cours…' })
     try {
-      const res = await importContactsToListe(selectedListe.id, user.id, mappedRows)
+      const res = await importContactsToListe(selectedListe.id, user.id, mappedRows, (progress) => {
+        setImportProgress(current => ({ ...current, visible:true, status:'processing', processed:progress.processed, total:progress.total, created:progress.created, errors:progress.errors, percent:progress.total ? Math.round(progress.processed / progress.total * 100) : 0, message:'Importation des contacts en cours…' }))
+      })
+      setImportProgress(current => ({ ...current, visible:true, status:'completed', percent:100, processed:total, total, created:res.created, errors:res.errors.length, message:res.errors.length ? 'Import terminé avec des erreurs partielles.' : 'Import terminé avec succès.' }))
       if (res.created > 0) toast.success('Import terminé', `${res.created} contact(s) créé(s).`)
       if (res.errors.length > 0) toast.error('Import partiel', `${res.errors.length} erreur(s).`)
-      setShowImport(false)
       setImportRows([])
       setImportHeaders([])
       setImportMapping({})
@@ -448,6 +454,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       setContactsReloadKey((key) => key + 1)
       await onRefresh()
     } catch (error) {
+      setImportProgress(current => ({ ...current, visible:true, status:'failed', message:error instanceof Error ? error.message : 'Erreur pendant l’import.' }))
       toast.error('Import impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
     }
   }
@@ -615,6 +622,18 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
           ) : (
             <div className={`campagne-table-wrap contacts-table-loading${contactsLoading ? ' is-loading' : ''}`} aria-busy={contactsLoading}>
               {contactsLoading && <div className="contacts-table-progress"><span className="contacts-table-spinner" />Mise à jour des contacts…</div>}
+              {importProgress.visible && <div style={{display:'flex',alignItems:'center',gap:18,padding:'22px 18px',margin:'12px 0',border:'1px solid #e7e2f8',borderRadius:14,background:'linear-gradient(110deg,#fbfaff,#fff)'}}>
+                <div style={{position:'relative',width:92,height:92,flex:'0 0 92px'}}>
+                  <svg width="92" height="92" viewBox="0 0 92 92" style={{transform:'rotate(-90deg)'}}><circle cx="46" cy="46" r="38" fill="none" stroke="#eeeaf9" strokeWidth="8"/><circle cx="46" cy="46" r="38" fill="none" stroke={importProgress.status==='failed'?'#dc4758':importProgress.status==='completed'?'#22a06b':'#7655d9'} strokeWidth="8" strokeLinecap="round" strokeDasharray={239} strokeDashoffset={239*(1-importProgress.percent/100)} style={{transition:'stroke-dashoffset .45s ease,stroke .25s ease'}}/></svg>
+                  <div style={{position:'absolute',inset:0,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center'}}><strong style={{fontSize:23,color:'#263047'}}>{importProgress.percent}%</strong><span style={{fontSize:10,color:'#7b8494'}}>progression</span></div>
+                </div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}><strong style={{fontSize:14,color:'#263047'}}>{importProgress.status==='processing'?'Importation en cours…':importProgress.status==='completed'?'Import terminé': 'Import échoué'}</strong>{importProgress.status!=='processing'&&<button type="button" className="workspace-icon-button" onClick={()=>setImportProgress(current=>({...current,visible:false}))} aria-label="Masquer le suivi d'import">×</button>}</div>
+                  <p style={{fontSize:12,color:'#687386',margin:'5px 0 12px'}}>{importProgress.message}</p>
+                  <div style={{height:7,background:'#f0edf8',borderRadius:99,overflow:'hidden',marginBottom:9}}><div style={{height:'100%',width:importProgress.percent+'%',background:importProgress.status==='failed'?'#dc4758':importProgress.status==='completed'?'#22a06b':'#7655d9',borderRadius:99,transition:'width .4s ease'}}/></div>
+                  <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',fontSize:12,color:'#697586'}}><span>Contacts traités</span><strong style={{color:'#344054'}}>{importProgress.processed.toLocaleString('fr-FR')} / {importProgress.total.toLocaleString('fr-FR')}</strong><span>Créés : {importProgress.created.toLocaleString('fr-FR')} · Erreurs : {importProgress.errors.toLocaleString('fr-FR')}</span></div>
+                </div>
+              </div>}
               <table className="campagne-table">
                 <thead>
                   <tr>
