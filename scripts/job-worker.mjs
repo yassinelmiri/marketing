@@ -39,6 +39,52 @@ async function log(jobId, level, message) {
 async function processJob(job) {
   await log(job.id,'info','Job claimed by '+workerId)
   try {
+    if(job.job_type==='contacts.import') {
+      const listeId=Number(job.payload?.liste_id), userId=Number(job.payload?.user_id)
+      const rows=Array.isArray(job.payload?.rows)?job.payload.rows:[]
+      if(!Number.isSafeInteger(listeId)||listeId<=0||!Number.isSafeInteger(userId)||userId<=0||!rows.length)throw new Error('Invalid contacts import payload')
+      const errors=[]
+      let created=Number(job.processed_items||0)
+      let processed=created+Number(job.failed_items||0)
+      const chunkSize=25
+      await log(job.id,'info','Contact import started; '+rows.length+' row(s)')
+      for(let start=processed;start<rows.length&&!stopping;start+=chunkSize){
+        const {data:current,error:currentError}=await supabase.from('background_jobs').select('status').eq('id',job.id).single()
+        if(currentError)throw currentError
+        if(current.status==='cancelled'){await log(job.id,'warn','Import cancelled by user');return}
+        const end=Math.min(rows.length,start+chunkSize)
+        for(let index=start;index<end;index++){
+          const row=rows[index]||{}
+          const nom=String(row.nom||row.Nom||'').trim(), email=String(row.email||row.Email||'').trim()
+          if(!nom&&!email){errors.push('Ligne '+(index+1)+': nom ou e-mail obligatoire.');processed++;continue}
+          const val=(key)=>String(row[key]||'').trim()
+          const {data:contact,error:contactError}=await supabase.from('contacts').insert({
+            nom:nom||null,prenom:val('prenom')||null,reseau_social:val('raison_sociale')||val('reseau_social')||null,
+            telephone:val('telephone')||null,mobile:val('mobile')||null,address:val('address')||null,
+            code_postal:val('code_postal')||null,ville:val('ville')||null,email:email||null,
+            profile:val('profile')||null,commentaire:val('commentaire')||null,created_by:userId
+          }).select('id').single()
+          if(contactError||!contact){errors.push('Ligne '+(index+1)+': '+(contactError?.message||'contact non créé'));processed++;continue}
+          const {error:linkError}=await supabase.from('liste_contacts').insert({liste_id:listeId,contact_id:Number(contact.id)})
+          if(linkError){await supabase.from('contacts').delete().eq('id',contact.id);errors.push('Ligne '+(index+1)+': '+linkError.message);processed++;continue}
+          created++;processed++
+        }
+        const progress=Math.floor(processed/rows.length*100)
+        const {error:updateError}=await supabase.from('background_jobs').update({
+          processed_items:created,failed_items:errors.length,progress,total_items:rows.length,
+          result:{created,errors:errors.slice(-100)},locked_at:new Date().toISOString(),updated_at:new Date().toISOString()
+        }).eq('id',job.id)
+        if(updateError)throw updateError
+        await log(job.id,'info','Progress: '+processed+'/'+rows.length+' rows; '+created+' created; '+errors.length+' errors')
+      }
+      if(stopping){await supabase.from('background_jobs').update({status:'queued',available_at:new Date(Date.now()+5000).toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id);return}
+      await supabase.from('background_jobs').update({
+        status:'completed',progress:100,processed_items:created,failed_items:errors.length,total_items:rows.length,
+        result:{created,errors},finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()
+      }).eq('id',job.id)
+      await log(job.id,'info','Contact import completed: '+created+' created, '+errors.length+' errors')
+      return
+    }
     if(job.job_type==='email.campaign.tick') {
       const response=await fetch(appUrl+'/api/cron/email-campaigns',{headers:{Authorization:'Bearer '+cronSecret,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(65000)})
       const result=await response.text()
@@ -99,7 +145,7 @@ async function main(){
   while(!stopping){
     await enqueueEmailTickIfNeeded()
     if(activeWorkers.size>=concurrency){await new Promise(r=>setTimeout(r,pollMs));continue}
-    const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send']})
+    const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send','contacts.import']})
     if(error) {console.error('[job-worker] claim failed:',error.message);await new Promise(r=>setTimeout(r,pollMs));continue}
     const job=Array.isArray(data)?data[0]:null
     if(job){
