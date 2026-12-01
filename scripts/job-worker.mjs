@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-const appUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').replace(/\\/+$/, '')
+const appUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, '')
 const cronSecret = process.env.CRON_SECRET
 const workerId = process.env.JOB_WORKER_ID || 'job-worker-' + process.pid
 const pollMs = Math.max(1000, Number(process.env.JOB_WORKER_POLL_MS) || 3000)
@@ -11,7 +11,21 @@ if (!supabaseUrl || !serviceKey || !appUrl || !cronSecret) {
   process.exit(1)
 }
 const supabase=createClient(supabaseUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}})
-let stopping=false\nlet lastAutoEnqueue=0\nconst autoEnqueueMs=Math.max(10000,Number(process.env.EMAIL_JOB_INTERVAL_MS)||15000)\n\nasync function enqueueEmailTickIfNeeded(){\n  if(Date.now()-lastAutoEnqueue<autoEnqueueMs)return\n  lastAutoEnqueue=Date.now()\n  const {data:active,error}=await supabase.from('background_jobs').select('id').eq('job_type','email.campaign.tick').in('status',['queued','processing']).limit(1)\n  if(error){console.warn('[job-worker] active-job check:',error.message);return}\n  if(active?.length)return\n  const {error:insertError}=await supabase.from('background_jobs').insert({module:'email',job_type:'email.campaign.tick',title:'Vérification de la file e-mail',payload:{},priority:-1})\n  if(insertError)console.warn('[job-worker] enqueue email tick:',insertError.message)\n}
+let stopping=false
+let lastAutoEnqueue=0
+const concurrency=Math.max(1,Number(process.env.JOB_WORKER_CONCURRENCY)||3)
+const activeWorkers=new Set()
+const autoEnqueueMs=Math.max(10000,Number(process.env.EMAIL_JOB_INTERVAL_MS)||15000)
+
+async function enqueueEmailTickIfNeeded(){
+  if(Date.now()-lastAutoEnqueue<autoEnqueueMs)return
+  lastAutoEnqueue=Date.now()
+  const {data:active,error}=await supabase.from('background_jobs').select('id').eq('job_type','email.campaign.tick').in('status',['queued','processing']).limit(1)
+  if(error){console.warn('[job-worker] active-job check:',error.message);return}
+  if(active?.length)return
+  const {error:insertError}=await supabase.from('background_jobs').insert({module:'email',job_type:'email.campaign.tick',title:'Vérification de la file e-mail',payload:{},priority:-1})
+  if(insertError)console.warn('[job-worker] enqueue email tick:',insertError.message)
+}
 
 async function log(jobId, level, message) {
   const {data,error}=await supabase.from('background_jobs').select('logs').eq('id',jobId).single()
@@ -60,7 +74,7 @@ async function processJob(job) {
         await new Promise(r=>setTimeout(r,delayMs))
       }
       const {data:finalCampaign}=await supabase.from('whatsapp_campaigns').select('status').eq('id',campaignId).maybeSingle()
-      if(finalCampaign?.status==='paused'){await supabase.from('background_jobs').update({status:'queued',available_at:new Date(Date.now()+5000).toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id);return}
+      if(finalCampaign?.status==='paused'||stopping){await supabase.from('background_jobs').update({status:'queued',available_at:new Date(Date.now()+5000).toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id);return}
       const {count:doneCount}=await supabase.from('whatsapp_campaign_recipients').select('id',{count:'exact',head:true}).eq('campaign_id',campaignId).in('status',['sent','failed'])
       await supabase.from('background_jobs').update({status:'completed',progress:100,processed_items:Number(doneCount||0),finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id)
       await log(job.id,'info','WhatsApp campaign completed; recipients processed: '+Number(doneCount||0))
