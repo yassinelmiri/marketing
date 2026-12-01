@@ -27,6 +27,8 @@ create table if not exists public.background_jobs (
 create index if not exists background_jobs_queue_idx on public.background_jobs(status, priority desc, available_at, created_at);
 create index if not exists background_jobs_user_idx on public.background_jobs(created_by, created_at desc);
 create index if not exists background_jobs_module_idx on public.background_jobs(module, created_at desc);
+create unique index if not exists background_jobs_email_tick_active_uq on public.background_jobs(job_type) where job_type='email.campaign.tick' and status in ('queued','processing');
+create unique index if not exists background_jobs_whatsapp_campaign_active_uq on public.background_jobs((payload->>'campaign_id')) where job_type='whatsapp.campaign.send' and status in ('queued','processing');
 alter table public.background_jobs enable row level security;
 drop policy if exists "background_jobs_admin_select" on public.background_jobs;
 create policy "background_jobs_admin_select" on public.background_jobs for select to authenticated using (
