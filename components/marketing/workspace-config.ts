@@ -15,7 +15,7 @@ import {
 import type { ViewKey } from '@/lib/permissions'
 
 type NavigationItem = {
-  key: ViewKey | 'listes'
+  key: ViewKey | 'listes' | 'jobs'
   label: string
   icon: typeof LayoutDashboard
   adminOnly?: boolean
@@ -31,7 +31,7 @@ export const NAV_ITEMS: NavigationItem[] = [
   { key: 'whatsapp', label: 'Campagnes WhatsApp', icon: MessageCircle },
   { key: 'email', label: 'E-mail', icon: Mail },
   { key: 'sms', label: 'SMS', icon: Smartphone },
-  { key: 'admin-users', label: 'Administration', icon: ShieldCheck, adminOnly: true },
+  { key: 'jobs', label: 'Tâches en arrière-plan', icon: Activity, adminOnly: true },\n  { key: 'admin-users', label: 'Administration', icon: ShieldCheck, adminOnly: true },
   { key: 'settings', label: 'Paramètres', icon: Settings },
 ]
 
@@ -72,7 +72,7 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
     title: 'Envoi SMS',
     subtitle: 'Accédez à l’espace de préparation et de gestion des campagnes SMS.',
   },
-  'admin-users': {
+  jobs: {\n    title: 'Tâches en arrière-plan',\n    subtitle: 'Suivez les opérations asynchrones, consultez les logs et gérez les relances.',\n  },\n  'admin-users': {
     title: 'Administration',
     subtitle: 'Gérez les comptes utilisateurs, attribuez les rôles et contrôlez les accès à chaque module.',
   },
