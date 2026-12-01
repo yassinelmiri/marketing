@@ -8,7 +8,7 @@
     "start": "node scripts/next-with-env.mjs start",
     "typecheck": "tsc --noEmit",
     "worker:email": "node scripts/email-worker.mjs",
-    "worker:jobs": "node scripts/job-worker.mjs"
+    "worker:jobs": "node --env-file=.env.local scripts/job-worker.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1179.0",
