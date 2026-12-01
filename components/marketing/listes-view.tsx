@@ -31,7 +31,6 @@ import {
   setContactListes,
   setCampagneListes,
   setListeCampagnes,
-  importContactsToListe,
 } from '@/lib/supabase/marketing-data'
 import { useToast } from '@/components/ui/toast'
 import { formatDate } from './shared'
@@ -437,18 +436,22 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       return mapped
     })
     try {
-      const res = await importContactsToListe(selectedListe.id, user.id, mappedRows)
-      if (res.created > 0) toast.success('Import terminé', `${res.created} contact(s) créé(s).`)
-      if (res.errors.length > 0) toast.error('Import partiel', `${res.errors.length} erreur(s).`)
+      const response = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job_type: 'contacts.import', title: 'Import contacts — ' + selectedListe.nom, liste_id: selectedListe.id, rows: mappedRows }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result.error || 'Création de la tâche impossible.')
+      toast.success('Import lancé en arrière-plan', mappedRows.length + ' ligne(s) ajoutée(s) à la file. Vous pouvez continuer à travailler.')
       setShowImport(false)
       setImportRows([])
       setImportHeaders([])
       setImportMapping({})
       setImportFileName('')
-      setContactsReloadKey((key) => key + 1)
       await onRefresh()
     } catch (error) {
-      toast.error('Import impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
+      toast.error('Import impossible', error instanceof Error ? error.message : 'Erreur serveur.')
     }
   }
   function downloadTemplate() {
