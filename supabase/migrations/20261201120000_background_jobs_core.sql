@@ -46,7 +46,7 @@ begin
   return query
   with candidate as (
     select id from public.background_jobs
-    where status = 'queued'
+    where (status = 'queued' or (status = 'processing' and locked_at < now() - interval '10 minutes'))
       and available_at <= now()
       and (p_types is null or job_type = any(p_types))
     order by priority desc, created_at asc
