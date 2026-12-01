@@ -65,7 +65,7 @@ async function processJob(job) {
         const outcome=await response.json().catch(()=>({}))
         if(!response.ok)throw new Error('WhatsApp recipient worker HTTP '+response.status)
         if(outcome.paused){await new Promise(r=>setTimeout(r,3000));continue}
-        const {count,error:countError}=await supabase.from('whatsapp_campaign_recipients').select('id',{count:'exact',head:true}).eq('campaign_id',campaignId).in('status',['sent','failed']).gte('updated_at',job.started_at || job.created_at).gte('updated_at',job.started_at || job.created_at)
+        const {count,error:countError}=await supabase.from('whatsapp_campaign_recipients').select('id',{count:'exact',head:true}).eq('campaign_id',campaignId).in('status',['sent','failed']).gte('updated_at',job.started_at || job.created_at)
         if(countError)throw countError
         const total=Math.max(1,Number(job.total_items||0))
         const progress=Math.min(99,Math.floor((Number(count||0)/total)*100))
@@ -138,6 +138,7 @@ async function processJob(job) {
         }
         const emails=[...new Set(rows.map(r=>r.email).filter(Boolean))]
         const phones=[...new Set(rows.map(r=>r.telephone).filter(Boolean))]
+        const names=[...new Set(rows.map(r=>r.nom).filter(Boolean))]
         const existingByKey=new Map()
         if(emails.length){const {data,error}=await supabase.from('contacts').select('id,email,telephone').in('email',emails);if(error)throw error;for(const row of data||[]){if(row.email)existingByKey.set('e:'+String(row.email).toLowerCase(),Number(row.id));if(row.telephone)existingByKey.set('p:'+String(row.telephone).replace(/\D/g,''),Number(row.id))}}
         if(phones.length){const {data,error}=await supabase.from('contacts').select('id,email,telephone').in('telephone',phones);if(error)throw error;for(const row of data||[]){if(row.email)existingByKey.set('e:'+String(row.email).toLowerCase(),Number(row.id));if(row.telephone)existingByKey.set('p:'+String(row.telephone).replace(/\D/g,''),Number(row.id))}}
