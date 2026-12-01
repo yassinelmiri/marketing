@@ -85,6 +85,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
           setNotice('Dernier résultat de recherche restauré : ' + job.result.records.length.toLocaleString('fr-FR') + ' contact(s).')
         } else if (job.status === 'queued' || job.status === 'processing') {
           setPreparationProgress(Number(job.progress || 0))
+          setPreparationPage(Math.ceil(Number(job.processed_items || 0) / 100))
           setNotice('Une recherche Prospection est toujours en cours en arrière-plan. Consultez le Centre des tâches pour son avancement.')
         }
       })
@@ -171,13 +172,13 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
       <header className="prospection-header" style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:14, flexWrap:'wrap', marginBottom:24 }}>
         <div style={{ display:'flex', alignItems:'center', gap:13 }}>
           <span style={heroIcon}><Search size={23}/></span>
-          <div><h2 style={{ margin:0, color:'#172033', fontSize:23 }}>Préparation de fichier</h2><p style={sub}>Construisez une audience depuis votre base de données API, puis enregistrez-la dans vos listes.</p></div>
+          <div><h2 style={{ margin:0, color:'#172033', fontSize:23 }}>Préparation de fichier</h2><p style={sub}>Construisez une audience depuis votre source de données connectée, puis enregistrez-la dans vos listes.</p></div>
         </div>
         <button type="button" style={secondary} disabled={loadingFields} onClick={() => void loadFields()}>{loadingFields?<Loader2 size={15}/>:<RefreshCw size={15}/>} Actualiser les champs</button>
       </header>
 
       <div className="prospection-step-heading" style={stepHeading}><span style={stepNumber}>1</span><div><h3 style={stepTitle}>Définir les caractéristiques</h3><p style={sub}>Les champs sont détectés automatiquement à partir des données renvoyées par votre API.</p></div></div>
-      <div style={infoBar}><Database size={16}/> {loadingFields ? 'Analyse de la structure API…' : fields.length ? `${fields.length} champs détectés dans la réponse API` : 'En attente de la connexion API'}</div>
+      <div style={infoBar}><Database size={16}/> {loadingFields ? 'Analyse de la structure de la source…' : fields.length ? `${fields.length} champs détectés dans la réponse API` : 'En attente de la connexion API'}</div>
       <div style={apiModes}>
         <label style={modeLabel}>Format des filtres API<select style={control} value={filterMode} onChange={event=>setFilterMode(event.target.value)}><option value="query">field=value</option><option value="filter">filter[field]=value</option><option value="filters">filters[field]=value</option><option value="none">Filtrage local uniquement</option></select></label>
         <label style={modeLabel}>Pagination API<select style={control} value={paginationMode} onChange={event=>setPaginationMode(event.target.value)}><option value="page">page + per_page</option><option value="pageSize">page + pageSize</option><option value="offset">limit + offset</option><option value="none">Sans pagination API</option></select></label>
