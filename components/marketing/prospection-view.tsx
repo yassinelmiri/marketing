@@ -21,6 +21,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const [preparationProgress, setPreparationProgress] = useState(0)
   const [preparationPage, setPreparationPage] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [saveQueued, setSaveQueued] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [listName, setListName] = useState('')
@@ -60,7 +61,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const activeFilters = useMemo(() => filters.filter(filter => filter.value.trim()).map(({ field, operator, value }) => ({ field, operator, value })), [filters])
 
   async function searchAll() {
-    setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setError(''); setNotice(''); setResult(null)
+    setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setError(''); setNotice(''); setResult(null); setSaveQueued(false)
     try {
       const all: Record<string, unknown>[] = []
       let page = 1
@@ -106,7 +107,8 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Impossible de sauvegarder la liste.')
-      setNotice(`Liste « ${listName} » mise en file d’attente (${data.total} contacts). Job ID : ${data.jobId}. Elle sera disponible dans Listes et Campagnes après traitement.`)
+      setSaveQueued(true)
+      setNotice(data.duplicate ? `Import déjà soumis récemment. Aucun nouvel import créé. Job ID : ${data.jobId} (statut : ${data.status}).` : `Liste « ${listName} » mise en file d’attente (${data.total} contacts). Job ID : ${data.jobId}. Elle sera disponible dans Listes et Campagnes après traitement.`)
       setListName(''); setListDescription('')
     } catch (err) { setError(err instanceof Error ? err.message : 'Erreur de sauvegarde.') }
     finally { setSaving(false) }
@@ -205,7 +207,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
           <label style={fieldLabelStyle}>Nom de la liste<input style={control} value={listName} onChange={event=>setListName(event.target.value)} placeholder="Ex. Prospects Casablanca — Décembre"/></label>
           <label style={fieldLabelStyle}>Description (facultatif)<input style={control} value={listDescription} onChange={event=>setListDescription(event.target.value)} placeholder="Description de la cible"/></label>
         </div>
-        <div style={{display:'flex',justifyContent:'flex-end',marginTop:16}}><button type="button" style={primary} disabled={saving||!listName.trim()||!result.records.length} onClick={()=>void saveList()}>{saving?<Loader2 size={16}/>:<CheckCircle2 size={16}/>} {saving?'Enregistrement…':'Sauvegarder dans mes listes'} <ArrowRight size={15}/></button></div>
+        <div style={{display:'flex',justifyContent:'flex-end',marginTop:16}}><button type="button" style={primary} disabled={saving||saveQueued||!listName.trim()||!result.records.length} onClick={()=>void saveList()}>{saving?<Loader2 size={16}/>:<CheckCircle2 size={16}/>} {saving?'Enregistrement…':saveQueued?'Import déjà soumis':'Sauvegarder dans mes listes'} <ArrowRight size={15}/></button></div>
       </>}
     </div>
   </section>
