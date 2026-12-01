@@ -72,10 +72,10 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
       let finished = false
       for (let attempt = 0; attempt < 1200; attempt++) {
         await new Promise(resolve => setTimeout(resolve, 3000))
-        const response = await fetch('/api/jobs?module=prospection', { cache: 'no-store' })
-        const jobsData = await response.json()
-        if (!response.ok) throw new Error(jobsData.error || 'Impossible de suivre la recherche.')
-        const job = (jobsData.jobs || []).find((item: any) => item.id === queued.jobId)
+        const response = await fetch('/api/prospection?jobId=' + encodeURIComponent(queued.jobId), { cache: 'no-store' })
+        const jobData = await response.json()
+        if (!response.ok) throw new Error(jobData.error || 'Impossible de suivre la recherche.')
+        const job = jobData.job
         if (!job) continue
         setPreparationProgress(Number(job.progress || 0))
         setPreparationPage(Number(job.result?.page || 0))
