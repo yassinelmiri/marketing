@@ -39,6 +39,50 @@ async function log(jobId, level, message) {
 async function processJob(job) {
   await log(job.id,'info','Job claimed by '+workerId)
   try {
+    if(job.job_type==='prospection.search') {
+      const filters=Array.isArray(job.payload?.filters)?job.payload.filters:[]
+      const paramsBase={filters:JSON.stringify(filters),pagination:job.payload?.paginationMode||'page',filterMode:job.payload?.filterMode||'query'}
+      const records=[],fieldSet=new Set()
+      let total=null,totalPages=null,previousFirst='',page=1,done=false
+      await log(job.id,'info','Prospection search started')
+      while(page<=50&&records.length<5000&&!stopping&&!done){
+        const {data:current,error:currentError}=await supabase.from('background_jobs').select('status').eq('id',job.id).single()
+        if(currentError)throw currentError
+        if(current.status==='cancelled'){await log(job.id,'warn','Prospection search cancelled');return}
+        const params=new URLSearchParams({...paramsBase,page:String(page),pageSize:'100'})
+        const response=await fetch(appUrl+'/api/prospection?'+params.toString(),{headers:{'x-cron-secret':cronSecret,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(30000)})
+        const data=await response.json().catch(()=>null)
+        if(!response.ok)throw new Error(data?.error||'Prospection API search failed with '+response.status)
+        const rows=Array.isArray(data?.records)?data.records:[]
+        for(const field of Array.isArray(data?.fields)?data.fields:[])fieldSet.add(field)
+        total=data.total??total;totalPages=data.totalPages??totalPages
+        const rawCount=Number(data.rawCount??rows.length)
+        if(rawCount===0){done=true;break}
+        const firstId=String(data.rawFirstId??rows[0]?.id??rows[0]?.email??JSON.stringify(rows[0]))
+        if(page>1&&firstId===previousFirst){done=true;break}
+        previousFirst=firstId
+        records.push(...rows)
+        const processed=Math.min(records.length,5000)
+        await supabase.from('background_jobs').update({
+          progress:Math.min(99,Math.floor(processed/5000*100)),processed_items:processed,total_items:total||5000,
+          result:{records:records.slice(0,5000),fields:Array.from(fieldSet).slice(0,150),total:total??records.length,totalPages,page},
+          updated_at:new Date().toISOString()
+        }).eq('id',job.id)
+        await log(job.id,'info','Page '+page+' processed — '+records.length+' records')
+        if(rawCount<100||(total!==null&&records.length>=total)||(totalPages!==null&&page>=totalPages)){done=true;break}
+        page++
+      }
+      if(stopping){await supabase.from('background_jobs').update({status:'queued',available_at:new Date(Date.now()+5000).toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id);return}
+      const {data:latest}=await supabase.from('background_jobs').select('status').eq('id',job.id).single()
+      if(latest?.status==='cancelled')return
+      await supabase.from('background_jobs').update({
+        status:'completed',progress:100,processed_items:records.length,total_items:records.length,
+        result:{records:records.slice(0,5000),fields:Array.from(fieldSet).slice(0,150),total:total??records.length,totalPages,pages:page},
+        finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()
+      }).eq('id',job.id)
+      await log(job.id,'info','Prospection search completed: '+records.length+' records')
+      return
+    }
     if(job.job_type==='prospection.list.import') {
       const rows=Array.isArray(job.payload?.rows)?job.payload.rows:[]
       const userId=Number(job.payload?.created_by)
@@ -200,7 +244,7 @@ async function main(){
   while(!stopping){
     await enqueueEmailTickIfNeeded()
     if(activeWorkers.size>=concurrency){await new Promise(r=>setTimeout(r,pollMs));continue}
-    const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send','contacts.import','prospection.list.import']})
+    const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send','contacts.import','prospection.list.import','prospection.search']})
     if(error) {console.error('[job-worker] claim failed:',error.message);await new Promise(r=>setTimeout(r,pollMs));continue}
     const job=Array.isArray(data)?data[0]:null
     if(job){
