@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { KeyRound, Mail, MapPin, Phone, Save, ShieldCheck, UserRound, Globe, LockKeyhole, Server, Eye, EyeOff } from 'lucide-react'
 import type { User } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
+import { ProspectionSqlSettings } from '@/components/marketing/prospection-sql-settings'
 
 interface SettingsViewProps {
   user: User
@@ -201,6 +202,7 @@ export function SettingsView({ user, onSaved, isAdmin = false }: SettingsViewPro
           </form>
         </section>
       )}
+      {isAdmin && <ProspectionSqlSettings />}
     </section>
   )
 }
