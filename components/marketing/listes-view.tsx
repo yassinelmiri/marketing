@@ -34,7 +34,7 @@ import {
 } from '@/lib/supabase/marketing-data'
 import { useToast } from '@/components/ui/toast'
 import { formatDate } from './shared'
-import { IMPORT_FIELD_OPTIONS, buildImportMapping } from '@/lib/contacts/import-mapping'
+import { buildImportMapping } from '@/lib/contacts/import-mapping'
 import { parseContactImportFile } from '@/lib/contacts/file-parser'
 import { getVisibleListes, buildContactListNamesByContactId, buildCampaignIdsByListeId } from '@/lib/contacts/list-view-utils'
 
@@ -71,6 +71,20 @@ const emptyListeForm = {
   note: '',
   ajoute_par_nom: '',
   date_creation: '',
+}
+
+type BackgroundImportJob = {
+  id: string
+  title: string
+  job_type: string
+  status: 'queued' | 'processing' | 'completed' | 'failed' | 'cancelled'
+  progress: number
+  processed_items: number
+  total_items: number
+  error_message?: string | null
+  payload?: { liste_id?: number }
+  result?: { saved?: number }
+  created_at?: string
 }
 
 export function ListesView({ user, listes, campagnes, campagneListes, campagneMembres, contactCount, contactListCounts, teamUsers, onRefresh }: ListesViewProps) {
@@ -110,10 +124,9 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const [contactListeIds, setContactListeIds] = useState<number[]>([])
 
   const [showImport, setShowImport] = useState(false)
-  const [importRows, setImportRows] = useState<Record<string, string>[]>([])
-  const [importHeaders, setImportHeaders] = useState<string[]>([])
-  const [importMapping, setImportMapping] = useState<Record<string, string>>({})
-  const [importFileName, setImportFileName] = useState('')
+  const [importingFile, setImportingFile] = useState(false)
+  const [importJobs, setImportJobs] = useState<BackgroundImportJob[]>([])
+  const completedImportIds = useRef<Set<string>>(new Set())
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Les listes arrivent après le chargement Supabase; sélectionner la première automatiquement.
@@ -122,6 +135,25 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       setSelectedListeId(listes[0]?.id ?? null)
     }
   }, [listes, selectedListeId])
+
+  // Suivre les imports de la liste active directement au-dessus du tableau.
+  useEffect(() => {
+    if (!selectedListeId) {
+      setImportJobs([])
+      return
+    }
+    let active = true
+    const poll = async () => {
+      await refreshImportJobs()
+      if (!active) return
+    }
+    void poll()
+    const interval = window.setInterval(() => void poll(), 3000)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
+  }, [selectedListeId])
 
   const allCampagnes = campagnes
   const visibleListes = useMemo(() => getVisibleListes({
@@ -145,7 +177,6 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const teamUsersById = useMemo(() => new Map(teamUsers.map((member) => [member.id, member])), [teamUsers])
   const campaignIdsByListeId = useMemo(() => buildCampaignIdsByListeId(campagneListes), [campagneListes])
   const selectedListeCampaignCount = selectedListe ? (campaignIdsByListeId.get(selectedListe.id)?.length ?? 0) : 0
-  const mappedImportFieldSet = useMemo(() => new Set(Object.values(importMapping).filter(Boolean)), [importMapping])
   const contactListNamesByContactId = useMemo(
     () => buildContactListNamesByContactId(contactLinks, listes),
     [contactLinks, listes],
@@ -408,34 +439,24 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
     setSelectedContactIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])
   }
 
-  // ── Import CSV ───────────────────────────────────────
+  // ── Import CSV/XLSX : détection automatique des colonnes et traitement en arrière-plan.
   async function handleFile(file: File) {
-    setImportFileName(file.name)
+    if (!selectedListe || importingFile) return
+    setImportingFile(true)
     try {
       const { headers, rows } = await parseContactImportFile(file)
-      setImportHeaders(headers)
-      setImportMapping(buildImportMapping(headers))
-      setImportRows(rows)
-      toast.success('Fichier analysé', `${rows.length} ligne(s) détectée(s).`)
-    } catch (error) {
-      console.error('[contacts] import file parsing failed:', error)
-      toast.error('Import impossible', error instanceof Error ? error.message : 'Impossible de lire ce fichier.')
-    }
-  }
-  async function confirmImport() {
-    if (!selectedListe) return
-    if (importRows.length === 0) {
-      toast.error('Aucune donnée', 'Aucune ligne à importer.')
-      return
-    }
-    const mappedRows = importRows.map((row) => {
-      const mapped: Record<string, string> = {}
-      Object.entries(importMapping).forEach(([header, field]) => {
-        if (field && row[header] != null) mapped[field] = row[header]
+      if (!rows.length) throw new Error('Le fichier ne contient aucune ligne à importer.')
+      const mapping = buildImportMapping(headers)
+      if (!Object.values(mapping).includes('nom') && !Object.values(mapping).includes('email')) {
+        throw new Error('Impossible de détecter automatiquement une colonne Nom ou E-mail. Renommez les colonnes puis réessayez.')
+      }
+      const mappedRows = rows.map((row) => {
+        const mapped: Record<string, string> = {}
+        Object.entries(mapping).forEach(([header, field]) => {
+          if (field && row[header] != null) mapped[field] = row[header]
+        })
+        return mapped
       })
-      return mapped
-    })
-    try {
       const response = await fetch('/api/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -443,17 +464,40 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       })
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(result.error || 'Création de la tâche impossible.')
-      toast.success('Import lancé en arrière-plan', mappedRows.length + ' ligne(s) ajoutée(s) à la file. Vous pouvez continuer à travailler.')
       setShowImport(false)
-      setImportRows([])
-      setImportHeaders([])
-      setImportMapping({})
-      setImportFileName('')
-      await onRefresh()
+      toast.success('Import lancé', `${rows.length.toLocaleString('fr-FR')} contacts sont en cours d’import dans « ${selectedListe.nom} ».`)
+      await refreshImportJobs()
     } catch (error) {
-      toast.error('Import impossible', error instanceof Error ? error.message : 'Erreur serveur.')
+      console.error('[contacts] import file parsing failed:', error)
+      toast.error('Import impossible', error instanceof Error ? error.message : 'Impossible de lire ce fichier.')
+    } finally {
+      setImportingFile(false)
     }
   }
+
+  async function refreshImportJobs() {
+    if (!selectedListeId) return
+    try {
+      const response = await fetch('/api/jobs?module=contacts', { cache: 'no-store' })
+      if (!response.ok) return
+      const data = await response.json()
+      const jobs = (Array.isArray(data.jobs) ? data.jobs : []) as BackgroundImportJob[]
+      const relevant = jobs.filter((job) => job.job_type === 'contacts.import' && Number(job.payload?.liste_id) === selectedListeId)
+      setImportJobs(relevant.slice(0, 5))
+      for (const job of relevant) {
+        if (job.status === 'completed' && !completedImportIds.current.has(job.id)) {
+          completedImportIds.current.add(job.id)
+          setContactsReloadKey((key) => key + 1)
+          void onRefresh()
+        } else if (['failed', 'cancelled'].includes(job.status)) {
+          completedImportIds.current.add(job.id)
+        }
+      }
+    } catch (error) {
+      console.warn('[contacts] import status unavailable:', error)
+    }
+  }
+
   function downloadTemplate() {
     const headers = CONTACT_IMPORT_COLUMNS.join(',')
     const example =
@@ -594,6 +638,44 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
               )}
             </div>
           </div>
+          {selectedListe && importJobs.length > 0 && (
+            <div style={{ display: 'grid', gap: 10, padding: '12px 16px', borderBottom: '1px solid #eceaf4', background: '#fcfbff' }} aria-live="polite">
+              {importJobs.map((job) => {
+                const progress = job.status === 'completed' ? 100 : Math.max(0, Math.min(100, Number(job.progress || 0)))
+                const processed = Number(job.processed_items || 0)
+                const total = Number(job.total_items || 0)
+                const active = ['queued', 'processing'].includes(job.status)
+                return (
+                  <div key={job.id} style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0 }}>
+                    <div style={{ width: 58, height: 58, flex: '0 0 58px', display: 'grid', placeItems: 'center' }}>
+                      <svg width="58" height="58" viewBox="0 0 58 58" role="img" aria-label={`Import à ${progress}%`}>
+                        <circle cx="29" cy="29" r="23" fill="none" stroke="#ece9f8" strokeWidth="5" />
+                        <circle cx="29" cy="29" r="23" fill="none" stroke={job.status === 'failed' ? '#dc4658' : '#7655d9'} strokeWidth="5" strokeLinecap="round" strokeDasharray={String(2 * Math.PI * 23)} strokeDashoffset={String(2 * Math.PI * 23 * (1 - progress / 100))} transform="rotate(-90 29 29)" style={{ transition: 'stroke-dashoffset .35s ease' }} />
+                        <text x="29" y="33" textAnchor="middle" fill="#263047" fontSize="11" fontWeight="700">{progress}%</text>
+                      </svg>
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <strong style={{ color: '#263047', fontSize: 13 }}>{job.title}</strong>
+                        <span style={{ color: job.status === 'failed' ? '#b42332' : job.status === 'completed' ? '#16834a' : '#7655d9', fontSize: 12, fontWeight: 700 }}>
+                          {job.status === 'queued' ? 'En attente' : job.status === 'processing' ? 'Import en cours' : job.status === 'completed' ? 'Import terminé' : job.status === 'failed' ? 'Échec de l’import' : 'Import annulé'}
+                        </span>
+                      </div>
+                      <div style={{ height: 6, overflow: 'hidden', borderRadius: 99, background: '#ece9f8', marginTop: 7 }}>
+                        <div style={{ height: '100%', width: progress + '%', borderRadius: 99, background: job.status === 'failed' ? '#dc4658' : '#7655d9', transition: 'width .35s ease' }} />
+                      </div>
+                      <p style={{ margin: '5px 0 0', color: '#687386', fontSize: 11 }}>
+                        {processed.toLocaleString('fr-FR')} / {total.toLocaleString('fr-FR')} contacts traités
+                        {job.status === 'completed' && job.result?.saved != null ? ` · ${Number(job.result.saved).toLocaleString('fr-FR')} enregistrés` : ''}
+                        {job.status === 'failed' && job.error_message ? ` · ${job.error_message}` : ''}
+                        {active ? ' · Le traitement continue en arrière-plan.' : ''}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
           {selectedListe && <div className="contacts-filter-toolbar">
             <label className="data-search-field"><Search aria-hidden="true" /><input aria-label="Rechercher un contact" value={contactSearch} onChange={(e) => { setContactSearch(e.target.value); setContactPage(1) }} placeholder="Rechercher par nom, e-mail, téléphone ou ville…" /></label>
             <label><span>Ajouté à partir du</span><input type="date" aria-label="Date d'ajout début" value={contactDateFrom} max={contactDateTo || undefined} onChange={(e) => { setContactDateFrom(e.target.value); setContactPage(1) }}/></label>
@@ -837,26 +919,26 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
         </div>
       )}
 
-      {/* Modal import */}
+      {/* Import automatique : le suivi apparaît dans le tableau dès la mise en file. */}
       {showImport && (
-        <div className="workspace-modal-backdrop" onClick={() => setShowImport(false)}>
+        <div className="workspace-modal-backdrop" onClick={() => !importingFile && setShowImport(false)}>
           <div className="workspace-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <header>
               <h3>Importer des contacts</h3>
-              <button type="button" className="workspace-icon-button" onClick={() => setShowImport(false)} aria-label="Fermer">
+              <button type="button" className="workspace-icon-button" onClick={() => setShowImport(false)} aria-label="Fermer" disabled={importingFile}>
                 <X aria-hidden="true" />
               </button>
             </header>
             <div className="workspace-modal-body">
               <p className="workspace-import-hint">
-                Importez un fichier CSV ou Excel, puis associez les colonnes de votre fichier aux champs du site. Leurs ordres peuvent être différents.
+                Choisissez un fichier CSV ou Excel. Les colonnes sont détectées automatiquement et l’import démarre dès que le fichier est analysé.
               </p>
               <div className="workspace-import-actions">
                 <button type="button" className="workspace-secondary" onClick={downloadTemplate}>
                   <Download aria-hidden="true" /> Modèle CSV
                 </button>
-                <button type="button" className="workspace-primary" onClick={() => fileInputRef.current?.click()}>
-                  <FileSpreadsheet aria-hidden="true" /> Choisir un fichier
+                <button type="button" className="workspace-primary" onClick={() => fileInputRef.current?.click()} disabled={importingFile}>
+                  <FileSpreadsheet aria-hidden="true" /> {importingFile ? 'Analyse et lancement…' : 'Choisir un fichier'}
                 </button>
                 <input
                   ref={fileInputRef}
@@ -870,49 +952,10 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
                   }}
                 />
               </div>
-              {importFileName && (
-                <p className="workspace-import-file">
-                  Fichier&nbsp;: <strong>{importFileName}</strong> — {importRows.length} ligne(s)
-                </p>
-              )}
-              {importHeaders.length > 0 && (
-                <div className="import-column-mapping">
-                  <h4>Associer les colonnes</h4>
-                  <p className="form-hint">Choisissez le champ du site pour chaque colonne. « Ignorer » permet de ne pas importer une colonne.</p>
-                  <div className="import-mapping-grid">
-                    {importHeaders.map((header) => (
-                      <label className="import-mapping-row" key={header}>
-                        <span title={header}>{header}</span>
-                        <select value={importMapping[header] ?? ''} onChange={(event) => setImportMapping((current) => ({ ...current, [header]: event.target.value }))}>
-                          <option value="">Ignorer cette colonne</option>
-                          {IMPORT_FIELD_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={mappedImportFieldSet.has(option.value) && importMapping[header] !== option.value}>{option.label}</option>)}
-                        </select>
-                      </label>
-                    ))}
-                  </div>
-                  <h4>Aperçu des données (5 premières lignes)</h4>
-                  <div className="import-preview-wrap">
-                    <table className="import-preview-table">
-                      <thead><tr>{importHeaders.map((header) => <th key={header}>{header}<small>{IMPORT_FIELD_OPTIONS.find((option) => option.value === importMapping[header])?.label ?? 'Ignorée'}</small></th>)}</tr></thead>
-                      <tbody>{importRows.slice(0, 5).map((row, index) => <tr key={index}>{importHeaders.map((header) => <td key={header}>{row[header] || '—'}</td>)}</tr>)}</tbody>
-                    </table>
-                  </div>
-                  {!Object.values(importMapping).includes('nom') && !Object.values(importMapping).includes('email') && <p className="form-error">Associez au moins la colonne Nom ou E-mail pour importer.</p>}
-                </div>
-              )}
+              {importingFile && <p role="status" style={{ marginTop: 14, color: '#7655d9', fontSize: 13 }}>Lecture du fichier et préparation de l’import…</p>}
             </div>
             <footer>
-              <button type="button" className="workspace-secondary" onClick={() => setShowImport(false)}>
-                Annuler
-              </button>
-              <button
-                type="button"
-                className="workspace-primary"
-                onClick={() => void confirmImport()}
-                disabled={importRows.length === 0 || (!Object.values(importMapping).includes('nom') && !Object.values(importMapping).includes('email'))}
-              >
-                Importer {importRows.length > 0 ? `(${importRows.length})` : ''}
-              </button>
+              <button type="button" className="workspace-secondary" onClick={() => setShowImport(false)} disabled={importingFile}>Annuler</button>
             </footer>
           </div>
         </div>
