@@ -60,7 +60,7 @@ async function processJob(job) {
         await new Promise(r=>setTimeout(r,delayMs))
       }
       const {data:finalCampaign}=await supabase.from('whatsapp_campaigns').select('status').eq('id',campaignId).maybeSingle()
-      if(finalCampaign?.status==='paused')return
+      if(finalCampaign?.status==='paused'){await supabase.from('background_jobs').update({status:'queued',available_at:new Date(Date.now()+5000).toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id);return}
       const {count:doneCount}=await supabase.from('whatsapp_campaign_recipients').select('id',{count:'exact',head:true}).eq('campaign_id',campaignId).in('status',['sent','failed'])
       await supabase.from('background_jobs').update({status:'completed',progress:100,processed_items:Number(doneCount||0),finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id)
       await log(job.id,'info','WhatsApp campaign completed; recipients processed: '+Number(doneCount||0))
