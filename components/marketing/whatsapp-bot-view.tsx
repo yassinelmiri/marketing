@@ -193,7 +193,7 @@ export function WhatsAppBotView() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Échec de l\'envoi groupé.')
-      setNotice(`Envoi terminé : ${data.sent} envoyés, ${data.failed} échecs.`)
+      setNotice(data.queued ? `Campagne mise en file d’attente (${data.pending} destinataires). Suivez la progression dans Tâches en arrière-plan.` : `Envoi terminé : ${data.sent} envoyés, ${data.failed} échecs.`)
       await loadSavedCampaign(campaignId)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Échec de l\'envoi groupé.')
