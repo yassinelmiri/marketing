@@ -48,6 +48,29 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
 
   useEffect(() => { void loadFields() }, [loadFields])
 
+  useEffect(() => {
+    let active = true
+    void fetch('/api/prospection?latestSearch=1', { cache: 'no-store' })
+      .then(response => response.json().then(data => ({ response, data })))
+      .then(({ response, data }) => {
+        if (!active || !response.ok || !data.job) return
+        const job = data.job
+        if (job.status === 'completed' && Array.isArray(job.result?.records)) {
+          const restoredFields = Array.isArray(job.result.fields) ? job.result.fields as string[] : []
+          setFields(current => restoredFields.length ? restoredFields : current)
+          setResult({ records: job.result.records as Record<string, unknown>[], fields: restoredFields, total: job.result.total ?? job.result.records.length, totalPages: job.result.totalPages ?? null, page: 1, pageSize: 100 })
+          setPreparationProgress(100)
+          setNotice('Dernier résultat de recherche restauré : ' + job.result.records.length.toLocaleString('fr-FR') + ' contact(s).')
+        } else if (job.status === 'queued' || job.status === 'processing') {
+          setPreparationProgress(Number(job.progress || 0))
+          setNotice('Une recherche Prospection est toujours en cours en arrière-plan. Consultez le Centre des tâches pour son avancement.')
+        }
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+
+
   const addFilter = () => {
     const available = fields.filter(field => !filters.some(filter => filter.field === field))
     if (!available.length) return
