@@ -124,7 +124,7 @@ async function processJob(job) {
         const rawBatch=records.slice(offset,offset+batchSize)
         const rows=[]
         const keys=new Set()
-        for(const record of rawBatch){
+        for(const [recordIndex,record] of rawBatch.entries()){
           const values=flatten(record)
           const normalized=new Map()
           for(const [key,value] of Object.entries(values))if(!normalized.has(key.toLowerCase()))normalized.set(key.toLowerCase(),value)
@@ -138,14 +138,14 @@ async function processJob(job) {
         }
         const emails=[...new Set(rows.map(r=>r.email).filter(Boolean))]
         const phones=[...new Set(rows.map(r=>r.telephone).filter(Boolean))]
-        const names=[...new Set(rows.map(r=>r.nom).filter(Boolean))]
+        const names=[...new Set(rows.map(r=>r.nom).filter(name=>name&&name!=='Contact'))]
         const existingByKey=new Map()
         if(emails.length){const {data,error}=await supabase.from('contacts').select('id,email,telephone,nom').in('email',emails);if(error)throw error;for(const row of data||[]){if(row.email)existingByKey.set('e:'+String(row.email).toLowerCase(),Number(row.id));if(row.telephone)existingByKey.set('p:'+String(row.telephone).replace(/\\D/g,''),Number(row.id));if(row.nom)existingByKey.set('n:'+String(row.nom).toLowerCase().trim(),Number(row.id))}}
         if(phones.length){const {data,error}=await supabase.from('contacts').select('id,email,telephone,nom').in('telephone',phones);if(error)throw error;for(const row of data||[]){if(row.email)existingByKey.set('e:'+String(row.email).toLowerCase(),Number(row.id));if(row.telephone)existingByKey.set('p:'+String(row.telephone).replace(/\\D/g,''),Number(row.id));if(row.nom)existingByKey.set('n:'+String(row.nom).toLowerCase().trim(),Number(row.id))}}
         if(names.length){const {data,error}=await supabase.from('contacts').select('id,email,telephone,nom').in('nom',names);if(error)throw error;for(const row of data||[]){if(row.email)existingByKey.set('e:'+String(row.email).toLowerCase(),Number(row.id));if(row.telephone)existingByKey.set('p:'+String(row.telephone).replace(/\\D/g,''),Number(row.id));if(row.nom)existingByKey.set('n:'+String(row.nom).toLowerCase().trim(),Number(row.id))}}
         const contactIds=[]
         const newRows=[]
-        for(const row of rows){const emailKey=row.email?'e:'+row.email.toLowerCase():null;const phoneKey=row.telephone?'p:'+row.telephone.replace(/\\D/g,''):null;const nameKey='n:'+String(row.nom||'').toLowerCase().trim();const existing=(emailKey&&existingByKey.get(emailKey))||(phoneKey&&existingByKey.get(phoneKey))||existingByKey.get(nameKey);if(existing)contactIds.push(existing);else newRows.push(row)}
+        for(const row of rows){const emailKey=row.email?'e:'+row.email.toLowerCase():null;const phoneKey=row.telephone?'p:'+row.telephone.replace(/\\D/g,''):null;const nameKey=row.nom&&row.nom!=='Contact'?'n:'+String(row.nom).toLowerCase().trim():null;const existing=(emailKey&&existingByKey.get(emailKey))||(phoneKey&&existingByKey.get(phoneKey))||(nameKey&&existingByKey.get(nameKey));if(existing)contactIds.push(existing);else newRows.push(row)}
         if(newRows.length){const {data:inserted,error}=await supabase.from('contacts').insert(newRows).select('id,email,telephone');if(error)throw error;for(const row of inserted||[]){contactIds.push(Number(row.id));if(row.email)existingByKey.set('e:'+String(row.email).toLowerCase(),Number(row.id));if(row.telephone)existingByKey.set('p:'+String(row.telephone).replace(/\D/g,''),Number(row.id))}}
         const uniqueIds=[...new Set(contactIds)]
         if(uniqueIds.length){const {data:alreadyLinked,error:linkReadError}=await supabase.from('liste_contacts').select('contact_id').eq('liste_id',listId).in('contact_id',uniqueIds);if(linkReadError)throw linkReadError;const linkedSet=new Set((alreadyLinked||[]).map(x=>Number(x.contact_id)));const links=uniqueIds.filter(id=>!linkedSet.has(id)).map(contact_id=>({liste_id:listId,contact_id}));if(links.length){const {error:linkError}=await supabase.from('liste_contacts').insert(links);if(linkError)throw linkError}}
