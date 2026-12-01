@@ -16,3 +16,17 @@ Start with `npm run worker:jobs`. `APP_URL` must resolve to the persistent Node.
 
 ## Rollout and limitations
 This is the foundation, not a completed migration of every module. Only the email queue tick has a registered handler; Prospection, contact imports/exports, scraping, social publishing, reporting, and other long-running operations still require module-specific handlers and API/UI migration. Apply the migration before starting the worker. Keep the existing email worker/cron running during initial verification, but avoid running duplicate schedulers long-term after validating this worker. Do not deploy until the migration is applied and the worker is configured.
+
+## Staging smoke-test checklist
+
+Run only after applying the migration in a staging Supabase project and configuring the persistent Node worker. Do not use a production WhatsApp session for initial testing.
+
+1. Open the admin Jobs view; verify list loads and filters.
+2. Enqueue an email campaign tick; verify queued → processing → completed (or a clear failed state) and logs update.
+3. Create a WhatsApp test campaign with a small recipient set and explicit consent; enqueue it and verify recipient statuses and progress.
+4. Pause the WhatsApp campaign; confirm progress stops and the job remains recoverable. Resume and verify processing continues.
+5. Cancel a queued test job and verify it stays cancelled. Retry a failed test job only when the retry budget permits.
+6. Stop the worker during a test job, restart it, and verify an expired lease can be reclaimed without losing the job.
+7. Check DB rows and worker logs for errors; verify duplicate active jobs are rejected.
+
+**Not yet migrated:** Prospection list imports, contact bulk operations, scraping, social publishing, and reporting. These remain synchronous or use their existing mechanisms until their handlers and APIs are migrated.
