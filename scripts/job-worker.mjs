@@ -65,7 +65,7 @@ async function processJob(job) {
         const outcome=await response.json().catch(()=>({}))
         if(!response.ok)throw new Error('WhatsApp recipient worker HTTP '+response.status)
         if(outcome.paused){await new Promise(r=>setTimeout(r,3000));continue}
-        const {count,error:countError}=await supabase.from('whatsapp_campaign_recipients').select('id',{count:'exact',head:true}).eq('campaign_id',campaignId).in('status',['sent','failed','skipped'])
+        const {count,error:countError}=await supabase.from('whatsapp_campaign_recipients').select('id',{count:'exact',head:true}).eq('campaign_id',campaignId).in('status',['sent','failed']).gte('updated_at',job.started_at || job.created_at).gte('updated_at',job.started_at || job.created_at)
         if(countError)throw countError
         const total=Math.max(1,Number(job.total_items||0))
         const progress=Math.min(99,Math.floor((Number(count||0)/total)*100))
