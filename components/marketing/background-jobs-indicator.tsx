@@ -1,10 +1,29 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Activity, CheckCircle2 } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 
 type Job = { id: string; title: string; status: string; progress: number; module: string }
+
+function CircularProgress({ value }: { value: number }) {
+  const radius = 15
+  const circumference = 2 * Math.PI * radius
+  const progress = Math.max(0, Math.min(100, value))
+  const offset = circumference * (1 - progress / 100)
+  return (
+    <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true" style={{ display: 'block', flex: '0 0 38px' }}>
+      <circle cx="19" cy="19" r={radius} fill="none" stroke="rgba(124,91,220,.15)" strokeWidth="3.5" />
+      <circle
+        cx="19" cy="19" r={radius} fill="none" stroke="#7955d9"
+        strokeWidth="3.5" strokeLinecap="round" strokeDasharray={circumference}
+        strokeDashoffset={offset} transform="rotate(-90 19 19)"
+        style={{ transition: 'stroke-dashoffset 500ms ease' }}
+      />
+      <text x="19" y="20.5" textAnchor="middle" dominantBaseline="middle" fontSize="9" fontWeight="700" fill="#7955d9">{progress}%</text>
+    </svg>
+  )
+}
 
 export function BackgroundJobsIndicator({ onOpen }: { onOpen: () => void }) {
   const [activeJobs, setActiveJobs] = useState<Job[]>([])
@@ -50,20 +69,18 @@ export function BackgroundJobsIndicator({ onOpen }: { onOpen: () => void }) {
 
   if (!isAvailable) return null
   const activeCount = activeJobs.length
-  const avgProgress = activeCount ? Math.round(activeJobs.reduce((sum, job) => sum + Number(job.progress || 0), 0) / activeCount) : 0
+  const avgProgress = activeCount ? Math.round(activeJobs.reduce((sum, job) => sum + Number(job.progress || 0), 0) / activeCount) : 100
 
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="workspace-secondary"
-      title="Consulter les tâches en arrière-plan"
+      title={activeCount ? activeCount + ' tâche(s) active(s) — progression moyenne ' + avgProgress + '%' : 'Consulter les tâches en arrière-plan'}
       aria-label={activeCount ? activeCount + ' tâche(s) active(s), progression moyenne ' + avgProgress + '%' : 'Centre des tâches en arrière-plan'}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap', padding: '8px 11px', borderRadius: 12, border: '1px solid ' + (activeCount ? 'rgba(124,91,220,.3)' : 'var(--border,#e5e7eb)'), background: activeCount ? 'rgba(124,91,220,.08)' : 'transparent' }}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap', padding: '4px 6px', borderRadius: 10, border: '1px solid transparent', background: 'transparent', cursor: 'pointer' }}
     >
-      {activeCount ? <Activity size={16} color="#7955d9" /> : <CheckCircle2 size={16} color="#64748b" />}
-      <span style={{ fontSize: 12, fontWeight: 600 }}>{activeCount ? activeCount + ' en cours' : 'Tâches'}</span>
-      {activeCount > 0 && <span style={{ fontSize: 11, color: '#7955d9', fontWeight: 700 }}>{avgProgress}%</span>}
+      {activeCount ? <CircularProgress value={avgProgress} /> : <CheckCircle2 size={21} color="#16a34a" />}
+      {activeCount > 0 && <span style={{ fontSize: 12, color: '#7955d9', fontWeight: 700 }}>{activeCount}</span>}
     </button>
   )
 }
