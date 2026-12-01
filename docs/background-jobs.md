@@ -6,7 +6,7 @@ Supabase `background_jobs` is the durable queue. Each record stores module/type,
 ## API and UI
 - `GET /api/jobs`: admin-only list and optional status/module filters.
 - `PATCH /api/jobs`: admin-only cancel queued/running jobs or retry failed jobs within their retry budget.
-- `POST /api/jobs`: currently enqueues the supported `email.campaign.tick` job.
+- `POST /api/jobs`: admin endpoint to enqueue the supported `email.campaign.tick` job.
 - Workspace admin navigation includes “Tâches en arrière-plan”, which refreshes every 7 seconds and displays status, progress, logs, cancellation, and retry.
 
 ## Worker
@@ -15,7 +15,7 @@ Run on a persistent Node.js host with environment variables:
 Start with `npm run worker:jobs`. `APP_URL` must resolve to the persistent Node.js app host for WhatsApp; a Vercel serverless endpoint cannot keep the WhatsApp Web/Puppeteer session alive. It loads `.env` and `.env.local` for local runs (existing process environment variables take precedence), claims jobs via the RPC, and supports `email.campaign.tick`, `whatsapp.campaign.send`, and `prospection.list.save`. Email ticks call the existing authenticated campaign processor and are queued periodically. WhatsApp bulk sends are enqueued by the campaign API, require campaign consent confirmation, process recipients one-by-one through a protected internal route, record sent/failed status, support pause via campaign status and cancellation/retry via Jobs UI. WhatsApp delay defaults to 10 seconds and can be set using `WHATSAPP_JOB_DELAY_MS` (minimum 5 seconds). Jobs worker concurrency defaults to 3 (`JOB_WORKER_CONCURRENCY`). The WhatsApp job renews its lock while running; stale processing locks can be reclaimed after 10 minutes. Configure `EMAIL_JOB_INTERVAL_MS` (default 15000), `JOB_WORKER_POLL_MS` (default 3000), and `JOB_WORKER_ID` as needed.
 
 ## Rollout and limitations
-This is the foundation, not a completed migration of every module. Only the email queue tick has a registered handler; Prospection, contact imports/exports, scraping, social publishing, reporting, and other long-running operations still require module-specific handlers and API/UI migration. Apply the migration before starting the worker. Keep the existing email worker/cron running during initial verification, but avoid running duplicate schedulers long-term after validating this worker. Do not deploy until the migration is applied and the worker is configured.
+This is the foundation, not a completed migration of every module. Registered handlers currently include email queue ticks, WhatsApp campaigns, and Prospection list imports. Contact bulk operations outside the Prospection import, scraping, social publishing, reporting, and other long-running operations still require module-specific handlers and API/UI migration. Apply the migration before starting the worker. Keep the existing email worker/cron running during initial verification, but avoid running duplicate schedulers long-term after validating this worker. Do not deploy until the migration is applied and the worker is configured.
 
 ## Staging smoke-test checklist
 
