@@ -33,6 +33,39 @@ async function processJob(job) {
       await log(job.id,'info','Email campaign processing tick completed')
       return
     }
+    if(job.job_type==='whatsapp.campaign.send') {
+      const campaignId=Number(job.payload?.campaign_id)
+      if(!Number.isSafeInteger(campaignId)||campaignId<=0)throw new Error('Invalid WhatsApp campaign_id in payload')
+      const delayMs=Math.max(5000,Number(process.env.WHATSAPP_JOB_DELAY_MS)||10000)
+      await log(job.id,'info','WhatsApp campaign worker started')
+      while(!stopping) {
+        const {data:currentJob,error:jobReadError}=await supabase.from('background_jobs').select('status').eq('id',job.id).single()
+        if(jobReadError)throw jobReadError
+        if(currentJob.status==='cancelled'){await log(job.id,'warn','Cancelled by user');return}
+        const {data:campaign,error:campaignError}=await supabase.from('whatsapp_campaigns').select('status,consent_confirmed_at').eq('id',campaignId).maybeSingle()
+        if(campaignError||!campaign)throw new Error('WhatsApp campaign unavailable')
+        if(!campaign.consent_confirmed_at)throw new Error('Campaign consent confirmation is missing')
+        if(campaign.status==='paused'){await new Promise(r=>setTimeout(r,3000));continue}
+        if(campaign.status==='completed'){break}
+        const response=await fetch(appUrl+'/api/whatsapp/campaigns/worker',{method:'POST',headers:{Authorization:'Bearer '+cronSecret,'Content-Type':'application/json'},body:JSON.stringify({campaign_id:campaignId}),cache:'no-store',signal:AbortSignal.timeout(45000)})
+        const outcome=await response.json().catch(()=>({}))
+        if(!response.ok)throw new Error('WhatsApp recipient worker HTTP '+response.status)
+        if(outcome.paused){await new Promise(r=>setTimeout(r,3000));continue}
+        const {count,error:countError}=await supabase.from('whatsapp_campaign_recipients').select('id',{count:'exact',head:true}).eq('campaign_id',campaignId).in('status',['sent','failed'])
+        if(countError)throw countError
+        const total=Math.max(1,Number(job.total_items||0))
+        const progress=Math.min(99,Math.floor((Number(count||0)/total)*100))
+        await supabase.from('background_jobs').update({processed_items:Number(count||0),progress,total_items:total,updated_at:new Date().toISOString()}).eq('id',job.id)
+        if(outcome.completed)break
+        await new Promise(r=>setTimeout(r,delayMs))
+      }
+      const {data:finalCampaign}=await supabase.from('whatsapp_campaigns').select('status').eq('id',campaignId).maybeSingle()
+      if(finalCampaign?.status==='paused')return
+      const {count:doneCount}=await supabase.from('whatsapp_campaign_recipients').select('id',{count:'exact',head:true}).eq('campaign_id',campaignId).in('status',['sent','failed'])
+      await supabase.from('background_jobs').update({status:'completed',progress:100,processed_items:Number(doneCount||0),finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id)
+      await log(job.id,'info','WhatsApp campaign completed; recipients processed: '+Number(doneCount||0))
+      return
+    }
     throw new Error('No registered handler for job type '+job.job_type)
   } catch(error) {
     const message=error instanceof Error?error.message:String(error)
@@ -49,7 +82,7 @@ async function processJob(job) {
 async function main(){
   console.log('[job-worker] Started '+workerId+' polling every '+pollMs+'ms')
   while(!stopping){
-    const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick']})
+    const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send']})
     if(error) {console.error('[job-worker] claim failed:',error.message);await new Promise(r=>setTimeout(r,pollMs));continue}
     const job=Array.isArray(data)?data[0]:null
     if(job) await processJob(job)
