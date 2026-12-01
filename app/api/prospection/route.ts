@@ -308,8 +308,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({error:error instanceof Error?error.message:'Impossible de lancer l’import.'},{status:500})
   }
 } + index
-    where.push(op === 'contains' ? `CAST(${quoted} AS TEXT) ILIKE ${placeholder}` :
-      op === 'starts_with' ? `CAST(${quoted} AS TEXT) ILIKE ${placeholder}` :
+    const textColumn = provider === 'mysql' || provider === 'mariadb' ? `CAST(${quoted} AS CHAR)` : provider === 'sqlserver' ? `CAST(${quoted} AS NVARCHAR(4000))` : `CAST(${quoted} AS TEXT)`
+    const containsExpression = provider === 'postgres' || provider === 'supabase' ? `${textColumn} ILIKE ${placeholder}` : `LOWER(${textColumn}) LIKE LOWER(${placeholder})`
+    where.push(op === 'contains' ? containsExpression :
+      op === 'starts_with' ? containsExpression :
       op === 'gt' ? `${quoted} > ${placeholder}` : op === 'gte' ? `${quoted} >= ${placeholder}` :
       op === 'lt' ? `${quoted} < ${placeholder}` : op === 'lte' ? `${quoted} <= ${placeholder}` : `${quoted} = ${placeholder}`)
   }
