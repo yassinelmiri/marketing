@@ -94,14 +94,20 @@ async function processJob(job) {
 }
 
 async function main(){
-  console.log('[job-worker] Started '+workerId+' polling every '+pollMs+'ms')
+  console.log('[job-worker] Started '+workerId+' polling every '+pollMs+'ms with concurrency '+concurrency)
   while(!stopping){
+    await enqueueEmailTickIfNeeded()
+    if(activeWorkers.size>=concurrency){await new Promise(r=>setTimeout(r,pollMs));continue}
     const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send']})
     if(error) {console.error('[job-worker] claim failed:',error.message);await new Promise(r=>setTimeout(r,pollMs));continue}
     const job=Array.isArray(data)?data[0]:null
-    if(job) await processJob(job)
-    else await new Promise(r=>setTimeout(r,pollMs))
+    if(job){
+      let task
+      task=processJob(job).catch(e=>console.error('[job-worker] handler escaped:',e)).finally(()=>activeWorkers.delete(task))
+      activeWorkers.add(task)
+    } else await new Promise(r=>setTimeout(r,pollMs))
   }
+  await Promise.allSettled([...activeWorkers])
 }
 process.on('SIGINT',()=>{stopping=true;console.log('[job-worker] stopping (SIGINT)')})
 process.on('SIGTERM',()=>{stopping=true;console.log('[job-worker] stopping (SIGTERM)')})
