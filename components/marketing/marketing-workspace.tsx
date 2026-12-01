@@ -18,6 +18,7 @@ import { TasksView } from './tasks-view'
 import { ProspectionView } from './prospection-view'
 import { ScrapingView } from './scraping-view'
 import { BackgroundJobsView } from './background-jobs-view'
+import { BackgroundJobsIndicator } from './background-jobs-indicator'
 
 import {
   type Campagne,
@@ -689,6 +690,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
           </div>
           <div className="workspace-topbar-actions">
             <NotificationBell userId={currentUser.id} />
+            {isAdmin && <BackgroundJobsIndicator onOpen={() => { setActiveView('jobs'); setVisitedViews((current) => current.includes('jobs') ? current : [...current, 'jobs']) }} />}
             <div className="workspace-topbar-user"><span>{userName}</span><small>{roleName}</small></div>
           </div>
         </header>
