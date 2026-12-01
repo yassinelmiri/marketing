@@ -63,8 +63,24 @@ export async function POST(request: NextRequest) {
   if(originError) return originError
   const auth=await authorize()
   if('response' in auth) return auth.response
-  let body: {job_type?:string;title?:string;module?:string}
+  let body: {job_type?:string;title?:string;module?:string;liste_id?:number;rows?:Record<string,string>[]}
   try{body=await request.json()}catch{return NextResponse.json({error:'Requête invalide.'},{status:400})}
+  if(body.job_type==='contacts.import') {
+    const listeId=Number(body.liste_id)
+    const rows=Array.isArray(body.rows)?body.rows:[]
+    if(!Number.isSafeInteger(listeId)||listeId<=0||rows.length===0||rows.length>10000)
+      return NextResponse.json({error:'Liste ou données d’import invalides (maximum 10 000 lignes).'}, {status:400})
+    if(rows.some(row=>!row||typeof row!=='object'||Object.values(row).some(v=>typeof v!=='string')))
+      return NextResponse.json({error:'Format des lignes invalide.'},{status:400})
+    const {data:liste,error:listeError}=await auth.admin.from('listes').select('id').eq('id',listeId).maybeSingle()
+    if(listeError||!liste) return NextResponse.json({error:'Liste introuvable.'},{status:404})
+    const {data,error}=await auth.admin.from('background_jobs').insert({
+      module:'contacts',job_type:'contacts.import',title:String(body.title||'Import de contacts').slice(0,160),
+      payload:{liste_id:listeId,user_id:auth.userId,rows},created_by:auth.userId,priority:0,total_items:rows.length
+    }).select('id').single()
+    if(error) return NextResponse.json({error:'Création du job import impossible.'},{status:500})
+    return NextResponse.json({success:true,id:data.id,status:'queued',total:rows.length},{status:201})
+  }
   if(body.job_type!=='email.campaign.tick') return NextResponse.json({error:'Type de job non disponible pour le moment.'},{status:400})
   const {data,error}=await auth.admin.from('background_jobs').insert({
     module:'email',job_type:'email.campaign.tick',title:String(body.title||'Traitement de la file e-mail').slice(0,160),
