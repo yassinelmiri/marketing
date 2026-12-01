@@ -17,7 +17,6 @@ import { NotificationBell } from './notification-bell'
 import { TasksView } from './tasks-view'
 import { ProspectionView } from './prospection-view'
 import { ScrapingView } from './scraping-view'
-import { BackgroundJobsView } from './background-jobs-view'
 import { BackgroundJobsIndicator } from './background-jobs-indicator'
 
 import {
@@ -690,7 +689,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
           </div>
           <div className="workspace-topbar-actions">
             <NotificationBell userId={currentUser.id} />
-            {isAdmin && <BackgroundJobsIndicator onOpen={() => { setActiveView('jobs'); setVisitedViews((current) => current.includes('jobs') ? current : [...current, 'jobs']) }} />}
+            {isAdmin && <BackgroundJobsIndicator />}
             <div className="workspace-topbar-user"><span>{userName}</span><small>{roleName}</small></div>
           </div>
         </header>
@@ -779,10 +778,6 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
 
           {visitedViews.includes('sms') && (
             <div hidden={activeView !== 'sms'}><SmsSenderView listes={listes} contactListCounts={contactListCounts} /></div>
-          )}
-
-          {visitedViews.includes('jobs') && (
-            <div hidden={activeView !== 'jobs'}><BackgroundJobsView /></div>
           )}
 
           {visitedViews.includes('admin-users') && (
