@@ -101,12 +101,12 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
     setSaving(true); setError(''); setNotice('')
     try {
       const response = await fetch('/api/prospection', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json },
         body: JSON.stringify({ action: 'save-list', name: listName.trim(), description: listDescription, mapping, target: activeFilters.map(filter => `${getProspectionFieldLabel(filter.field)} ${filter.operator} ${filter.value}`).join(' · '), records: result.records }),
       })
       const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Impossible de sauvegarder la liste.')
-      setNotice(`Liste « ${listName} » créée avec ${data.saved} contacts. Elle est maintenant disponible dans Listes et Campagnes.`)
+      if (!response.ok) throw new Error(data.error || 'Impossible de lancer l’import.')
+      setNotice(`Import de « ${listName} » lancé en arrière-plan avec ${data.total.toLocaleString('fr-FR')} contacts. Vous pouvez continuer à travailler.`)
       setListName(''); setListDescription('')
       await onSaved?.()
     } catch (err) { setError(err instanceof Error ? err.message : 'Erreur de sauvegarde.') }
