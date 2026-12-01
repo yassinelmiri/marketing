@@ -96,7 +96,3 @@ export async function DELETE(request: NextRequest) {
   if (error) return NextResponse.json({ error: 'Impossible de désactiver la connexion SQL.' }, { status: 500 })
   return NextResponse.json({ success: true })
 }
-
-export async function decryptStoredPassword(value: string) {
-  return crypt(value, true)
-}
