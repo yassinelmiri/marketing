@@ -154,7 +154,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
             <text x="38" y="42" textAnchor="middle" fill="#263047" fontSize="15" fontWeight="700">{preparationProgress}%</text>
           </svg>
         </div>
-        <div style={{flex:1,minWidth:180}}><strong style={{fontSize:14,color:'#263047'}}>{preparationProgress === 100 ? 'Préparation terminée !' : 'Préparation de votre audience…'}</strong><p style={{...sub,marginTop:4}}>{preparationProgress === 100 ? `${result?.records.length.toLocaleString('fr-FR') ?? 0} contacts prêts à être enregistrés.` : `Page ${preparationPage} · Les données sont récupérées et analysées.`}</p><p style={{...sub,marginTop:3}}>{preparationProgress === 100 ? 'Vous pouvez maintenant consulter les résultats et enregistrer la liste.' : 'Vous pouvez continuer à utiliser les autres modules : la préparation continue en arrière-plan.'}</p></div>
+        <div style={{flex:1,minWidth:180}}><strong style={{fontSize:14,color:'#263047'}}>{preparationProgress === 100 ? 'Préparation terminée !' : 'Préparation de votre audience…'}</strong><p style={{...sub,marginTop:4}}>{preparationProgress === 100 ? `${result?.records.length.toLocaleString('fr-FR') ?? 0} contacts prêts à être enregistrés.` : `Page ${preparationPage} · Les données sont récupérées et analysées.`}</p><p style={{...sub,marginTop:3}}>{preparationProgress === 100 ? 'Vous pouvez maintenant consulter les résultats et enregistrer la liste.' : 'La recherche se déroule sur cette page. Une fois la liste enregistrée, son import continue en arrière-plan.'}</p></div>
       </div>}
 
       {error && <div role="alert" style={errorBox}>{error}</div>}
