@@ -96,7 +96,16 @@ function compare(
 
 export async function GET(request: NextRequest) {
   const internal = Boolean(process.env.CRON_SECRET) && request.headers.get('x-cron-secret') === process.env.CRON_SECRET
-  if (!internal) { const auth = await authorize(); if ('response' in auth) return auth.response }
+  let userId: number | null = null
+  if (!internal) { const auth = await authorize(); if ('response' in auth) return auth.response; userId=Number(auth.profile.id) }
+  const jobId=request.nextUrl.searchParams.get('jobId')
+  if(jobId&&!internal&&userId){
+    const admin=createAdminClient()
+    const {data,error}=await admin.from('background_jobs').select('id,status,progress,processed_items,total_items,result,error_message').eq('id',jobId).eq('created_by',userId).maybeSingle()
+    if(error)return NextResponse.json({error:'Suivi de la recherche indisponible.'},{status:503})
+    if(!data)return NextResponse.json({error:'Tâche introuvable.'},{status:404})
+    return NextResponse.json({job:data},{headers:{'Cache-Control':'private, no-store'}})
+  }
   try {
     const config = await getConfig()
     const endpoint = new URL(config.base_url)
