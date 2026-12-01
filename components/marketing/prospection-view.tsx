@@ -60,38 +60,39 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const activeFilters = useMemo(() => filters.filter(filter => filter.value.trim()).map(({ field, operator, value }) => ({ field, operator, value })), [filters])
 
   async function searchAll() {
-    setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setError(''); setNotice(''); setResult(null)
+    setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setError(''); setNotice('Recherche ajoutée à la file d’attente…'); setResult(null)
     try {
-      const all: Record<string, unknown>[] = []
-      let page = 1
-      let total: number | null = null
-      let totalPages: number | null = null
-      let detectedFields: string[] = fields
-      let previousFirst = ''
-      while (page <= 50 && all.length < 5000) {
-        const params = new URLSearchParams({ page: String(page), pageSize: '100', filters: JSON.stringify(activeFilters), pagination: paginationMode, filterMode })
-        const response = await fetch('/api/prospection?' + params.toString(), { cache: 'no-store' })
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.error || 'La recherche a échoué.')
-        const rows = Array.isArray(data.records) ? data.records as Record<string, unknown>[] : []
-        detectedFields = Array.isArray(data.fields) && data.fields.length ? data.fields : detectedFields
-        total = data.total ?? total; totalPages = data.totalPages ?? totalPages
-        setPreparationPage(page)
-        setPreparationProgress(totalPages && totalPages > 0 ? Math.min(99, Math.round((page / totalPages) * 100)) : Math.min(95, Math.round((page / 50) * 95)))
-        const rawCount = Number(data.rawCount ?? rows.length)
-        if (rawCount === 0) break
-        const firstId = String(data.rawFirstId ?? rows[0]?.id ?? rows[0]?.email ?? JSON.stringify(rows[0]))
-        if (page > 1 && firstId === previousFirst) break
-        previousFirst = firstId
-        all.push(...rows)
-        if (rawCount < 100 || (total !== null && all.length >= total) || (totalPages !== null && page >= totalPages)) break
-        page += 1
+      const enqueue = await fetch('/api/prospection', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'search-all', filters: activeFilters, paginationMode, filterMode }),
+      })
+      const queued = await enqueue.json()
+      if (!enqueue.ok) throw new Error(queued.error || 'Impossible de lancer la recherche.')
+      setNotice('Recherche en arrière-plan lancée. Vous pouvez quitter cette page : le worker continue le traitement.')
+      let finished = false
+      for (let attempt = 0; attempt < 1200; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 3000))
+        const response = await fetch('/api/jobs?module=prospection', { cache: 'no-store' })
+        const jobsData = await response.json()
+        if (!response.ok) throw new Error(jobsData.error || 'Impossible de suivre la recherche.')
+        const job = (jobsData.jobs || []).find((item: any) => item.id === queued.jobId)
+        if (!job) continue
+        setPreparationProgress(Number(job.progress || 0))
+        setPreparationPage(Number(job.result?.page || 0))
+        if (job.status === 'failed') throw new Error(job.error_message || 'La recherche a échoué.')
+        if (job.status === 'cancelled') throw new Error('La recherche a été annulée.')
+        if (job.status === 'completed') {
+          const records = Array.isArray(job.result?.records) ? job.result.records as Record<string, unknown>[] : []
+          const detectedFields = Array.isArray(job.result?.fields) ? job.result.fields as string[] : fields
+          setFields(detectedFields)
+          setResult({ records, fields: detectedFields, total: job.result?.total ?? records.length, totalPages: job.result?.totalPages ?? null, page: 1, pageSize: 100 })
+          setPreparationProgress(100)
+          setNotice(records.length ? records.length.toLocaleString('fr-FR') + ' contact(s) récupéré(s). Vous pouvez maintenant enregistrer la liste.' : 'Aucun contact ne correspond aux critères sélectionnés.')
+          finished = true
+          break
+        }
       }
-      setFields(detectedFields)
-      setPreparationProgress(100)
-      setResult({ records: all.slice(0, 5000), fields: detectedFields, total: total ?? all.length, totalPages, page: 1, pageSize: 100 })
-      if (!all.length) setNotice('Aucun contact ne correspond aux critères sélectionnés.')
-      else setNotice(`${all.length.toLocaleString('fr-FR')} contact(s) récupéré(s). Vous pouvez maintenant enregistrer la liste.`)
+      if (!finished) throw new Error('La recherche continue en arrière-plan. Consultez le Centre des tâches pour suivre son avancement.')
     } catch (err) { setError(err instanceof Error ? err.message : 'Erreur de recherche.') }
     finally { setSearching(false) }
   }
