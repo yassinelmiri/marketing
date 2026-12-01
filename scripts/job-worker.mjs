@@ -27,6 +27,28 @@ async function enqueueEmailTickIfNeeded(){
   if(insertError)console.warn('[job-worker] enqueue email tick:',insertError.message)
 }
 
+async function fetchWithRetry(url, options, attempts = 4) {
+  let lastError
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const response = await fetch(url, options)
+      const retryable = response.status === 408 || response.status === 425 || response.status === 429 || [500, 502, 503, 504].includes(response.status)
+      if (!retryable || attempt === attempts - 1) return response
+      const retryAfter = Number(response.headers.get('retry-after') || 0)
+      const waitMs = retryAfter > 0 ? Math.min(15000, retryAfter * 1000) : Math.min(8000, 1000 * (2 ** attempt))
+      console.warn('[job-worker] transient HTTP ' + response.status + '; retrying in ' + waitMs + 'ms')
+      await new Promise(resolve => setTimeout(resolve, waitMs))
+    } catch (error) {
+      lastError = error
+      if (attempt === attempts - 1) throw error
+      const waitMs = Math.min(8000, 1000 * (2 ** attempt))
+      console.warn('[job-worker] temporary network error; retrying in ' + waitMs + 'ms: ' + (error instanceof Error ? error.message : String(error)))
+      await new Promise(resolve => setTimeout(resolve, waitMs))
+    }
+  }
+  throw lastError || new Error('Network request failed after retries')
+}
+
 async function log(jobId, level, message) {
   const {data,error}=await supabase.from('background_jobs').select('logs').eq('id',jobId).single()
   if(error) throw error
@@ -50,7 +72,7 @@ async function processJob(job) {
         if(currentError)throw currentError
         if(current.status==='cancelled'){await log(job.id,'warn','Prospection search cancelled');return}
         const params=new URLSearchParams({...paramsBase,page:String(page),pageSize:'100'})
-        const response=await fetch(appUrl+'/api/prospection?'+params.toString(),{headers:{'x-cron-secret':cronSecret,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(30000)})
+        const response=await fetchWithRetry(appUrl+'/api/prospection?'+params.toString(),{headers:{'x-cron-secret':cronSecret,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(30000)},4)
         const data=await response.json().catch(()=>null)
         if(!response.ok)throw new Error(data?.error||'Prospection API search failed with '+response.status)
         const rows=Array.isArray(data?.records)?data.records:[]
@@ -63,12 +85,15 @@ async function processJob(job) {
         previousFirst=firstId
         records.push(...rows)
         const processed=Math.min(records.length,5000)
-        await supabase.from('background_jobs').update({
-          progress:Math.min(99,Math.floor(processed/5000*100)),processed_items:processed,total_items:total||5000,
-          result:{records:records.slice(0,5000),fields:Array.from(fieldSet).slice(0,150),total:total??records.length,totalPages,page},
+        const progressTotal = total && total > 0 ? Math.min(5000, total) : 5000
+        const {error:progressError}=await supabase.from('background_jobs').update({
+          progress:Math.min(99,Math.floor(processed/progressTotal*100)),processed_items:processed,total_items:progressTotal,
           updated_at:new Date().toISOString()
         }).eq('id',job.id)
-        await log(job.id,'info','Page '+page+' processed — '+records.length+' records')
+        if(progressError)throw progressError
+        // Avoid repeatedly writing and transferring an ever-growing 5,000-row JSON
+        // result after every page. Save the full result only once when completed.
+        if(page===1||page%5===0||rawCount<100) await log(job.id,'info','Page '+page+' processed — '+records.length+' records')
         if(rawCount<100||(total!==null&&records.length>=total)||(totalPages!==null&&page>=totalPages)){done=true;break}
         page++
       }
