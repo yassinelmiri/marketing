@@ -25,7 +25,7 @@ function CircularProgress({ value }: { value: number }) {
   )
 }
 
-export function BackgroundJobsIndicator({ onOpen }: { onOpen: () => void }) {
+export function BackgroundJobsIndicator() {
   const [activeJobs, setActiveJobs] = useState<Job[]>([])
   const [isAvailable, setIsAvailable] = useState(true)
   const previousStatuses = useRef<Map<string, string> | null>(null)
@@ -72,15 +72,15 @@ export function BackgroundJobsIndicator({ onOpen }: { onOpen: () => void }) {
   const avgProgress = activeCount ? Math.round(activeJobs.reduce((sum, job) => sum + Number(job.progress || 0), 0) / activeCount) : 100
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <div
+      role="status"
+      aria-live="polite"
       title={activeCount ? activeCount + ' tâche(s) active(s) — progression moyenne ' + avgProgress + '%' : 'Consulter les tâches en arrière-plan'}
       aria-label={activeCount ? activeCount + ' tâche(s) active(s), progression moyenne ' + avgProgress + '%' : 'Centre des tâches en arrière-plan'}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap', padding: '4px 6px', borderRadius: 10, border: '1px solid transparent', background: 'transparent', cursor: 'pointer' }}
     >
       {activeCount ? <CircularProgress value={avgProgress} /> : <CheckCircle2 size={21} color="#16a34a" />}
       {activeCount > 0 && <span style={{ fontSize: 12, color: '#7955d9', fontWeight: 700 }}>{activeCount}</span>}
-    </button>
+    </div>
   )
 }
