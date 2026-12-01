@@ -190,7 +190,7 @@ export async function POST(request: NextRequest) {
       payload:{campaign_id:campaignId},created_by:auth.userId,total_items:Number(pending?.count??0),priority:1,
     }).select('id').single()
     if(jobError?.code==='23505') return NextResponse.json({error:'Une tâche active existe déjà pour cette campagne.'},{status:409})
-    if(jobError) return NextResponse.json({error:'Impossible de mettre la campagne en file d’attente. Appliquez la migration jobs.'},{status:503}
+    if(jobError) return NextResponse.json({error:'Impossible de mettre la campagne en file d’attente. Appliquez la migration jobs.'},{status:503})
     await auth.admin.from('whatsapp_campaigns').update({status:'in_progress',updated_at:new Date().toISOString()}).eq('id',campaignId)
     await auth.admin.from('whatsapp_campaign_activity_logs').insert({campaign_id:campaignId,user_id:auth.userId,event_type:'send_queued'})
     return NextResponse.json({success:true,queued:true,job_id:job.id,pending:Number(pending?.count??0),message:'Campagne ajoutée à la file de traitement.'},{status:202})
