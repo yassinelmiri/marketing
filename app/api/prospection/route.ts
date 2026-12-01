@@ -204,8 +204,11 @@ export async function POST(request: NextRequest) {
     const admin = createAdminClient()
     const user = auth.profile
     const dedupeToken = createHash('sha256').update(JSON.stringify({ user_id: Number(user.id), name: body.name.trim().slice(0, 120), records: body.records })).digest('hex')
-    const { data: existingJob, error: existingJobError } = await admin.from('background_jobs').select('id,status,created_at').eq('job_type', 'prospection.list.save').eq('payload->>dedupe_token', dedupeToken).or('status.in.(queued,processing),status.eq.completed').gte('created_at', new Date(Date.now() - 15 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle()
-    if (existingJobError) throw existingJobError
+    const { data: activeJob, error: activeJobError } = await admin.from('background_jobs').select('id,status,created_at').eq('job_type', 'prospection.list.save').eq('payload->>dedupe_token', dedupeToken).in('status', ['queued', 'processing']).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (activeJobError) throw activeJobError
+    const { data: recentCompletedJob, error: recentCompletedError } = activeJob ? { data: null, error: null } : await admin.from('background_jobs').select('id,status,created_at').eq('job_type', 'prospection.list.save').eq('payload->>dedupe_token', dedupeToken).eq('status', 'completed').gte('created_at', new Date(Date.now() - 15 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (recentCompletedError) throw recentCompletedError
+    const existingJob = activeJob || recentCompletedJob
     if (existingJob) return NextResponse.json({ success: true, duplicate: true, jobId: existingJob.id, status: existingJob.status, total: body.records.length, message: 'Import déjà soumis récemment; aucune nouvelle tâche créée.' }, { status: 200 })
     const payload = {
       name: body.name.trim().slice(0, 120),
