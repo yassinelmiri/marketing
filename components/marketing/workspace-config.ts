@@ -9,7 +9,7 @@ import {
   Users,
   Globe,
   ListTodo,
-  Search,
+  Search,\n  Activity,
 } from 'lucide-react'
 
 import type { ViewKey } from '@/lib/permissions'
@@ -31,7 +31,8 @@ export const NAV_ITEMS: NavigationItem[] = [
   { key: 'whatsapp', label: 'Campagnes WhatsApp', icon: MessageCircle },
   { key: 'email', label: 'E-mail', icon: Mail },
   { key: 'sms', label: 'SMS', icon: Smartphone },
-  { key: 'jobs', label: 'Tâches en arrière-plan', icon: Activity, adminOnly: true },\n  { key: 'admin-users', label: 'Administration', icon: ShieldCheck, adminOnly: true },
+  { key: 'jobs', label: 'Tâches en arrière-plan', icon: Activity, adminOnly: true },
+  { key: 'admin-users', label: 'Administration', icon: ShieldCheck, adminOnly: true },
   { key: 'settings', label: 'Paramètres', icon: Settings },
 ]
 
@@ -72,7 +73,11 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
     title: 'Envoi SMS',
     subtitle: 'Accédez à l’espace de préparation et de gestion des campagnes SMS.',
   },
-  jobs: {\n    title: 'Tâches en arrière-plan',\n    subtitle: 'Suivez les opérations asynchrones, consultez les logs et gérez les relances.',\n  },\n  'admin-users': {
+  jobs: {
+    title: 'Tâches en arrière-plan',
+    subtitle: 'Suivez les opérations asynchrones, consultez les logs et gérez les relances.',
+  },
+  'admin-users': {
     title: 'Administration',
     subtitle: 'Gérez les comptes utilisateurs, attribuez les rôles et contrôlez les accès à chaque module.',
   },
