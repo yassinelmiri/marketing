@@ -9,7 +9,8 @@ import {
   Users,
   Globe,
   ListTodo,
-  Search,\n  Activity,
+  Search,
+  Activity,
 } from 'lucide-react'
 
 import type { ViewKey } from '@/lib/permissions'
