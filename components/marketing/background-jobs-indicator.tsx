@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Activity, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Activity, CheckCircle2 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 
 type Job = { id: string; title: string; status: string; progress: number; module: string }
