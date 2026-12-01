@@ -83,7 +83,7 @@ async function processJob(job) {
         const firstId=String(data.rawFirstId??rows[0]?.id??rows[0]?.email??JSON.stringify(rows[0]))
         if(page>1&&firstId===previousFirst){done=true;break}
         previousFirst=firstId
-        records.push(...rows)
+        records.push(...rows.slice(0, Math.max(0, 5000 - records.length)))
         const processed=Math.min(records.length,5000)
         const progressTotal = total && total > 0 ? Math.min(5000, total) : 5000
         const {error:progressError}=await supabase.from('background_jobs').update({
