@@ -106,9 +106,8 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Impossible de sauvegarder la liste.')
-      setNotice(`Liste « ${listName} » créée avec ${data.saved} contacts. Elle est maintenant disponible dans Listes et Campagnes.`)
+      setNotice(`Liste « ${listName} » mise en file d’attente (${data.total} contacts). Job ID : ${data.jobId}. Elle sera disponible dans Listes et Campagnes après traitement.`)
       setListName(''); setListDescription('')
-      await onSaved?.()
     } catch (err) { setError(err instanceof Error ? err.message : 'Erreur de sauvegarde.') }
     finally { setSaving(false) }
   }
