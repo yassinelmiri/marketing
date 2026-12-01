@@ -126,6 +126,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const [showImport, setShowImport] = useState(false)
   const [importingFile, setImportingFile] = useState(false)
   const [importJobs, setImportJobs] = useState<BackgroundImportJob[]>([])
+  const [dismissedImportIds, setDismissedImportIds] = useState<Set<string>>(() => new Set())
   const completedImportIds = useRef<Set<string>>(new Set())
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -638,39 +639,48 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
               )}
             </div>
           </div>
-          {selectedListe && importJobs.length > 0 && (
-            <div style={{ display: 'grid', gap: 10, padding: '12px 16px', borderBottom: '1px solid #eceaf4', background: '#fcfbff' }} aria-live="polite">
-              {importJobs.map((job) => {
+          {selectedListe && importJobs.some((job) => !dismissedImportIds.has(job.id)) && (
+            <div style={{ display: 'grid', gap: 10, padding: '12px 16px', borderBottom: '1px solid #d9d0f5', background: '#f0ebff' }} aria-live="polite">
+              {importJobs.filter((job) => !dismissedImportIds.has(job.id)).map((job) => {
                 const progress = job.status === 'completed' ? 100 : Math.max(0, Math.min(100, Number(job.progress || 0)))
                 const processed = Number(job.processed_items || 0)
                 const total = Number(job.total_items || 0)
                 const active = ['queued', 'processing'].includes(job.status)
                 return (
-                  <div key={job.id} style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0 }}>
+                  <div key={job.id} style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0, padding: '12px 14px', border: '1px solid #d8cdf7', borderRadius: 12, background: '#e7defc', boxShadow: '0 2px 8px rgba(83, 55, 145, .08)' }}>
                     <div style={{ width: 58, height: 58, flex: '0 0 58px', display: 'grid', placeItems: 'center' }}>
                       <svg width="58" height="58" viewBox="0 0 58 58" role="img" aria-label={`Import à ${progress}%`}>
-                        <circle cx="29" cy="29" r="23" fill="none" stroke="#ece9f8" strokeWidth="5" />
-                        <circle cx="29" cy="29" r="23" fill="none" stroke={job.status === 'failed' ? '#dc4658' : '#7655d9'} strokeWidth="5" strokeLinecap="round" strokeDasharray={String(2 * Math.PI * 23)} strokeDashoffset={String(2 * Math.PI * 23 * (1 - progress / 100))} transform="rotate(-90 29 29)" style={{ transition: 'stroke-dashoffset .35s ease' }} />
-                        <text x="29" y="33" textAnchor="middle" fill="#263047" fontSize="11" fontWeight="700">{progress}%</text>
+                        <circle cx="29" cy="29" r="23" fill="none" stroke="#d0c4ee" strokeWidth="5" />
+                        <circle cx="29" cy="29" r="23" fill="none" stroke={job.status === 'failed' ? '#dc4658' : '#6841c8'} strokeWidth="5" strokeLinecap="round" strokeDasharray={String(2 * Math.PI * 23)} strokeDashoffset={String(2 * Math.PI * 23 * (1 - progress / 100))} transform="rotate(-90 29 29)" style={{ transition: 'stroke-dashoffset .35s ease' }} />
+                        <text x="29" y="33" textAnchor="middle" fill="#35215f" fontSize="11" fontWeight="700">{progress}%</text>
                       </svg>
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <strong style={{ color: '#263047', fontSize: 13 }}>{job.title}</strong>
-                        <span style={{ color: job.status === 'failed' ? '#b42332' : job.status === 'completed' ? '#16834a' : '#7655d9', fontSize: 12, fontWeight: 700 }}>
+                        <strong style={{ color: '#30204f', fontSize: 13 }}>{job.title}</strong>
+                        <span style={{ color: job.status === 'failed' ? '#b42332' : job.status === 'completed' ? '#16834a' : '#6841c8', fontSize: 12, fontWeight: 700 }}>
                           {job.status === 'queued' ? 'En attente' : job.status === 'processing' ? 'Import en cours' : job.status === 'completed' ? 'Import terminé' : job.status === 'failed' ? 'Échec de l’import' : 'Import annulé'}
                         </span>
                       </div>
-                      <div style={{ height: 6, overflow: 'hidden', borderRadius: 99, background: '#ece9f8', marginTop: 7 }}>
-                        <div style={{ height: '100%', width: progress + '%', borderRadius: 99, background: job.status === 'failed' ? '#dc4658' : '#7655d9', transition: 'width .35s ease' }} />
+                      <div style={{ height: 6, overflow: 'hidden', borderRadius: 99, background: '#d3c7f0', marginTop: 7 }}>
+                        <div style={{ height: '100%', width: progress + '%', borderRadius: 99, background: job.status === 'failed' ? '#dc4658' : '#6841c8', transition: 'width .35s ease' }} />
                       </div>
-                      <p style={{ margin: '5px 0 0', color: '#687386', fontSize: 11 }}>
+                      <p style={{ margin: '5px 0 0', color: '#594b75', fontSize: 11 }}>
                         {processed.toLocaleString('fr-FR')} / {total.toLocaleString('fr-FR')} contacts traités
                         {job.status === 'completed' && job.result?.saved != null ? ` · ${Number(job.result.saved).toLocaleString('fr-FR')} enregistrés` : ''}
                         {job.status === 'failed' && job.error_message ? ` · ${job.error_message}` : ''}
                         {active ? ' · Le traitement continue en arrière-plan.' : ''}
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setDismissedImportIds((current) => new Set([...current, job.id]))}
+                      aria-label="Masquer cette notification d’import"
+                      title="Masquer"
+                      style={{ flex: '0 0 30px', width: 30, height: 30, display: 'grid', placeItems: 'center', border: '1px solid #c8b9ec', borderRadius: 8, background: '#f8f5ff', color: '#59418b', cursor: 'pointer' }}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
                   </div>
                 )
               })}
