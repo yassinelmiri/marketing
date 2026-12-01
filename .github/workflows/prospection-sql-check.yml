@@ -1,0 +1,36 @@
+name: SQL connector validation
+
+on:
+  push:
+    branches:
+      - chatgpt
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chatgpt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Refresh dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Commit refreshed lockfile
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: update SQL connector dependency lockfile"
+            git push origin HEAD:chatgpt
+          fi
+      - name: Install dependencies
+        run: npm install --ignore-scripts
+      - name: TypeScript validation
+        run: npm run typecheck
