@@ -6,14 +6,14 @@ import { useToast } from '@/components/ui/toast'
 
 type Config = {
   provider: string; host: string; port: string; database: string; username: string
-  password: string; passwordConfigured: boolean; ssl: boolean; schema: string; table: string
+  password: string; passwordConfigured: boolean; ssl: boolean; schema: string; table: string; mapping: Record<string, string>
 }
 
 export function ProspectionSqlSettings() {
   const toast = useToast()
   const [config, setConfig] = useState<Config>({
     provider: 'postgres', host: '', port: '5432', database: '', username: '',
-    password: '', passwordConfigured: false, ssl: true, schema: 'public', table: '',
+    password: '', passwordConfigured: false, ssl: true, schema: 'public', table: '', mapping: {},
   })
   const [tables, setTables] = useState<string[]>([])
   const [columns, setColumns] = useState<string[]>([])
@@ -29,7 +29,7 @@ export function ProspectionSqlSettings() {
         if (!response.ok) throw new Error(result.error || 'Chargement impossible.')
         if (active && result.config) setConfig(current => ({
           ...current, ...result.config, port: String(result.config.port || 5432),
-          password: '', passwordConfigured: Boolean(result.config.passwordConfigured),
+          password: '', passwordConfigured: Boolean(result.config.passwordConfigured), mapping: result.config.mapping || {},
         }))
       })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Configuration SQL indisponible.') })
@@ -99,7 +99,14 @@ export function ProspectionSqlSettings() {
           </div>
         </div>
       </form>
-      {config.table && <div style={{ marginTop: 16 }}><button type="button" className="workspace-secondary" disabled={busy} onClick={() => action('columns')}>Lister les colonnes de {config.table}</button>{columns.length > 0 && <p style={{ marginTop: 8 }}>{columns.join(' · ')}</p>}</div>}
+      {config.table && <div style={{ marginTop: 16 }}><button type="button" className="workspace-secondary" disabled={busy} onClick={() => action('columns')}>Lister les colonnes de {config.table}</button>{columns.length > 0 && <div className="settings-fields" style={{ marginTop: 14 }}>
+        {(['name','firstName','lastName','email','phone','city','postalCode','address','country'] as const).map(field => <label className="settings-field" key={field}>
+          <span>{{ name: 'Nom complet', firstName: 'Prénom', lastName: 'Nom', email: 'E-mail', phone: 'Téléphone', city: 'Ville', postalCode: 'Code postal', address: 'Adresse', country: 'Pays' }[field]}</span>
+          <select value={config.mapping[field] || ''} onChange={event => setConfig(current => ({ ...current, mapping: { ...current.mapping, [field]: event.target.value } }))}>
+            <option value="">Détection automatique</option>{columns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>)}
+      </div>}</div>}
       {error && <p role="alert" style={{ color: '#b91c1c', marginTop: 12 }}>{error}</p>}
       {message && <p role="status" style={{ color: '#166534', marginTop: 12 }}>{message}</p>}
     </section>
