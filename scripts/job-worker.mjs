@@ -90,6 +90,7 @@ async function processJob(job) {
       available_at:retry?new Date(Date.now()+Math.min(60000,Number(job.attempts)*10000)).toISOString():new Date().toISOString(),
       finished_at:retry?null:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()
     }).eq('id',job.id)
+    if(!retry&&job.job_type==='whatsapp.campaign.send'&&Number(job.payload?.campaign_id)>0) await supabase.from('whatsapp_campaigns').update({status:'paused',updated_at:new Date().toISOString()}).eq('id',Number(job.payload.campaign_id))
   }
 }
 
