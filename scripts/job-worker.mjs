@@ -43,7 +43,7 @@ async function processJob(job) {
       const listeId=Number(job.payload?.liste_id), userId=Number(job.payload?.user_id)
       const rows=Array.isArray(job.payload?.rows)?job.payload.rows:[]
       if(!Number.isSafeInteger(listeId)||listeId<=0||!Number.isSafeInteger(userId)||userId<=0||!rows.length)throw new Error('Invalid contacts import payload')
-      const errors=[]
+      const errors=Array.isArray(job.result?.errors)?job.result.errors.slice():[]
       let created=Number(job.result?.created||0)
       let processed=Number(job.processed_items||0)
       const chunkSize=25
