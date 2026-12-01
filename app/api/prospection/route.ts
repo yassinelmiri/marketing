@@ -98,6 +98,13 @@ export async function GET(request: NextRequest) {
   const internal = Boolean(process.env.CRON_SECRET) && request.headers.get('x-cron-secret') === process.env.CRON_SECRET
   let userId: number | null = null
   if (!internal) { const auth = await authorize(); if ('response' in auth) return auth.response; userId=Number(auth.profile.id) }
+  const latestSearch=request.nextUrl.searchParams.get('latestSearch')
+  if(latestSearch==='1'&&!internal&&userId){
+    const admin=createAdminClient()
+    const {data,error}=await admin.from('background_jobs').select('id,status,progress,processed_items,total_items,result,error_message,created_at').eq('created_by',userId).eq('job_type','prospection.search').in('status',['completed','processing','queued']).order('created_at',{ascending:false}).limit(1).maybeSingle()
+    if(error)return NextResponse.json({error:'Chargement de la dernière recherche impossible.'},{status:503})
+    return NextResponse.json({job:data??null},{headers:{'Cache-Control':'private, no-store'}})
+  }
   const jobId=request.nextUrl.searchParams.get('jobId')
   if(jobId&&!internal&&userId){
     const admin=createAdminClient()
