@@ -167,66 +167,32 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // ===== الإرسال الجماعي بضغطة واحدة =====
+  // ===== Enqueue bulk campaign (background job) =====
   if (body.action === 'send_all') {
     const campaignId = Number(body.campaign_id)
-    if (!campaignId) {
+    if (!Number.isSafeInteger(campaignId) || campaignId <= 0) {
       return NextResponse.json({ error: 'campaign_id manquant.' }, { status: 400 })
     }
-
-    const { data: recipients, error: recError } = await auth.admin
-      .from('whatsapp_campaign_recipients')
-      .select('id, phone, contact_name')
-      .eq('campaign_id', campaignId)
-      .eq('status', 'pending')
-
-    if (recError || !recipients?.length) {
-      return NextResponse.json({ error: 'Aucun destinataire en attente.' }, { status: 400 })
-    }
-
-    const { data: campaign } = await auth.admin
+    const { data: campaign, error: campaignError } = await auth.admin
       .from('whatsapp_campaigns')
-      .select('message')
-      .eq('id', campaignId)
-      .single()
-
-    const baseMessage = campaign?.message || ''
-    const client = await getWhatsAppClient()
-    let sent = 0
-    let failed = 0
-
-    for (const recipient of recipients) {
-      const personalized = baseMessage
-        .replaceAll('{nom}', recipient.contact_name || '')
-        .replaceAll('{tel}', '+' + recipient.phone)
-
-      try {
-        const chatId = `${recipient.phone}@c.us`
-        await client.sendMessage(chatId, personalized)
-        sent += 1
-        await auth.admin
-          .from('whatsapp_campaign_recipients')
-          .update({ status: 'sent', updated_at: new Date().toISOString() })
-          .eq('id', recipient.id)
-
-        // تأخير عشوائي بين 10 و 30 ثانية لتقليل خطر الحظر
-        const delay = 10000 + Math.random() * 20000
-        await new Promise((r) => setTimeout(r, delay))
-      } catch (err) {
-        failed += 1
-        await auth.admin
-          .from('whatsapp_campaign_recipients')
-          .update({ status: 'failed', updated_at: new Date().toISOString() })
-          .eq('id', recipient.id)
-      }
+      .select('id,user_id,status,consent_confirmed_at,total_recipients')
+      .eq('id', campaignId).maybeSingle()
+    if (campaignError || !campaign || (!auth.isAdmin && Number(campaign.user_id) !== auth.userId)) {
+      return NextResponse.json({ error: 'Campagne introuvable.' }, { status: 404 })
     }
-
-    await auth.admin
-      .from('whatsapp_campaigns')
-      .update({ status: 'completed', updated_at: new Date().toISOString() })
-      .eq('id', campaignId)
-
-    return NextResponse.json({ success: true, sent, failed })
+    if (!campaign.consent_confirmed_at) return NextResponse.json({ error: 'Confirmation de consentement requise avant envoi.' }, { status: 400 })
+    if (campaign.status === 'in_progress') return NextResponse.json({ error: 'Cette campagne est déjà en cours.' }, { status: 409 })
+    const { data: pending, error: pendingError } = await auth.admin.from('whatsapp_campaign_recipients')
+      .select('id',{count:'exact',head:true}).eq('campaign_id',campaignId).eq('status','pending')
+    if (pendingError || !pending) return NextResponse.json({ error: 'Aucun destinataire en attente.' }, { status: 400 })
+    const { data: job, error: jobError } = await auth.admin.from('background_jobs').insert({
+      module:'whatsapp',job_type:'whatsapp.campaign.send',title:'Envoi WhatsApp — campagne #'+campaignId,
+      payload:{campaign_id:campaignId},created_by:auth.userId,total_items:Number(pending.count??0),priority:1,
+    }).select('id').single()
+    if(jobError) return NextResponse.json({error:'Impossible de mettre la campagne en file d’attente. Appliquez la migration jobs.'},{status:503})
+    await auth.admin.from('whatsapp_campaigns').update({status:'in_progress',updated_at:new Date().toISOString()}).eq('id',campaignId)
+    await auth.admin.from('whatsapp_campaign_activity_logs').insert({campaign_id:campaignId,user_id:auth.userId,event_type:'send_queued'})
+    return NextResponse.json({success:true,queued:true,job_id:job.id,pending:Number(pending.count??0),message:'Campagne ajoutée à la file de traitement.'},{status:202})
   }
 
   // ===== إنشاء حملة جديدة =====
