@@ -11,7 +11,7 @@ if (!supabaseUrl || !serviceKey || !appUrl || !cronSecret) {
   process.exit(1)
 }
 const supabase=createClient(supabaseUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}})
-let stopping=false
+let stopping=false\nlet lastAutoEnqueue=0\nconst autoEnqueueMs=Math.max(10000,Number(process.env.EMAIL_JOB_INTERVAL_MS)||15000)\n\nasync function enqueueEmailTickIfNeeded(){\n  if(Date.now()-lastAutoEnqueue<autoEnqueueMs)return\n  lastAutoEnqueue=Date.now()\n  const {data:active,error}=await supabase.from('background_jobs').select('id').eq('job_type','email.campaign.tick').in('status',['queued','processing']).limit(1)\n  if(error){console.warn('[job-worker] active-job check:',error.message);return}\n  if(active?.length)return\n  const {error:insertError}=await supabase.from('background_jobs').insert({module:'email',job_type:'email.campaign.tick',title:'Vérification de la file e-mail',payload:{},priority:-1})\n  if(insertError)console.warn('[job-worker] enqueue email tick:',insertError.message)\n}
 
 async function log(jobId, level, message) {
   const {data,error}=await supabase.from('background_jobs').select('logs').eq('id',jobId).single()
