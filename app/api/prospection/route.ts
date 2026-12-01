@@ -95,8 +95,8 @@ function compare(
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await authorize()
-  if ('response' in auth) return auth.response
+  const internal = Boolean(process.env.CRON_SECRET) && request.headers.get('x-cron-secret') === process.env.CRON_SECRET
+  if (!internal) { const auth = await authorize(); if ('response' in auth) return auth.response }
   try {
     const config = await getConfig()
     const endpoint = new URL(config.base_url)
@@ -195,6 +195,15 @@ export async function POST(request: NextRequest) {
   if ('response' in auth) return auth.response
   try {
     const body = await request.json()
+    const admin=createAdminClient()
+    if(body?.action==='search-all'){
+      const filters=Array.isArray(body.filters)?body.filters:[]
+      if(filters.length>30||filters.some((f:any)=>!f||typeof f.field!=='string'||typeof f.value!=='string'))return NextResponse.json({error:'Critères de recherche invalides.'},{status:400})
+      const payload={filters,paginationMode:['page','pageSize','offset'].includes(body.paginationMode)?body.paginationMode:'page',filterMode:['query','filter','filters','none'].includes(body.filterMode)?body.filterMode:'query',created_by:Number(auth.profile.id),max_records:5000,max_pages:50}
+      const {data,error}=await admin.from('background_jobs').insert({module:'prospection',job_type:'prospection.search',title:'Recherche Prospection — '+filters.length+' filtre(s)',payload,created_by:Number(auth.profile.id),priority:0,total_items:5000}).select('id').single()
+      if(error)throw error
+      return NextResponse.json({success:true,jobId:data.id,status:'queued'},{status:201})
+    }
     if (body?.action !== 'save-list' || typeof body.name !== 'string' || !body.name.trim() || !Array.isArray(body.records) || body.records.length === 0 || body.records.length > 5000) {
       return NextResponse.json({ error: 'Nom de liste ou résultats invalides (maximum 5 000 contacts par sauvegarde).' }, { status: 400 })
     }
@@ -218,7 +227,6 @@ export async function POST(request: NextRequest) {
       return {nom:fullName||[first,last].filter(Boolean).join(' ')||email||phone||'Contact',prenom:first||null,email:email||null,telephone:phone||null,mobile:phone||null,ville:city||null,code_postal:postal||null,address:address||null,pays:country||null,age:age&&/^\\d+$/.test(age)?Number(age):null,commentaire:[extra,country?'Pays: '+country:'',age?'Âge: '+age:''].filter(Boolean).join(' | ')||null,created_by:Number(auth.profile.id)}
     }).filter((row:any)=>row.email||row.telephone||row.nom)
     if(!rows.length)return NextResponse.json({error:'Aucun contact exploitable dans les résultats.'},{status:400})
-    const admin=createAdminClient()
     const dedupeToken=createHash('sha256').update(JSON.stringify({user_id:Number(auth.profile.id),name:body.name.trim().slice(0,120),rows})).digest('hex')
     const {data:activeJob,error:activeError}=await admin.from('background_jobs').select('id,status').eq('job_type','prospection.list.import').eq('payload->>dedupe_token',dedupeToken).in('status',['queued','processing']).order('created_at',{ascending:false}).limit(1).maybeSingle()
     if(activeError)throw activeError
