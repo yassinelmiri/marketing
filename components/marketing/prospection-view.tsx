@@ -6,6 +6,31 @@ import { buildProspectionFieldMapping, getProspectionFieldLabel, PROSPECTION_CAN
 
 type FieldFilter = { id: number; field: string; operator: string; value: string }
 type SearchResult = { records: Record<string, unknown>[]; fields: string[]; total: number | null; totalPages: number | null; page: number; pageSize: number; rawCount?: number }
+async function fetchJsonWithRetry(url: string, options: RequestInit = {}, attempts = 4): Promise<any> {
+  let lastError: unknown
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    let response: Response
+    try {
+      response = await fetch(url, { ...options, cache: 'no-store', signal: options.signal ?? AbortSignal.timeout(20000) })
+    } catch (error) {
+      lastError = error
+      if (attempt === attempts - 1) break
+      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)))
+      continue
+    }
+    const retryable = response.status === 408 || response.status === 425 || response.status === 429 || [500, 502, 503, 504].includes(response.status)
+    if (retryable && attempt < attempts - 1) {
+      const retryAfter = Number(response.headers.get('retry-after') || 0)
+      await new Promise(resolve => setTimeout(resolve, retryAfter > 0 ? Math.min(10000, retryAfter * 1000) : 500 * (2 ** attempt)))
+      continue
+    }
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.error || 'Erreur HTTP ' + response.status)
+    return data
+  }
+  throw lastError instanceof Error ? lastError : new Error('Connexion temporairement indisponible. Réessayez dans quelques instants.')
+}
+
 const operators = [
   { value: 'contains', label: 'Contient' }, { value: 'eq', label: 'Égal à' },
   { value: 'starts_with', label: 'Commence par' }, { value: 'gt', label: 'Supérieur à' },
@@ -35,9 +60,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const loadFields = useCallback(async () => {
     setLoadingFields(true); setError('')
     try {
-      const response = await fetch('/api/prospection?page=1&pageSize=100', { cache: 'no-store' })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Impossible de découvrir les champs de cette API.')
+      const data = await fetchJsonWithRetry('/api/prospection?page=1&pageSize=100')
       const detected = Array.isArray(data.fields) ? data.fields as string[] : []
       setFields(detected)
       setMapping(current => Object.keys(current).length ? current : buildProspectionFieldMapping(detected))
@@ -50,10 +73,9 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
 
   useEffect(() => {
     let active = true
-    void fetch('/api/prospection?latestSearch=1', { cache: 'no-store' })
-      .then(response => response.json().then(data => ({ response, data })))
-      .then(({ response, data }) => {
-        if (!active || !response.ok || !data.job) return
+    void fetchJsonWithRetry('/api/prospection?latestSearch=1')
+      .then(data => {
+        if (!active || !data.job) return
         const job = data.job
         if (job.status === 'completed' && Array.isArray(job.result?.records)) {
           const restoredFields = Array.isArray(job.result.fields) ? job.result.fields as string[] : []
@@ -85,23 +107,27 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   async function searchAll() {
     setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setError(''); setNotice('Recherche ajoutée à la file d’attente…'); setResult(null)
     try {
-      const enqueue = await fetch('/api/prospection', {
+      const requestId = crypto.randomUUID()
+      const queued = await fetchJsonWithRetry('/api/prospection', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'search-all', filters: activeFilters, paginationMode, filterMode }),
+        body: JSON.stringify({ action: 'search-all', requestId, filters: activeFilters, paginationMode, filterMode }),
       })
-      const queued = await enqueue.json()
-      if (!enqueue.ok) throw new Error(queued.error || 'Impossible de lancer la recherche.')
       setNotice('Recherche en arrière-plan lancée. Vous pouvez quitter cette page : le worker continue le traitement.')
       let finished = false
       for (let attempt = 0; attempt < 1200; attempt++) {
         await new Promise(resolve => setTimeout(resolve, 3000))
-        const response = await fetch('/api/prospection?jobId=' + encodeURIComponent(queued.jobId), { cache: 'no-store' })
-        const jobData = await response.json()
-        if (!response.ok) throw new Error(jobData.error || 'Impossible de suivre la recherche.')
+        let jobData: any
+        try {
+          jobData = await fetchJsonWithRetry('/api/prospection?jobId=' + encodeURIComponent(queued.jobId))
+        } catch (pollError) {
+          setNotice('Connexion temporairement instable. Reprise automatique du suivi de la recherche…')
+          if (attempt < 1199) continue
+          throw pollError
+        }
         const job = jobData.job
         if (!job) continue
         setPreparationProgress(Number(job.progress || 0))
-        setPreparationPage(Number(job.result?.page || 0))
+        setPreparationPage(Math.ceil(Number(job.processed_items || 0) / 100))
         if (job.status === 'failed') throw new Error(job.error_message || 'La recherche a échoué.')
         if (job.status === 'cancelled') throw new Error('La recherche a été annulée.')
         if (job.status === 'completed') {
