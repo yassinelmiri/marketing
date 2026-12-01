@@ -70,6 +70,6 @@ export async function POST(request: NextRequest) {
     module:'email',job_type:'email.campaign.tick',title:String(body.title||'Traitement de la file e-mail').slice(0,160),
     payload:{},created_by:auth.userId,priority:0
   }).select('id').single()
-  if(error) return NextResponse.json({error:'Création du job impossible.'},{status:500})
+  if(error?.code==='23505') return NextResponse.json({error:'Un job e-mail est déjà en attente ou en cours.'},{status:409})\n  if(error) return NextResponse.json({error:'Création du job impossible.'},{status:500}
   return NextResponse.json({success:true,id:data.id,status:'queued'},{status:201})
 }
