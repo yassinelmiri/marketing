@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { createDecipheriv } from 'node:crypto'
+import { createDecipheriv, createHash } from 'node:crypto'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -219,9 +219,13 @@ export async function POST(request: NextRequest) {
     }).filter((row:any)=>row.email||row.telephone||row.nom)
     if(!rows.length)return NextResponse.json({error:'Aucun contact exploitable dans les résultats.'},{status:400})
     const admin=createAdminClient()
+    const dedupeToken=createHash('sha256').update(JSON.stringify({user_id:Number(auth.profile.id),name:body.name.trim().slice(0,120),rows})).digest('hex')
+    const {data:activeJob,error:activeError}=await admin.from('background_jobs').select('id,status').eq('job_type','prospection.list.import').eq('payload->>dedupe_token',dedupeToken).in('status',['queued','processing']).order('created_at',{ascending:false}).limit(1).maybeSingle()
+    if(activeError)throw activeError
+    if(activeJob)return NextResponse.json({error:'Cet import est déjà en attente ou en cours.',jobId:activeJob.id,status:activeJob.status},{status:409})
     const {data,error}=await admin.from('background_jobs').insert({
       module:'prospection',job_type:'prospection.list.import',title:'Prospection — '+body.name.trim().slice(0,120),
-      payload:{name:body.name.trim().slice(0,120),description:typeof body.description==='string'?body.description.slice(0,500):'Liste générée depuis Prospection API',target:typeof body.target==='string'?body.target.slice(0,240):'Prospection API',note:typeof body.note==='string'?body.note.slice(0,1000):null,author:[auth.profile.prenom,auth.profile.nom].filter(Boolean).join(' '),created_by:Number(auth.profile.id),rows},
+      payload:{dedupe_token:dedupeToken,name:body.name.trim().slice(0,120),description:typeof body.description==='string'?body.description.slice(0,500):'Liste générée depuis Prospection API',target:typeof body.target==='string'?body.target.slice(0,240):'Prospection API',note:typeof body.note==='string'?body.note.slice(0,1000):null,author:[auth.profile.prenom,auth.profile.nom].filter(Boolean).join(' '),created_by:Number(auth.profile.id),rows},
       created_by:Number(auth.profile.id),priority:0,total_items:rows.length
     }).select('id').single()
     if(error)throw error
