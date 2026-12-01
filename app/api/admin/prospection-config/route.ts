@@ -94,6 +94,10 @@ export async function PUT(request: NextRequest) {
       updated_at: new Date().toISOString(),
     }, { onConflict: 'id' })
     if (error) throw error
+    // Selecting and saving the API connection makes REST the active Prospection source.
+    // Keep the SQL credentials/configuration stored so the administrator can switch back later.
+    const { error: sourceError } = await admin.from('prospection_api_config').update({ sql_provider: 'rest', updated_by: Number(auth.profile.id), updated_at: new Date().toISOString() }).eq('id', true)
+    if (sourceError) throw sourceError
     return NextResponse.json({ success: true, message: 'Configuration API enregistrée.', secretConfigured: Boolean(encryptedSecret) })
   } catch (error) {
     console.error('[prospection-config] save failed:', error)
