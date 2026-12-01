@@ -29,4 +29,12 @@ Run only after applying the migration in a staging Supabase project and configur
 6. Stop the worker during a test job, restart it, and verify an expired lease can be reclaimed without losing the job.
 7. Check DB rows and worker logs for errors; verify duplicate active jobs are rejected.
 
-**Not yet migrated:** Prospection list imports, contact bulk operations, scraping, social publishing, and reporting. These remain synchronous or use their existing mechanisms until their handlers and APIs are migrated.
+**Migrated in this branch:** Prospection API list save/import is queued as `prospection.list.save`; the worker creates the list, imports contacts in batches of 100, updates progress and checkpoints, reuses existing contacts by email/phone/name, and links contacts to the list. The API responds HTTP 202 with a Job ID. **Not yet migrated:** contact bulk operations outside Prospection list import, scraping, social publishing, and reporting. These remain synchronous or use their existing mechanisms until handlers and APIs are migrated.
+
+## Prospection list import
+
+- API `POST /api/prospection` with `action=save-list` validates up to 5,000 records and queues a `prospection.list.save` job; it returns HTTP 202 and the job ID.
+- The persistent worker processes batches of 100, checks cancellation between batches, records progress/checkpoints in the job result, and logs each batch.
+- Existing CRM contacts are reused by email, phone, or name when a match is found, and only missing list links are inserted.
+- UI confirms queueing and shows the Job ID; it does not claim that the list is already complete.
+- Initial tests should use a small staging list. The worker does not provide transactional rollback for partial imports; inspect failed jobs and their linked list before retrying.
