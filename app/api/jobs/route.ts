@@ -44,13 +44,17 @@ export async function PATCH(request: NextRequest) {
   if (lookup || !job) return NextResponse.json({error:'Job introuvable.'},{status:404})
   if (action==='cancel') {
     if (!['queued','processing'].includes(job.status)) return NextResponse.json({error:'Ce job ne peut plus être annulé.'},{status:409})
+    const {data:fullJob}=await auth.admin.from('background_jobs').select('module,payload').eq('id',id).single()
     const {error}=await auth.admin.from('background_jobs').update({status:'cancelled',finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',id)
     if(error) return NextResponse.json({error:'Annulation impossible.'},{status:500})
+    if(fullJob?.module==='whatsapp'&&Number(fullJob.payload?.campaign_id)>0) await auth.admin.from('whatsapp_campaigns').update({status:'paused',updated_at:new Date().toISOString()}).eq('id',Number(fullJob.payload.campaign_id))
     return NextResponse.json({success:true,status:'cancelled'})
   }
   if (job.status!=='failed' || Number(job.attempts)>=Number(job.max_attempts)) return NextResponse.json({error:'Ce job ne peut pas être relancé.'},{status:409})
+  const {data:retryJob}=await auth.admin.from('background_jobs').select('module,payload').eq('id',id).single()
   const {error}=await auth.admin.from('background_jobs').update({status:'queued',available_at:new Date().toISOString(),error_message:null,finished_at:null,locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',id)
   if(error) return NextResponse.json({error:'Relance impossible.'},{status:500})
+  if(retryJob?.module==='whatsapp'&&Number(retryJob.payload?.campaign_id)>0) await auth.admin.from('whatsapp_campaigns').update({status:'in_progress',updated_at:new Date().toISOString()}).eq('id',Number(retryJob.payload.campaign_id))
   return NextResponse.json({success:true,status:'queued'})
 }
 
