@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 
-type Job = { id: string; title: string; status: string; progress: number; module: string }
+type Job = { id: string; title: string; status: string; progress: number; module: string; job_type?: string }
 
 function CircularProgress({ value }: { value: number }) {
   const radius = 15
@@ -49,6 +49,8 @@ export function BackgroundJobsIndicator() {
         const previous = previousStatuses.current
         if (previous) {
           for (const job of jobs) {
+            // Internal scheduler ticks run automatically and should never create user-facing completion toasts.
+            if (job.job_type === 'email.campaign.tick') continue
             const before = previous.get(job.id)
             if (before && ['queued', 'processing'].includes(before) && job.status === 'completed') {
               toast.success('Tâche terminée', job.title)
