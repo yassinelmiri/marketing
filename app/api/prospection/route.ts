@@ -121,9 +121,15 @@ export async function GET(request: NextRequest) {
   const latestSearch=request.nextUrl.searchParams.get('latestSearch')
   if(latestSearch==='1'&&!internal&&userId){
     const admin=createAdminClient()
-    const {data,error}=await admin.from('background_jobs').select('id,status,progress,processed_items,total_items,result,error_message,created_at').eq('created_by',userId).eq('job_type','prospection.search').in('status',['completed','processing','queued']).order('created_at',{ascending:false}).limit(1).maybeSingle()
+    const {data:latest,error}=await admin.from('background_jobs')
+      .select('id,status,progress,processed_items,total_items,error_message,created_at')
+      .eq('created_by',userId).eq('job_type','prospection.search')
+      .in('status',['completed','processing','queued']).order('created_at',{ascending:false}).limit(1).maybeSingle()
     if(error)return NextResponse.json({error:'Chargement de la dernière recherche impossible.'},{status:503})
-    return NextResponse.json({job:data??null},{headers:{'Cache-Control':'private, no-store'}})
+    if(!latest||latest.status!=='completed')return NextResponse.json({job:latest??null},{headers:{'Cache-Control':'private, no-store'}})
+    const {data:completed,error:resultError}=await admin.from('background_jobs').select('result').eq('id',latest.id).single()
+    if(resultError)return NextResponse.json({error:'Chargement des résultats impossible.'},{status:503})
+    return NextResponse.json({job:{...latest,result:completed?.result??null}},{headers:{'Cache-Control':'private, no-store'}})
   }
   const jobId=request.nextUrl.searchParams.get('jobId')
   if(jobId&&!internal&&userId){
@@ -179,7 +185,7 @@ export async function GET(request: NextRequest) {
     let payload = await upstream.json().catch(() => null)
     // Some APIs reject unknown filter parameters. Retry without filters and filter
     // the returned records locally rather than making the connector unusable.
-    if (!upstream.ok && filters.length) {
+    if (!upstream.ok && filters.length && [400, 422].includes(upstream.status)) {
       const fallback = new URL(endpoint)
       for (const filter of filters) {
         fallback.searchParams.delete(filter.field)
@@ -192,7 +198,7 @@ export async function GET(request: NextRequest) {
     if (!upstream.ok) {
       return NextResponse.json({ error: upstream.status === 401 ? 'Authentification refusée par l’API. Vérifiez le token.' : `L’API externe a répondu ${upstream.status}.`, details: payload }, { status: 502 })
     }
-    const rawRecords = extractRecords(payload)
+    const rawRecords = extractRecords(payload).slice(0, 5000)
     const rawCount = rawRecords.length
     const rawFirstId = rawRecords[0] ? String(rawRecords[0].id ?? rawRecords[0].email ?? JSON.stringify(rawRecords[0])) : ''
     // Normalize filter values once instead of repeating string/number parsing per record.
