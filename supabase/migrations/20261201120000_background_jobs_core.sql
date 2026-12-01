@@ -43,10 +43,13 @@ returns setof public.background_jobs
 language plpgsql security definer set search_path = public
 as $$
 begin
+  update public.background_jobs
+  set status='failed', error_message='Worker lease expired after retry limit', finished_at=now(), locked_at=null, locked_by=null, updated_at=now()
+  where status='processing' and locked_at < now() - interval '10 minutes' and attempts >= max_attempts;
   return query
   with candidate as (
     select id from public.background_jobs
-    where (status = 'queued' or (status = 'processing' and locked_at < now() - interval '10 minutes'))
+    where (status = 'queued' or (status = 'processing' and locked_at < now() - interval '10 minutes' and attempts < max_attempts))
       and available_at <= now()
       and (p_types is null or job_type = any(p_types))
     order by priority desc, created_at asc
