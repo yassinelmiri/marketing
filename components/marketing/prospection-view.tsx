@@ -101,7 +101,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
     setSaving(true); setError(''); setNotice('')
     try {
       const response = await fetch('/api/prospection', {
-        method: 'POST', headers: { 'Content-Type': 'application/json },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'save-list', name: listName.trim(), description: listDescription, mapping, target: activeFilters.map(filter => `${getProspectionFieldLabel(filter.field)} ${filter.operator} ${filter.value}`).join(' · '), records: result.records }),
       })
       const data = await response.json()
