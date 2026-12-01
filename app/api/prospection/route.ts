@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { sameOriginError } from '@/lib/api/request-security'
 import { createDecipheriv } from 'node:crypto'
 
 export const runtime = 'nodejs'
@@ -191,6 +192,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const originError = sameOriginError(request, { missing: 'Origin manquant.', forbidden: 'Origin refusé.' })
+  if (originError) return originError
   const auth = await authorize()
   if ('response' in auth) return auth.response
   try {
@@ -200,96 +203,25 @@ export async function POST(request: NextRequest) {
     }
     const admin = createAdminClient()
     const user = auth.profile
-    const listResult = await admin.from('listes').insert({
-      nom: body.name.trim().slice(0, 120),
+    const payload = {
+      name: body.name.trim().slice(0, 120),
       description: typeof body.description === 'string' ? body.description.slice(0, 500) : 'Liste générée depuis Prospection API',
-      cible: typeof body.target === 'string' ? body.target.slice(0, 240) : 'Prospection API',
+      target: typeof body.target === 'string' ? body.target.slice(0, 240) : 'Prospection API',
       note: typeof body.note === 'string' ? body.note.slice(0, 1000) : null,
-      ajoute_par_nom: [user.prenom, user.nom].filter(Boolean).join(' '),
-      created_by: Number(user.id),
+      mapping: body.mapping && typeof body.mapping === 'object' && !Array.isArray(body.mapping) ? body.mapping : {},
+      records: body.records,
+      user_id: Number(user.id),
+      user_name: [user.prenom, user.nom].filter(Boolean).join(' '),
+    }
+    const { data, error } = await admin.from('background_jobs').insert({
+      module: 'prospection', job_type: 'prospection.list.save',
+      title: 'Enregistrement de la liste « ' + payload.name + ' »',
+      payload, created_by: Number(user.id), priority: 1, total_items: body.records.length,
     }).select('id').single()
-    if (listResult.error || !listResult.data) throw listResult.error || new Error('Création de la liste impossible.')
-    const listId = Number(listResult.data.id)
-    const mapping = body.mapping && typeof body.mapping === 'object' && !Array.isArray(body.mapping)
-      ? body.mapping as Record<string, string>
-      : {}
-    // Resolve field aliases once for the whole import instead of rebuilding them per contact.
-    const fieldCandidates: Record<string, string[]> = {
-      name: [mapping.name, 'name', 'nom', 'full_name', 'fullname', 'contact_name'],
-      firstName: [mapping.firstName, 'first_name', 'firstname', 'prenom', 'given_name'],
-      lastName: [mapping.lastName, 'last_name', 'lastname', 'surname', 'family_name'],
-      email: [mapping.email, 'email', 'e-mail', 'mail'],
-      phone: [mapping.phone, 'phone', 'telephone', 'tel', 'mobile', 'phone_number'],
-      city: [mapping.city, 'city', 'ville', 'locality'],
-      postalCode: [mapping.postalCode, 'postal_code', 'postcode', 'zip', 'zipcode', 'code_postal'],
-      address: [mapping.address, 'address', 'street', 'adresse'],
-      country: [mapping.country, 'country', 'pays'],
-      age: [mapping.age, 'age'],
-    }
-    for (const key of Object.keys(fieldCandidates)) {
-      fieldCandidates[key] = fieldCandidates[key].filter((name): name is string => Boolean(name)).map(name => name.toLowerCase())
-    }
-    const standardFieldNames = new Set([
-      'id','name','nom','full_name','fullname','first_name','firstname','prenom','last_name','lastname',
-      'surname','family_name','email','e-mail','mail','phone','telephone','tel','mobile','phone_number',
-      'city','ville','locality','postal_code','postcode','zip','zipcode','code_postal','address','street',
-      'adresse','country','pays','age',
-    ])
-    const rows = body.records.map((record: any) => {
-      const values = flatten(record)
-      const valueByNormalizedKey = new Map<string, string>()
-      for (const [key, value] of Object.entries(values)) {
-        const normalizedKey = key.toLowerCase()
-        if (!valueByNormalizedKey.has(normalizedKey)) valueByNormalizedKey.set(normalizedKey, value)
-      }
-      const get = (field: string) => {
-        for (const name of fieldCandidates[field]) {
-          const value = valueByNormalizedKey.get(name)
-          if (value) return value.slice(0, 500)
-        }
-        return ''
-      }
-      const fullName = get('name')
-      const firstName = get('firstName')
-      const lastName = get('lastName')
-      const email = get('email')
-      const phone = get('phone')
-      const city = get('city')
-      const postal = get('postalCode')
-      const address = get('address')
-      const country = get('country')
-      const age = get('age')
-      const extra = Object.entries(values).filter(([key]) => !standardFieldNames.has(key.toLowerCase())).map(([k,v]) => `${k}: ${v}`).join(' | ')
-      return {
-        nom: fullName || [firstName, lastName].filter(Boolean).join(' ') || email || phone || 'Contact',
-        prenom: firstName || null,
-        email: email || null,
-        telephone: phone || null,
-        mobile: phone || null,
-        ville: city || null,
-        code_postal: postal || null,
-        address: address || null,
-        pays: country || null,
-        age: age && /^\d+$/.test(age) ? Number(age) : null,
-        commentaire: [extra, country ? `Pays: ${country}` : '', age ? `Âge: ${age}` : ''].filter(Boolean).join(' | ') || null,
-        created_by: Number(user.id),
-      }
-    }).filter((row: any) => row.email || row.telephone || row.nom)
-    if (rows.length === 0) throw new Error('Aucun contact exploitable dans les résultats.')
-    const insertedIds: number[] = []
-    for (let offset = 0; offset < rows.length; offset += 250) {
-      const batch = await admin.from('contacts').insert(rows.slice(offset, offset + 250)).select('id')
-      if (batch.error || !batch.data) throw batch.error || new Error('Import des contacts impossible.')
-      insertedIds.push(...batch.data.map((contact: { id: number }) => Number(contact.id)))
-    }
-    for (let offset = 0; offset < insertedIds.length; offset += 250) {
-      const links = insertedIds.slice(offset, offset + 250).map(contact_id => ({ liste_id: listId, contact_id }))
-      const linked = await admin.from('liste_contacts').insert(links)
-      if (linked.error) throw linked.error
-    }
-    return NextResponse.json({ success: true, listId, saved: insertedIds.length })
+    if (error) throw error
+    return NextResponse.json({ success: true, jobId: data.id, status: 'queued', total: body.records.length, message: 'Liste ajoutée à la file de traitement.' }, { status: 202 })
   } catch (error) {
-    console.error('[prospection] save list failed:', error)
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Sauvegarde impossible.' }, { status: 500 })
+    console.error('[prospection] enqueue save list failed:', error)
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Impossible de mettre la liste en file.' }, { status: 500 })
   }
 }
