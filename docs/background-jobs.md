@@ -7,7 +7,7 @@ Supabase `background_jobs` is the durable queue. Each record stores module/type,
 - `GET /api/jobs`: admin-only list and optional status/module filters.
 - `PATCH /api/jobs`: admin-only cancel queued/running jobs or retry failed jobs within their retry budget.
 - `POST /api/jobs`: enqueues the email campaign tick and CSV/XLSX Contacts imports (`contacts.import`). Prospection list saves enqueue `prospection.list.import`; full paginated API searches enqueue `prospection.search` through `/api/prospection`. Search results and progress are persisted on the job and the latest completed result is restored when reopening the Prospection page.
-- Workspace admin navigation includes “Tâches en arrière-plan”, which refreshes every 7 seconds and displays status, progress, logs, cancellation, and retry. The workspace header now includes a global status chip that polls every 8 seconds, displays active task count and average progress, opens the Jobs view on click, and emits toast notifications when monitored tasks finish or fail.
+- The dedicated “Tâches en arrière-plan” page has been removed from workspace navigation. The header keeps a compact, non-clickable activity indicator that polls every 8 seconds, displays active task count and average progress, and emits toast notifications when monitored tasks finish or fail. Queue APIs and worker processing remain enabled.
 
 ## Worker
 Run on a persistent Node.js host with environment variables:
