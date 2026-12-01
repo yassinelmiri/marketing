@@ -245,7 +245,16 @@ export async function POST(request: NextRequest) {
     if(body?.action==='search-all'){
       const filters=Array.isArray(body.filters)?body.filters:[]
       if(filters.length>30||filters.some((f:any)=>!f||typeof f.field!=='string'||typeof f.value!=='string'))return NextResponse.json({error:'Critères de recherche invalides.'},{status:400})
-      const payload={filters,paginationMode:['page','pageSize','offset'].includes(body.paginationMode)?body.paginationMode:'page',filterMode:['query','filter','filters','none'].includes(body.filterMode)?body.filterMode:'query',created_by:Number(auth.profile.id),max_records:5000,max_pages:50}
+      const requestId=typeof body.requestId==='string'&&/^[a-zA-Z0-9-]{16,80}$/.test(body.requestId)?body.requestId:null
+      if(requestId){
+        const {data:existing,error:existingError}=await admin.from('background_jobs').select('id,status')
+          .eq('job_type','prospection.search').eq('created_by',Number(auth.profile.id))
+          .eq('payload->>request_id',requestId).in('status',['queued','processing','completed'])
+          .order('created_at',{ascending:false}).limit(1).maybeSingle()
+        if(existingError)throw existingError
+        if(existing)return NextResponse.json({success:true,jobId:existing.id,status:existing.status,reused:true})
+      }
+      const payload={filters,paginationMode:['page','pageSize','offset'].includes(body.paginationMode)?body.paginationMode:'page',filterMode:['query','filter','filters','none'].includes(body.filterMode)?body.filterMode:'query',request_id:requestId,created_by:Number(auth.profile.id),max_records:5000,max_pages:50}
       const {data,error}=await admin.from('background_jobs').insert({module:'prospection',job_type:'prospection.search',title:'Recherche Prospection — '+filters.length+' filtre(s)',payload,created_by:Number(auth.profile.id),priority:0,total_items:5000}).select('id').single()
       if(error)throw error
       return NextResponse.json({success:true,jobId:data.id,status:'queued'},{status:201})
