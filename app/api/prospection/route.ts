@@ -39,6 +39,25 @@ async function getConfig(): Promise<ApiConfig> {
   return data as ApiConfig
 }
 
+async function fetchWithRetry(input: URL | string, init: RequestInit, attempts = 3): Promise<Response> {
+  let lastError: unknown
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const response = await fetch(input, { ...init, signal: AbortSignal.timeout(20000) })
+      const retryable = response.status === 408 || response.status === 425 || response.status === 429 || [500, 502, 503, 504].includes(response.status)
+      if (!retryable || attempt === attempts - 1) return response
+      const retryAfter = Number(response.headers.get('retry-after') || 0)
+      const waitMs = retryAfter > 0 ? Math.min(10000, retryAfter * 1000) : 500 * (2 ** attempt)
+      await new Promise(resolve => setTimeout(resolve, waitMs))
+    } catch (error) {
+      lastError = error
+      if (attempt === attempts - 1) throw error
+      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)))
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Connexion externe indisponible après plusieurs tentatives.')
+}
+
 function apiHeaders(config: ApiConfig) {
   const headers = new Headers({ Accept: 'application/json' })
   if (config.encrypted_secret) {
@@ -109,10 +128,18 @@ export async function GET(request: NextRequest) {
   const jobId=request.nextUrl.searchParams.get('jobId')
   if(jobId&&!internal&&userId){
     const admin=createAdminClient()
-    const {data,error}=await admin.from('background_jobs').select('id,status,progress,processed_items,total_items,result,error_message').eq('id',jobId).eq('created_by',userId).maybeSingle()
+    // Keep polling responses small: the potentially large 5,000-record payload is
+    // fetched only once, after the worker marks the job completed.
+    const {data:status,error}=await admin.from('background_jobs')
+      .select('id,status,progress,processed_items,total_items,error_message')
+      .eq('id',jobId).eq('created_by',userId).maybeSingle()
     if(error)return NextResponse.json({error:'Suivi de la recherche indisponible.'},{status:503})
-    if(!data)return NextResponse.json({error:'Tâche introuvable.'},{status:404})
-    return NextResponse.json({job:data},{headers:{'Cache-Control':'private, no-store'}})
+    if(!status)return NextResponse.json({error:'Tâche introuvable.'},{status:404})
+    if(status.status!=='completed')return NextResponse.json({job:status},{headers:{'Cache-Control':'private, no-store'}})
+    const {data:completed,error:resultError}=await admin.from('background_jobs')
+      .select('result').eq('id',jobId).eq('created_by',userId).single()
+    if(resultError)return NextResponse.json({error:'Chargement des résultats impossible.'},{status:503})
+    return NextResponse.json({job:{...status,result:completed?.result??null}},{headers:{'Cache-Control':'private, no-store'}})
   }
   try {
     const sqlResult = await searchConfiguredSql(request.nextUrl.searchParams, decryptSecret)
@@ -148,7 +175,7 @@ export async function GET(request: NextRequest) {
       endpoint.searchParams.set('limit', String(pageSize))
       endpoint.searchParams.set('offset', String((page - 1) * pageSize))
     }
-    let upstream = await fetch(endpoint, { headers: apiHeaders(config), cache: 'no-store', signal: AbortSignal.timeout(20000) })
+    let upstream = await fetchWithRetry(endpoint, { headers: apiHeaders(config), cache: 'no-store' })
     let payload = await upstream.json().catch(() => null)
     // Some APIs reject unknown filter parameters. Retry without filters and filter
     // the returned records locally rather than making the connector unusable.
@@ -159,7 +186,7 @@ export async function GET(request: NextRequest) {
         fallback.searchParams.delete(`filter[${filter.field}]`)
         fallback.searchParams.delete(`filters[${filter.field}]`)
       }
-      upstream = await fetch(fallback, { headers: apiHeaders(config), cache: 'no-store', signal: AbortSignal.timeout(20000) })
+      upstream = await fetchWithRetry(fallback, { headers: apiHeaders(config), cache: 'no-store' })
       payload = await upstream.json().catch(() => null)
     }
     if (!upstream.ok) {
