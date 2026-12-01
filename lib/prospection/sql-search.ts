@@ -51,7 +51,16 @@ export async function searchConfiguredSql(params: URLSearchParams, decryptSecret
       pageValues.push(pageSize, offset)
     }
     const results = await Promise.all([connection.query(query, pageValues), connection.query('SELECT COUNT(*) AS total FROM ' + schema + '.' + table + where, values)])
-    const records = results[0].rows || []
+    const rawRecords = results[0].rows || []
+    const aliases: Record<string, string> = { name: 'name', firstName: 'first_name', lastName: 'last_name', email: 'email', phone: 'phone', city: 'city', postalCode: 'postal_code', address: 'address', country: 'country' }
+    const records = rawRecords.map((row: Record<string, unknown>) => {
+      const normalized = { ...row }
+      for (const [key, fallback] of Object.entries(aliases)) {
+        const column = mapping[key] || fallback
+        if (row[column] !== undefined && row[column] !== null) normalized[key] = row[column]
+      }
+      return normalized
+    })
     const fields = Array.from(new Set(records.flatMap((row: Record<string, unknown>) => Object.keys(row)))).slice(0,150)
     const total = Number(results[1].rows?.[0]?.total || 0)
     return { records, rawCount: records.length, rawFirstId: records[0] ? String(records[0].id ?? records[0].email ?? JSON.stringify(records[0])) : '', fields, page, pageSize, total, totalPages: Math.ceil(total/pageSize), sample: records[0] || {}, paginationNote: null }
