@@ -91,6 +91,7 @@ export async function importContactsToListe(
   listeId: number,
   userId: number,
   rows: Record<string, string>[],
+  onProgress?: (progress: { processed: number; total: number; created: number; errors: number }) => void,
 ): Promise<{ created: number; errors: string[] }> {
   const supabase = createClient()
   const errors: string[] = []
@@ -101,6 +102,7 @@ export async function importContactsToListe(
     const email = (row.email ?? row.Email ?? '').trim()
     if (!nom && !email) {
       errors.push(`Ligne ${index + 1}: nom ou e-mail obligatoire.`)
+      onProgress?.({ processed: index + 1, total: rows.length, created, errors: errors.length })
       continue
     }
 
@@ -126,6 +128,7 @@ export async function importContactsToListe(
 
     if (error || !data) {
       errors.push(`Ligne ${index + 1}: ${error?.message ?? 'contact non créé'}`)
+      onProgress?.({ processed: index + 1, total: rows.length, created, errors: errors.length })
       continue
     }
 
@@ -136,9 +139,11 @@ export async function importContactsToListe(
     if (linkError) {
       await supabase.from('contacts').delete().eq('id', data.id)
       errors.push(`Ligne ${index + 1}: ${linkError.message}`)
+      onProgress?.({ processed: index + 1, total: rows.length, created, errors: errors.length })
       continue
     }
     created += 1
+    onProgress?.({ processed: index + 1, total: rows.length, created, errors: errors.length })
   }
 
   return { created, errors }
