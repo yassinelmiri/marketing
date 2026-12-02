@@ -142,18 +142,24 @@ export async function DELETE(request: NextRequest) {
     const body = await request.json()
     const rawIds = Array.isArray(body?.ids) ? body.ids : []
     const ids = normalizeContactIds(rawIds)
-    if (ids.length === 0 || ids.length > 100 || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
-      return NextResponse.json({ error: 'Sélection invalide. Choisissez entre 1 et 100 contacts.' }, { status: 400 })
+    if (ids.length === 0 || ids.length > 50000 || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+      return NextResponse.json({ error: 'Sélection invalide. Choisissez entre 1 et 50 000 contacts.' }, { status: 400 })
     }
 
-    // Use a server-only admin client after verifying the user's session and module permission.
+    // Keep IN filters bounded to avoid oversized PostgREST requests.
     const admin = createAdminClient()
-    const { error: linksError } = await admin.from('liste_contacts').delete().in('contact_id', ids)
-    if (linksError) throw linksError
-    const { data: deleted, error: deleteError } = await admin.from('contacts').delete().in('id', ids).select('id')
-    if (deleteError) throw deleteError
+    const batchSize = 500
+    let deletedCount = 0
+    for (let offset = 0; offset < ids.length; offset += batchSize) {
+      const batch = ids.slice(offset, offset + batchSize)
+      const { error: linksError } = await admin.from('liste_contacts').delete().in('contact_id', batch)
+      if (linksError) throw linksError
+      const { data: deleted, error: deleteError } = await admin.from('contacts').delete().in('id', batch).select('id')
+      if (deleteError) throw deleteError
+      deletedCount += deleted?.length ?? 0
+    }
 
-    return NextResponse.json({ deleted: deleted?.length ?? 0 }, {
+    return NextResponse.json({ deleted: deletedCount }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0' },
     })
   } catch (error) {
