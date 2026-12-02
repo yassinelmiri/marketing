@@ -15,7 +15,7 @@ type NotificationItem = {
   created_at: string
 }
 
-export function NotificationBell({ userId }: { userId: number }) {
+export function NotificationBell({ userId, onNavigate }: { userId: number; onNavigate: (view: string) => void }) {
   const supabase = useMemo(() => createClient(), [])
   const [items, setItems] = useState<NotificationItem[]>([])
   const [open, setOpen] = useState(false)
@@ -56,6 +56,24 @@ export function NotificationBell({ userId }: { userId: number }) {
 
     return () => { void supabase.removeChannel(channel) }
   }, [supabase, userId])
+
+  function getNotificationView(item: NotificationItem) {
+    const type = String(item.type || '').toLowerCase()
+    if (item.task_id || type.includes('task')) return 'tasks'
+    if (type.includes('whatsapp')) return 'whatsapp'
+    if (type.includes('email') || type.includes('campaign')) return 'email'
+    if (type.includes('sms')) return 'sms'
+    if (type.includes('contact') || type.includes('list')) return 'listes'
+    if (type.includes('scrap')) return 'scraping'
+    if (type.includes('prospect')) return 'prospection'
+    return 'dashboard'
+  }
+
+  async function openNotification(item: NotificationItem) {
+    if (!item.is_read) await markRead(item.id)
+    setOpen(false)
+    onNavigate(getNotificationView(item))
+  }
 
   async function markRead(id?: number) {
     setBusy(true)
@@ -100,7 +118,7 @@ export function NotificationBell({ userId }: { userId: number }) {
                 type="button"
                 key={item.id}
                 className={'global-notification-item ' + (item.is_read ? '' : 'unread')}
-                onClick={() => !item.is_read && void markRead(item.id)}
+                onClick={() => void openNotification(item)}
               >
                 <span className="global-notification-item-icon">
                   {item.type === 'system_alert' ? <AlertTriangle size={16} /> : <ClipboardList size={16} />}
