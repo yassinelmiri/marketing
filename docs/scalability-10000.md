@@ -12,7 +12,7 @@ This document records the current scalability work on the `chatgpt` branch. The 
 | E-mail campaigns | Campaign preparation reads list associations and unsubscribe records in 1,000-row pages, reads contact details in 500-ID batches, deduplicates normalized e-mail addresses, and supports up to 100,000 recipients. Recipient rows are inserted in batches of 500. |
 | E-mail tracking | Open/click events are read in 1,000-row pages. Campaign failure handling writes delivery logs in bounded pages; the campaign JSON summary keeps at most 1,000 failed addresses while the recipient table retains full detail. |
 | Prospection | Background search supports up to 50,000 records across 500 pages (100 records per page). Saving a result to a list accepts up to 50,000 records and writes in 100-row batches. |
-| WhatsApp campaigns | Campaign creation accepts up to 50,000 recipients and inserts recipient rows in batches of 500. Delivery remains queued and processed by the background worker. |
+| WhatsApp campaigns | Campaign creation accepts up to 50,000 recipients and inserts recipient rows in batches of 500. Delivery remains queued and processed by the background worker. Each recipient is now claimed atomically with `FOR UPDATE SKIP LOCKED`, marked `processing`, and finalized only while still in that state. A `processing` lease older than five minutes can be reclaimed after a worker crash. |
 | Tasks | The tasks API reads admin tasks, assignments and member profiles in stable 500-row pages. Non-admin users first page only their assigned task IDs, then load those tasks and their co-assignees in bounded batches instead of scanning the full task table. The existing UI still paginates the loaded task array locally. |
 
 ## Runtime requirements
@@ -35,7 +35,7 @@ Keep the existing environment variables configured: `NEXT_PUBLIC_SUPABASE_URL`, 
 - Contact and Prospection imports currently keep the uploaded row array in the `background_jobs.payload` JSONB value. Workers insert in batches and checkpoint progress, but a process crash in the narrow interval after a batch insert and before its progress update can cause that batch to be retried. Strict exactly-once import recovery needs a staging table plus a transactional batch RPC; do not treat the current resume behavior as exactly-once.
 - Some import payloads and Prospection results are still stored in the `background_jobs` JSONB record. For substantially larger files or hundreds of thousands of rows, the next architectural step is staging data in Supabase Storage or a dedicated staging table and having workers read it incrementally.
 - E-mail throughput is also limited by SMTP provider quotas, mailbox reputation, configured batch size/delay and server runtime. A larger recipient count does not mean the provider will accept the entire campaign immediately.
-- WhatsApp processing is subject to the configured delay and platform restrictions; a 50,000-recipient queue can take a long time to complete.
+- WhatsApp processing is subject to the configured delay and platform restrictions; a 50,000-recipient queue can take a long time to complete. If the external send succeeds but the worker crashes before recording the success in Postgres, the stale lease may be retried; the provider send and database acknowledgement cannot share one transaction.
 - Apply the existing Supabase migrations for the background job and recipient queue tables before deploying code that uses them. Do not run two independent schedulers for the same campaign queue.
 
 ## Verification still required on the deployment server
