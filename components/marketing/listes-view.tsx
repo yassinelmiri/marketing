@@ -85,6 +85,8 @@ type BackgroundImportJob = {
   payload?: { liste_id?: number }
   result?: { saved?: number }
   created_at?: string
+  finished_at?: string | null
+  updated_at?: string
 }
 
 export function ListesView({ user, listes, campagnes, campagneListes, campagneMembres, contactCount, contactListCounts, teamUsers, onRefresh }: ListesViewProps) {
@@ -526,8 +528,35 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       if (!response.ok) return
       const data = await response.json()
       const jobs = (Array.isArray(data.jobs) ? data.jobs : []) as BackgroundImportJob[]
-      const relevant = jobs.filter((job) => job.job_type === 'contacts.import' && Number(job.payload?.liste_id) === selectedListeId)
-      setImportJobs(relevant.slice(0, 5))
+      const relevant = jobs
+        .filter((job) => job.job_type === 'contacts.import' && Number(job.payload?.liste_id) === selectedListeId)
+        .sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''))
+
+      // Ne pas réafficher les anciens imports terminés à chaque ouverture de la page.
+      // Une confirmation terminée reste visible 10 secondes, comme son auto-masquage.
+      const visibleJobs = relevant.filter((job) => {
+        if (['queued', 'processing'].includes(job.status)) return true
+        const finishedAt = job.finished_at || job.updated_at || job.created_at
+        return finishedAt ? Date.now() - Date.parse(finishedAt) < 10_000 : false
+      })
+
+      // Si deux jobs terminés identiques ont été créés presque simultanément,
+      // ne montrer qu'une seule confirmation (la plus récente).
+      const seenCompletedImports = new Set<string>()
+      const deduplicatedJobs = visibleJobs.filter((job) => {
+        if (job.status !== 'completed') return true
+        const signature = [
+          job.title,
+          Number(job.payload?.liste_id),
+          Number(job.total_items || 0),
+          job.status,
+        ].join(':')
+        if (seenCompletedImports.has(signature)) return false
+        seenCompletedImports.add(signature)
+        return true
+      })
+
+      setImportJobs(deduplicatedJobs.slice(0, 5))
       for (const job of relevant) {
         if (job.status === 'completed' && !completedImportIds.current.has(job.id)) {
           completedImportIds.current.add(job.id)
