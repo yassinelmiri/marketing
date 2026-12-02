@@ -114,70 +114,103 @@ export async function GET() {
   if ('response' in result) return result.response
 
   const { admin, profile, isAdmin } = result
-  const { data: tasks, error: taskError } = await admin
-    .from('tasks')
-    .select('*')
-    .order('due_date', { ascending: true, nullsFirst: false })
-    .order('created_at', { ascending: false })
+  const pageSize = 500
+  const tasks = []
+  let offset = 0
 
-  if (taskError) return NextResponse.json({ error: 'Chargement des tâches impossible.' }, { status: 500 })
+  // Supabase/PostgREST may cap a response at 1,000 rows. Fetch stable,
+  // bounded pages so large workspaces do not silently lose older tasks.
+  while (true) {
+    const { data: page, error } = await admin
+      .from('tasks')
+      .select('*')
+      .order('due_date', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1)
 
-  const taskIds = (tasks ?? []).map((task) => Number(task.id))
-  const [assignmentResult, memberResult] = await Promise.all([
-    taskIds.length
-      ? admin.from('task_assignments').select('task_id,user_id').in('task_id', taskIds)
-      : Promise.resolve({ data: [], error: null }),
-    isAdmin
-      ? admin.from('user_profiles').select('id,prenom,nom,email').order('prenom')
-      : Promise.resolve({ data: [] }),
-  ])
-  const { data: assignments, error: assignmentError } = assignmentResult
-
-  if (assignmentError) {
-    return NextResponse.json({ error: 'Chargement des affectations impossible.' }, { status: 500 })
+    if (error) return NextResponse.json({ error: 'Chargement des tâches impossible.' }, { status: 500 })
+    tasks.push(...(page ?? []))
+    if (!page || page.length < pageSize) break
+    offset += pageSize
   }
 
-  const visibleTaskIds = new Set<number>()
-  if (!isAdmin) {
-    for (const assignment of assignments ?? []) {
-      if (Number(assignment.user_id) === profile.id) visibleTaskIds.add(Number(assignment.task_id))
-    }
-  }
-
-  // Only build member/assignee indexes from assignments that can be returned to this user.
-  const relevantAssignments = isAdmin
-    ? (assignments ?? [])
-    : (assignments ?? []).filter((assignment) => visibleTaskIds.has(Number(assignment.task_id)))
-  const memberIds = Array.from(new Set(relevantAssignments.map((assignment) => Number(assignment.user_id))))
-  const { data: assignedProfiles } = !isAdmin && memberIds.length
-    ? await admin.from('user_profiles').select('id,prenom,nom,email').in('id', memberIds)
-    : { data: [] }
-
-  const profiles = isAdmin ? (memberResult.data ?? []) : (assignedProfiles ?? [])
-  const profileById = new Map((profiles ?? []).map((member) => [Number(member.id), member]))
   const assigneesByTask = new Map<number, number[]>()
+  const visibleTaskIds = new Set<number>()
+  const taskIds = tasks.map((task) => Number(task.id))
 
-  for (const assignment of relevantAssignments) {
-    const taskId = Number(assignment.task_id)
-    const list = assigneesByTask.get(taskId) ?? []
-    list.push(Number(assignment.user_id))
-    assigneesByTask.set(taskId, list)
+  // Keep IN filters small and paginate assignments too: a large task list
+  // can otherwise exceed URL limits or the Supabase response row cap.
+  for (let start = 0; start < taskIds.length; start += pageSize) {
+    const idBatch = taskIds.slice(start, start + pageSize)
+    let assignmentOffset = 0
+    while (true) {
+      const { data: assignments, error } = await admin
+        .from('task_assignments')
+        .select('task_id,user_id')
+        .in('task_id', idBatch)
+        .order('task_id', { ascending: true })
+        .order('user_id', { ascending: true })
+        .range(assignmentOffset, assignmentOffset + pageSize - 1)
+
+      if (error) return NextResponse.json({ error: 'Chargement des affectations impossible.' }, { status: 500 })
+      for (const assignment of assignments ?? []) {
+        const taskId = Number(assignment.task_id)
+        const userId = Number(assignment.user_id)
+        const ids = assigneesByTask.get(taskId) ?? []
+        ids.push(userId)
+        assigneesByTask.set(taskId, ids)
+        if (userId === profile.id) visibleTaskIds.add(taskId)
+      }
+      if (!assignments || assignments.length < pageSize) break
+      assignmentOffset += pageSize
+    }
   }
 
-  const rows = (tasks ?? []).map((task) => {
-    const assigneeIds = assigneesByTask.get(Number(task.id)) ?? []
-    return {
-      ...task,
-      assignee_ids: assigneeIds,
-      assignees: assigneeIds.map((id) => profileById.get(id)).filter(Boolean),
+  const memberIds = Array.from(new Set(
+    Array.from(assigneesByTask.values()).flat().filter((id) => isAdmin || id === profile.id),
+  ))
+  const profiles = []
+  if (isAdmin) {
+    let memberOffset = 0
+    while (true) {
+      const { data: page, error } = await admin
+        .from('user_profiles')
+        .select('id,prenom,nom,email')
+        .order('prenom')
+        .order('id')
+        .range(memberOffset, memberOffset + pageSize - 1)
+      if (error) return NextResponse.json({ error: 'Chargement des membres impossible.' }, { status: 500 })
+      profiles.push(...(page ?? []))
+      if (!page || page.length < pageSize) break
+      memberOffset += pageSize
     }
-  })
+  } else {
+    for (let start = 0; start < memberIds.length; start += pageSize) {
+      const { data: page, error } = await admin
+        .from('user_profiles')
+        .select('id,prenom,nom,email')
+        .in('id', memberIds.slice(start, start + pageSize))
+      if (error) return NextResponse.json({ error: 'Chargement des membres impossible.' }, { status: 500 })
+      profiles.push(...(page ?? []))
+    }
+  }
+
+  const profileById = new Map(profiles.map((member) => [Number(member.id), member]))
+  const rows = tasks
+    .filter((task) => isAdmin || visibleTaskIds.has(Number(task.id)))
+    .map((task) => {
+      const assigneeIds = (assigneesByTask.get(Number(task.id)) ?? [])
+        .filter((id) => isAdmin || id === profile.id)
+      return {
+        ...task,
+        assignee_ids: assigneeIds,
+        assignees: assigneeIds.map((id) => profileById.get(id)).filter(Boolean),
+      }
+    })
 
   return NextResponse.json(
-    {
-      tasks: isAdmin ? rows : rows.filter((task) => visibleTaskIds.has(Number(task.id))),
-      members: isAdmin ? (profiles ?? []) : [],
-    },
+    { tasks: rows, members: isAdmin ? profiles : [] },
     { headers: { 'Cache-Control': 'no-store' } },
   )
 }
