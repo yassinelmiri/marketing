@@ -688,8 +688,8 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
             </div>
           </div>
           <div className="workspace-topbar-actions">
-            <NotificationBell userId={currentUser.id} />
-            {isAdmin && <BackgroundJobsIndicator />}
+            <NotificationBell userId={currentUser.id} onNavigate={(view) => { setActiveView(view); setVisitedViews((current) => current.includes(view) ? current : [...current, view]); setMobileNavOpen(false) }} />
+            {isAdmin && <BackgroundJobsIndicator onNavigate={(view) => { setActiveView(view); setVisitedViews((current) => current.includes(view) ? current : [...current, view]); setMobileNavOpen(false) }} />}
             <div className="workspace-topbar-user"><span>{userName}</span><small>{roleName}</small></div>
           </div>
         </header>
