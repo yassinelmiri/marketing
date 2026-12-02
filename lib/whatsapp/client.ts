@@ -153,7 +153,8 @@ export async function getWhatsAppClient(userId: number): Promise<Client> {
   }
 
   const runtime = runtimeFor(userId)
-  if (runtime.client && runtime.ready) return runtime.client
+  // Reuse a client while its QR is pending; status polling must never spawn another browser.
+  if (runtime.client) return runtime.client
   if (runtime.initialization) return runtime.initialization
 
   runtime.initialization = (async () => {
