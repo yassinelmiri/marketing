@@ -191,22 +191,35 @@ async function processJob(job) {
         if(currentError)throw currentError
         if(current.status==='cancelled'){await log(job.id,'warn','Import cancelled by user');return}
         const end=Math.min(rows.length,start+chunkSize)
+        const validRows=[]
         for(let index=start;index<end;index++){
           const row=rows[index]||{}
           const nom=String(row.nom||row.Nom||'').trim(), email=String(row.email||row.Email||'').trim()
-          if(!nom&&!email){errors.push('Ligne '+(index+1)+': nom ou e-mail obligatoire.');processed++;continue}
+          if(!nom&&!email){errors.push('Ligne '+(index+1)+': nom ou e-mail obligatoire.');continue}
           const val=(key)=>String(row[key]||'').trim()
-          const {data:contact,error:contactError}=await supabase.from('contacts').insert({
+          validRows.push({
             nom:nom||null,prenom:val('prenom')||null,reseau_social:val('raison_sociale')||val('reseau_social')||null,
             telephone:val('telephone')||null,mobile:val('mobile')||null,address:val('address')||null,
             code_postal:val('code_postal')||null,ville:val('ville')||null,email:email||null,
             profile:val('profile')||null,commentaire:val('commentaire')||null,created_by:userId
-          }).select('id').single()
-          if(contactError||!contact){errors.push('Ligne '+(index+1)+': '+(contactError?.message||'contact non créé'));processed++;continue}
-          const {error:linkError}=await supabase.from('liste_contacts').insert({liste_id:listeId,contact_id:Number(contact.id)})
-          if(linkError){await supabase.from('contacts').delete().eq('id',contact.id);errors.push('Ligne '+(index+1)+': '+linkError.message);processed++;continue}
-          created++;processed++
+          })
         }
+        if(validRows.length){
+          const {data:contacts,error:contactsError}=await supabase.from('contacts').insert(validRows).select('id')
+          if(contactsError||!contacts){
+            errors.push('Lot '+(Math.floor(start/chunkSize)+1)+': '+(contactsError?.message||'contacts non créés'))
+          }else{
+            const links=contacts.map(contact=>({liste_id:listeId,contact_id:Number(contact.id)}))
+            const {error:linkError}=await supabase.from('liste_contacts').insert(links)
+            if(linkError){
+              await supabase.from('contacts').delete().in('id',contacts.map(contact=>Number(contact.id)))
+              errors.push('Lot '+(Math.floor(start/chunkSize)+1)+': '+linkError.message)
+            }else{
+              created+=contacts.length
+            }
+          }
+        }
+        processed=end
         const progress=Math.floor(processed/rows.length*100)
         const {error:updateError}=await supabase.from('background_jobs').update({
           processed_items:processed,progress,total_items:rows.length,
