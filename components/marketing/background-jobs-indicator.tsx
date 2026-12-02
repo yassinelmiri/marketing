@@ -46,9 +46,11 @@ export function BackgroundJobsIndicator({ onNavigate }: { onNavigate: (view: str
         const jobs = (data.jobs ?? []) as Job[]
         if (!alive) return
         setIsAvailable(true)
-        setActiveJobs(jobs.filter((job) => ['queued', 'processing'].includes(job.status)))
-        setRecentJobs(jobs.slice(0, 8))
-        const current = new Map(jobs.map((job) => [job.id, job.status]))
+        // Email queue checks are internal scheduler heartbeats, not user-facing background tasks.
+        const visibleJobs = jobs.filter((job) => job.job_type !== 'email.campaign.tick')
+        setActiveJobs(visibleJobs.filter((job) => ['queued', 'processing'].includes(job.status)))
+        setRecentJobs(visibleJobs.slice(0, 8))
+        const current = new Map(visibleJobs.map((job) => [job.id, job.status]))
         const previous = previousStatuses.current
         if (previous) {
           for (const job of jobs) {
