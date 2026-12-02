@@ -13,6 +13,7 @@ This document records the current scalability work on the `chatgpt` branch. The 
 | E-mail tracking | Open/click events are read in 1,000-row pages. Campaign failure handling writes delivery logs in bounded pages; the campaign JSON summary keeps at most 1,000 failed addresses while the recipient table retains full detail. |
 | Prospection | Background search supports up to 50,000 records across 500 pages (100 records per page). Saving a result to a list accepts up to 50,000 records and writes in 100-row batches. |
 | WhatsApp campaigns | Campaign creation accepts up to 50,000 recipients and inserts recipient rows in batches of 500. Delivery remains queued and processed by the background worker. |
+| Tasks | The tasks API reads tasks, assignments and admin member profiles in stable 500-row pages; assignment lookups use 500-task ID batches and have a matching workspace-order index. The existing UI still paginates the loaded task array locally. |
 
 ## Runtime requirements
 
@@ -25,6 +26,8 @@ npm run worker:jobs
 Keep the existing environment variables configured: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_URL` (or `NEXT_PUBLIC_APP_URL`) and `CRON_SECRET`. Use PM2 or systemd so the worker restarts after a server reboot. The default worker concurrency is 3; tune `JOB_WORKER_CONCURRENCY` only after checking database and SMTP capacity.
 
 ## Important limitations
+
+- The tasks endpoint now avoids Supabase's single-response row cap, but it still returns the full visible task collection to the browser. The list/board filters and page controls operate client-side; true server-side task search, filters, statistics and Kanban columns are a separate UI/data-layer migration.
 
 - Workspace business collections are still accumulated in application memory after bounded database reads because existing screens consume shared arrays. This removes response truncation but is not true server-side pagination for campaigns, comments or lists; a future UI/data-layer migration should load those collections by page as the datasets grow.
 
