@@ -76,8 +76,12 @@ function decryptSession(payload: Buffer) {
 }
 
 function sessionObjectPath(session: string) {
-  const match = /^session-user_(\d+)$/.exec(session)
-  if (!match) throw new Error('Identifiant de session WhatsApp invalide.')
+  // whatsapp-web.js RemoteAuth names profiles "RemoteAuth-<clientId>".
+  // clientId is generated below as "user_<user_profiles.id>".
+  const match = /^RemoteAuth-user_(\d+)$/.exec(session)
+  if (!match) {
+    throw new Error('Identifiant de session WhatsApp invalide: format RemoteAuth utilisateur inattendu.')
+  }
   return match[1] + '/session.enc'
 }
 
