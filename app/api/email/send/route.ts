@@ -29,13 +29,24 @@ export async function GET(request: NextRequest) {
       ? kind === 'open' || kind === 'click' ? [kind] : kind === 'unread' ? ['open'] : []
       : null
     const shouldLoadEvents = ids.length > 0 && (!eventTypes || eventTypes.length > 0)
-    const eventQuery = shouldLoadEvents
-      ? admin.from('email_campaign_events').select('campaign_id,recipient_email,event_type,target_url').in('campaign_id', ids)
-      : null
-    const { data: events, error: eventsError } = eventQuery
-      ? await (eventTypes ? eventQuery.in('event_type', eventTypes) : eventQuery).limit(5000)
-      : { data: [], error: null }
-    if (eventsError) throw eventsError
+    const events: { campaign_id: number; recipient_email: string; event_type: string; target_url: string | null }[] = []
+    if (shouldLoadEvents) {
+      // Do not cap tracking reads at 5,000: that made campaign open/click
+      // totals inaccurate as soon as a campaign passed that volume.
+      const eventPageSize = 1000
+      for (let offset = 0; ; offset += eventPageSize) {
+        let eventQuery = admin.from('email_campaign_events')
+          .select('id,campaign_id,recipient_email,event_type,target_url')
+          .in('campaign_id', ids)
+        if (eventTypes) eventQuery = eventQuery.in('event_type', eventTypes)
+        const { data: page, error: pageError } = await eventQuery
+          .order('id', { ascending: true })
+          .range(offset, offset + eventPageSize - 1)
+        if (pageError) throw pageError
+        events.push(...(page ?? []))
+        if (!page || page.length < eventPageSize) break
+      }
+    }
 
     if (detailsRequested) {
       if (kind === 'open' || kind === 'click') {
