@@ -157,7 +157,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Numéro ou message manquant.' }, { status: 400 })
     }
     try {
-      const client = await getWhatsAppClient()
+      const client = await getWhatsAppClient(auth.userId)
       const chatId = `${phone}@c.us`
       await client.sendMessage(chatId, message)
       return NextResponse.json({ success: true, sent_to: phone })
