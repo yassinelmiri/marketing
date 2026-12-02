@@ -124,7 +124,11 @@ Les permissions sont contrôlées à partir des données de l'application. Les p
 | Import / export | XLSX |
 | Icônes | Lucide React |
 
-## 6. Architecture du projet
+## 6. Traitement de gros volumes
+
+La branche `chatgpt` inclut des traitements paginés et des imports en arrière-plan pour les volumes supérieurs à 10 000 enregistrements. Les capacités, limites et étapes de déploiement sont détaillées dans [`docs/scalability-10000.md`](docs/scalability-10000.md).
+
+## 7. Architecture du projet
 
 ```text
 app/                       Pages Next.js et routes API
