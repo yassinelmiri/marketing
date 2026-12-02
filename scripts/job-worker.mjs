@@ -81,7 +81,7 @@ async function processJob(job) {
       const records=[],fieldSet=new Set()
       let total=null,totalPages=null,previousFirst='',page=1,done=false
       await log(job.id,'info','Prospection search started')
-      while(page<=50&&records.length<5000&&!stopping&&!done){
+      while(page<=500&&records.length<50000&&!stopping&&!done){
         const {data:current,error:currentError}=await supabase.from('background_jobs').select('status').eq('id',job.id).single()
         if(currentError)throw currentError
         if(current.status==='cancelled'){await log(job.id,'warn','Prospection search cancelled');return}
@@ -97,9 +97,9 @@ async function processJob(job) {
         const firstId=String(data.rawFirstId??rows[0]?.id??rows[0]?.email??JSON.stringify(rows[0]))
         if(page>1&&firstId===previousFirst){done=true;break}
         previousFirst=firstId
-        records.push(...rows.slice(0, Math.max(0, 5000 - records.length)))
-        const processed=Math.min(records.length,5000)
-        const progressTotal = total && total > 0 ? Math.min(5000, total) : 5000
+        records.push(...rows.slice(0, Math.max(0, 50000 - records.length)))
+        const processed=Math.min(records.length,50000)
+        const progressTotal = total && total > 0 ? Math.min(50000, total) : 50000
         const {error:progressError}=await supabase.from('background_jobs').update({
           progress:Math.min(99,Math.floor(processed/progressTotal*100)),processed_items:processed,total_items:progressTotal,
           updated_at:new Date().toISOString()
@@ -116,7 +116,7 @@ async function processJob(job) {
       if(latest?.status==='cancelled')return
       await supabase.from('background_jobs').update({
         status:'completed',progress:100,processed_items:records.length,total_items:records.length,
-        result:{records:records.slice(0,5000),fields:Array.from(fieldSet).slice(0,150),total:total??records.length,totalPages,pages:page},
+        result:{records:records.slice(0,50000),fields:Array.from(fieldSet).slice(0,150),total:total??records.length,totalPages,pages:page},
         finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()
       }).eq('id',job.id)
       await log(job.id,'info','Prospection search completed: '+records.length+' records')
@@ -125,7 +125,7 @@ async function processJob(job) {
     if(job.job_type==='prospection.list.import') {
       const rows=Array.isArray(job.payload?.rows)?job.payload.rows:[]
       const userId=Number(job.payload?.created_by)
-      if(!rows.length||rows.length>5000||!Number.isSafeInteger(userId)||userId<=0)throw new Error('Invalid prospection import payload')
+      if(!rows.length||rows.length>50000||!Number.isSafeInteger(userId)||userId<=0)throw new Error('Invalid prospection import payload')
       let listId=Number(job.result?.listId||0)
       if(!listId){
         const {data:list,error:listError}=await supabase.from('listes').insert({
@@ -141,7 +141,7 @@ async function processJob(job) {
       }
       const errors=Array.isArray(job.result?.errors)?job.result.errors.slice():[]
       let created=Number(job.result?.created||0),processed=Number(job.processed_items||0)
-      const batchSize=25
+      const batchSize=100
       await log(job.id,'info','Prospection list import started; '+rows.length+' contacts')
       for(let start=processed;start<rows.length&&!stopping;start+=batchSize){
         const {data:current,error:currentError}=await supabase.from('background_jobs').select('status').eq('id',job.id).single()
@@ -184,7 +184,7 @@ async function processJob(job) {
       const errors=Array.isArray(job.result?.errors)?job.result.errors.slice():[]
       let created=Number(job.result?.created||0)
       let processed=Number(job.processed_items||0)
-      const chunkSize=25
+      const chunkSize=100
       await log(job.id,'info','Contact import started; '+rows.length+' row(s)')
       for(let start=processed;start<rows.length&&!stopping;start+=chunkSize){
         const {data:current,error:currentError}=await supabase.from('background_jobs').select('status').eq('id',job.id).single()
