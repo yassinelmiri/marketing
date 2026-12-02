@@ -168,7 +168,9 @@ export async function GET() {
   }
 
   const memberIds = Array.from(new Set(
-    Array.from(assigneesByTask.values()).flat().filter((id) => isAdmin || id === profile.id),
+    Array.from(assigneesByTask.entries())
+      .filter(([taskId]) => isAdmin || visibleTaskIds.has(taskId))
+      .flatMap(([, ids]) => ids),
   ))
   const profiles = []
   if (isAdmin) {
