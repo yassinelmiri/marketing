@@ -33,15 +33,12 @@ export async function POST(request: NextRequest) {
     const [
       { data: smtpAccounts, error: smtpError },
       { data: lists, error: listsError },
-      { data: links, error: linksError },
     ] = await Promise.all([
       admin.from('smtp_accounts').select('id,name,email,from_name,is_active').in('id', smtpIds).eq('is_active', true),
       admin.from('listes').select('id,nom').in('id', listeIds),
-      admin.from('liste_contacts').select('contact_id').in('liste_id', listeIds),
     ])
     if (smtpError || (smtpAccounts ?? []).length !== smtpIds.length) return NextResponse.json({ error: 'Un ou plusieurs comptes expéditeurs sont introuvables ou désactivés.' }, { status: 404 })
     if (listsError || (lists ?? []).length !== listeIds.length) return NextResponse.json({ error: 'Une ou plusieurs listes sont introuvables.' }, { status: 404 })
-    if (linksError) throw linksError
 
     type SmtpAccount = NonNullable<typeof smtpAccounts>[number]
     const smtpById = new Map<number, SmtpAccount>(
@@ -50,22 +47,62 @@ export async function POST(request: NextRequest) {
     const primarySmtp = smtpIds.map((id) => smtpById.get(id)).find(Boolean)
     if (!primarySmtp) return NextResponse.json({ error: 'Un ou plusieurs comptes expéditeurs sont introuvables ou désactivés.' }, { status: 404 })
 
-    const contactIds = Array.from(new Set((links ?? []).map((x) => Number(x.contact_id)).filter(Number.isSafeInteger)))
-    if (!contactIds.length) return NextResponse.json({ error: 'Les listes sélectionnées ne contiennent aucun contact.' }, { status: 400 })
-    const [
-      { data: contacts, error: contactsError },
-      { data: suppressed, error: suppressedError },
-    ] = await Promise.all([
-      admin.from('contacts').select('email').in('id', contactIds),
-      admin.from('email_unsubscribes').select('email'),
-    ])
-    if (contactsError) throw contactsError
-    if (suppressedError) throw suppressedError
-    let recipients = normalizeUniqueRecipients((contacts ?? []).map((contact) => contact.email))
-    const excluded = new Set((suppressed ?? []).map((x) => String(x.email).toLowerCase()))
-    recipients = recipients.filter((email) => !excluded.has(email))
+    // Supabase/PostgREST returns a bounded number of rows per request. Read
+    // associations and suppression addresses page by page instead of silently
+    // truncating a campaign at the API response limit.
+    const READ_PAGE_SIZE = 1000
+    const CONTACT_ID_BATCH_SIZE = 500
+    const INSERT_BATCH_SIZE = 500
+    const MAX_CAMPAIGN_RECIPIENTS = 100000
+    const excluded = new Set<string>()
+    for (let offset = 0; ; offset += READ_PAGE_SIZE) {
+      const { data: page, error } = await admin.from('email_unsubscribes')
+        .select('email')
+        .order('email', { ascending: true })
+        .range(offset, offset + READ_PAGE_SIZE - 1)
+      if (error) throw error
+      for (const row of page ?? []) {
+        const email = String(row.email ?? '').trim().toLowerCase()
+        if (email) excluded.add(email)
+      }
+      if (!page || page.length < READ_PAGE_SIZE) break
+    }
+
+    const contactIds = new Set<number>()
+    for (let offset = 0; ; offset += READ_PAGE_SIZE) {
+      const { data: page, error } = await admin.from('liste_contacts')
+        .select('id,contact_id')
+        .in('liste_id', listeIds)
+        .order('id', { ascending: true })
+        .range(offset, offset + READ_PAGE_SIZE - 1)
+      if (error) throw error
+      for (const row of page ?? []) {
+        const id = Number(row.contact_id)
+        if (Number.isSafeInteger(id) && id > 0) contactIds.add(id)
+      }
+      if (!page || page.length < READ_PAGE_SIZE) break
+    }
+    if (!contactIds.size) return NextResponse.json({ error: 'Les listes sélectionnées ne contiennent aucun contact.' }, { status: 400 })
+
+    const recipients: string[] = []
+    const seenRecipients = new Set<string>()
+    const allContactIds = Array.from(contactIds)
+    for (let offset = 0; offset < allContactIds.length; offset += CONTACT_ID_BATCH_SIZE) {
+      const ids = allContactIds.slice(offset, offset + CONTACT_ID_BATCH_SIZE)
+      const { data: contacts, error } = await admin.from('contacts')
+        .select('email')
+        .in('id', ids)
+      if (error) throw error
+      for (const email of normalizeUniqueRecipients((contacts ?? []).map((contact) => contact.email))) {
+        if (excluded.has(email) || seenRecipients.has(email)) continue
+        seenRecipients.add(email)
+        recipients.push(email)
+        if (recipients.length > MAX_CAMPAIGN_RECIPIENTS) {
+          return NextResponse.json({ error: 'Cette campagne dépasse la limite de 100 000 destinataires. Divisez les listes en plusieurs campagnes.' }, { status: 413 })
+        }
+      }
+    }
     if (!recipients.length) return NextResponse.json({ error: 'Aucun destinataire valide après exclusion des désabonnements.' }, { status: 400 })
-    if (recipients.length > 5000) return NextResponse.json({ error: 'Maximum 5 000 destinataires par campagne.' }, { status: 400 })
 
     const status = scheduledAt.getTime() > Date.now() ? 'scheduled' : 'pending'
     const { data: campaign, error: insertError } = await admin.from('email_campaigns').insert({
