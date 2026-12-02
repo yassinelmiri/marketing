@@ -260,13 +260,13 @@ export async function POST(request: NextRequest) {
         if(existingError)throw existingError
         if(existing)return NextResponse.json({success:true,jobId:existing.id,status:existing.status,reused:true})
       }
-      const payload={filters,paginationMode:['page','pageSize','offset'].includes(body.paginationMode)?body.paginationMode:'page',filterMode:['query','filter','filters','none'].includes(body.filterMode)?body.filterMode:'query',request_id:requestId,created_by:Number(auth.profile.id),max_records:5000,max_pages:50}
-      const {data,error}=await admin.from('background_jobs').insert({module:'prospection',job_type:'prospection.search',title:'Recherche Prospection — '+filters.length+' filtre(s)',payload,created_by:Number(auth.profile.id),priority:0,total_items:5000}).select('id').single()
+      const payload={filters,paginationMode:['page','pageSize','offset'].includes(body.paginationMode)?body.paginationMode:'page',filterMode:['query','filter','filters','none'].includes(body.filterMode)?body.filterMode:'query',request_id:requestId,created_by:Number(auth.profile.id),max_records:50000,max_pages:500}
+      const {data,error}=await admin.from('background_jobs').insert({module:'prospection',job_type:'prospection.search',title:'Recherche Prospection — '+filters.length+' filtre(s)',payload,created_by:Number(auth.profile.id),priority:0,total_items:50000}).select('id').single()
       if(error)throw error
       return NextResponse.json({success:true,jobId:data.id,status:'queued'},{status:201})
     }
-    if (body?.action !== 'save-list' || typeof body.name !== 'string' || !body.name.trim() || !Array.isArray(body.records) || body.records.length === 0 || body.records.length > 5000) {
-      return NextResponse.json({ error: 'Nom de liste ou résultats invalides (maximum 5 000 contacts par sauvegarde).' }, { status: 400 })
+    if (body?.action !== 'save-list' || typeof body.name !== 'string' || !body.name.trim() || !Array.isArray(body.records) || body.records.length === 0 || body.records.length > 50000) {
+      return NextResponse.json({ error: 'Nom de liste ou résultats invalides (maximum 50 000 contacts par sauvegarde).' }, { status: 400 })
     }
     const mapping = body.mapping && typeof body.mapping === 'object' && !Array.isArray(body.mapping) ? body.mapping as Record<string, string> : {}
     const fieldCandidates: Record<string, string[]> = {
