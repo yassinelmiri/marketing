@@ -6,7 +6,7 @@ This document records the current scalability work on the `chatgpt` branch. The 
 
 | Module | Current behavior |
 | --- | --- |
-| Workspace datasets | Campaigns, comments, lists, campaign/list links, campaign types and memberships load in stable pages of 500 rows. |
+| Workspace datasets | Campaigns, comments, lists, campaign/list links, campaign types and memberships load in stable pages of 500 rows in both the client refresh path and the server bootstrap. The bootstrap no longer silently truncates at fixed 500/1,000/2,000-row limits. |
 | Contacts | The contacts API remains server-paginated (10–100 rows per page). Bulk deletion accepts up to 50,000 IDs and executes in 500-ID batches. |
 | Contacts import | Background imports accept up to 50,000 rows and insert contacts plus list links in 100-row batches. |
 | E-mail campaigns | Campaign preparation reads list associations and unsubscribe records in 1,000-row pages, reads contact details in 500-ID batches, deduplicates normalized e-mail addresses, and supports up to 100,000 recipients. Recipient rows are inserted in batches of 500. |
@@ -25,6 +25,8 @@ npm run worker:jobs
 Keep the existing environment variables configured: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_URL` (or `NEXT_PUBLIC_APP_URL`) and `CRON_SECRET`. Use PM2 or systemd so the worker restarts after a server reboot. The default worker concurrency is 3; tune `JOB_WORKER_CONCURRENCY` only after checking database and SMTP capacity.
 
 ## Important limitations
+
+- Workspace business collections are still accumulated in application memory after bounded database reads because existing screens consume shared arrays. This removes response truncation but is not true server-side pagination for campaigns, comments or lists; a future UI/data-layer migration should load those collections by page as the datasets grow.
 
 - These are bounded-page and background-batch improvements, not unlimited processing. Current application limits are 50,000 rows for imports/Prospection/WhatsApp and 100,000 recipients for e-mail campaigns.
 - Some import payloads and Prospection results are still stored in the `background_jobs` JSONB record. For substantially larger files or hundreds of thousands of rows, the next architectural step is staging data in Supabase Storage or a dedicated staging table and having workers read it incrementally.
