@@ -26,7 +26,9 @@ function CircularProgress({ value }: { value: number }) {
 }
 
 export function BackgroundJobsIndicator({ onNavigate }: { onNavigate: (view: string) => void }) {
-  const [activeJobs, setActiveJobs] = useState<Job[]>([])\n  const [recentJobs, setRecentJobs] = useState<Job[]>([])\n  const [open, setOpen] = useState(false)
+  const [activeJobs, setActiveJobs] = useState<Job[]>([])
+  const [recentJobs, setRecentJobs] = useState<Job[]>([])
+  const [open, setOpen] = useState(false)
   const [isAvailable, setIsAvailable] = useState(true)
   const previousStatuses = useRef<Map<string, string> | null>(null)
   const toast = useToast()
@@ -44,7 +46,8 @@ export function BackgroundJobsIndicator({ onNavigate }: { onNavigate: (view: str
         const jobs = (data.jobs ?? []) as Job[]
         if (!alive) return
         setIsAvailable(true)
-        setActiveJobs(jobs.filter((job) => ['queued', 'processing'].includes(job.status)))\n        setRecentJobs(jobs.slice(0, 8))
+        setActiveJobs(jobs.filter((job) => ['queued', 'processing'].includes(job.status)))
+        setRecentJobs(jobs.slice(0, 8))
         const current = new Map(jobs.map((job) => [job.id, job.status]))
         const previous = previousStatuses.current
         if (previous) {
