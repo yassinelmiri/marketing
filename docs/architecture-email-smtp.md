@@ -41,7 +41,8 @@ Principes :
 - La campagne et les destinataires sont déjà placés en file Supabase par `/api/email/campaigns`; la requête HTTP de création ne fait pas l'envoi SMTP.
 - Le worker traite au maximum trois campagnes par passage.
 - La concurrence par campagne est plafonnée à dix destinataires, avec une valeur par défaut de cinq.
-- L'API limite actuellement une campagne à 5 000 destinataires.
+- La préparation des campagnes lit les associations, les contacts et les désabonnements par pages bornées de 1 000 lignes, déduplique les e-mails et accepte jusqu’à 100 000 destinataires par campagne. Les lignes destinataires sont insérées par lots de 500.
+- Les statistiques d’ouverture et de clic parcourent les événements par pages de 1 000 lignes afin d’éviter une troncature à 5 000 événements.
 - Le tracking d'ouverture dépend du chargement du pixel par le logiciel de messagerie ; il ne représente donc pas une mesure exacte des lectures.
 - Le tracking des clics ne mesure que les liens HTTP(S) réécrits dans le HTML.
 - Les détails d'activité affichés dans le tableau de bord doivent être paginés côté interface pour les gros volumes.
@@ -118,7 +119,7 @@ Valeurs initiales proposées, à adapter aux limites réelles du fournisseur SMT
 | Délai entre batches | 5 à 30 secondes |
 | Tentatives sur erreur temporaire | 3 maximum |
 | Campagnes simultanées | 3 au départ |
-| Destinataires par campagne | Limite applicative actuelle : 5 000 |
+| Destinataires par campagne | Jusqu’à 100 000, préparation paginée et insertion par lots |
 
 Ces valeurs ne sont pas des garanties de capacité SMTP. Elles doivent être configurables et rester inférieures aux limites du fournisseur.
 
