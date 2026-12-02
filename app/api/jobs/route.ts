@@ -68,8 +68,8 @@ export async function POST(request: NextRequest) {
   if(body.job_type==='contacts.import') {
     const listeId=Number(body.liste_id)
     const rows=Array.isArray(body.rows)?body.rows:[]
-    if(!Number.isSafeInteger(listeId)||listeId<=0||rows.length===0||rows.length>10000)
-      return NextResponse.json({error:'Liste ou données d’import invalides (maximum 10 000 lignes).'}, {status:400})
+    if(!Number.isSafeInteger(listeId)||listeId<=0||rows.length===0||rows.length>50000)
+      return NextResponse.json({error:'Liste ou données d’import invalides (maximum 50 000 lignes).'}, {status:400})
     if(rows.some(row=>!row||typeof row!=='object'||Object.values(row).some(v=>typeof v!=='string')))
       return NextResponse.json({error:'Format des lignes invalide.'},{status:400})
     const {data:liste,error:listeError}=await auth.admin.from('listes').select('id').eq('id',listeId).maybeSingle()
