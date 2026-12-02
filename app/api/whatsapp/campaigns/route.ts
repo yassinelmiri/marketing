@@ -205,8 +205,8 @@ export async function POST(request: NextRequest) {
   if (!name || !message || body.consent_confirmed !== true) {
     return NextResponse.json({ error: 'Nom, message et confirmation du consentement obligatoires.' }, { status: 400 })
   }
-  if (!recipients.length || recipients.length > 5000) {
-    return NextResponse.json({ error: 'La campagne doit contenir entre 1 et 5 000 destinataires.' }, { status: 400 })
+  if (!recipients.length || recipients.length > 50000) {
+    return NextResponse.json({ error: 'La campagne doit contenir entre 1 et 50 000 destinataires.' }, { status: 400 })
   }
 
   const cleanRecipients: { contact_name: string; phone: string; status: RecipientStatus }[] = []
