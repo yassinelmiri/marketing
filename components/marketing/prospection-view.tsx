@@ -194,7 +194,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
       </div>}
       <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',marginTop:18}}>
         <button type="button" style={primary} disabled={searching||loadingFields||!fields.length} onClick={()=>void searchAll()}>{searching?<Loader2 size={16}/>:<Filter size={16}/>} {searching?'Recherche en cours…':'Lancer la recherche'}</button>
-        <span style={{fontSize:12,color:'#7b8494'}}>Maximum 5 000 contacts par préparation.</span>
+        <span style={{fontSize:12,color:'#7b8494'}}>Maximum 50 000 contacts par préparation.</span>
       </div>
 
       {(searching || (result !== null && preparationProgress === 100)) && <div style={progressPanel} role="status" aria-live="polite">
