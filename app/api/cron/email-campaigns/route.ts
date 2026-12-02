@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
       let offset = start
       let sent = Number(campaign.sent_count) || 0
       let failed = Number(campaign.failed_count) || 0
-      const failedRecipients = Array.isArray(campaign.failed_recipients) ? [...campaign.failed_recipients] : []
+      const failedRecipients = Array.isArray(campaign.failed_recipients) ? campaign.failed_recipients.slice(0, 1000) : []
       const deadline = Date.now() + 44000
 
       const sendConcurrency = Math.min(10, Math.max(1, Number(process.env.EMAIL_WORKER_CONCURRENCY) || 5))
@@ -153,7 +153,7 @@ export async function GET(request: NextRequest) {
           }))
           for (const result of results) {
             if (result.sent) sent++
-            if (result.failed) { failed++; failedRecipients.push(result.recipient) }
+            if (result.failed) { failed++; if (failedRecipients.length < 1000) failedRecipients.push(result.recipient) }
           }
           const { error: logError } = await admin.from('email_delivery_logs').insert(results.map((result) => ({
             campaign_id: campaign.id,
@@ -201,18 +201,26 @@ export async function GET(request: NextRequest) {
       // count every unprocessed recipient as failed so the UI never stays at 0%.
       const offset = Math.max(0, Number(campaign.recipient_offset) || 0)
       const remaining = Math.max(0, Number(campaign.total_recipients) - offset)
-      const { data: pendingRows, error: pendingError } = await admin.from('email_campaign_recipients')
-        .select('id,email').eq('campaign_id', campaign.id).eq('status', 'pending')
-      if (pendingError) console.error('[email/worker] pending recipient lookup failed:', pendingError.message)
-      if (pendingRows?.length) {
-        const failedAt = new Date().toISOString()
-        await admin.from('email_campaign_recipients').update({ status: 'failed', error_message: 'Échec de traitement de la campagne.', processed_at: failedAt })
-          .eq('campaign_id', campaign.id).eq('status', 'pending')
-        await admin.from('email_delivery_logs').insert(pendingRows.map((row) => ({
+      const failedAt = new Date().toISOString()
+      // Log every pending recipient in bounded pages; the status update itself
+      // remains a single set-based statement and does not load the full queue.
+      for (let offset = 0; ; offset += 1000) {
+        const { data: pendingPage, error: pendingError } = await admin.from('email_campaign_recipients')
+          .select('id,email').eq('campaign_id', campaign.id).eq('status', 'pending')
+          .order('id', { ascending: true }).range(offset, offset + 999)
+        if (pendingError) throw pendingError
+        if (!pendingPage?.length) break
+        const { error: logError } = await admin.from('email_delivery_logs').insert(pendingPage.map((row) => ({
           campaign_id: campaign.id, recipient_email: row.email, status: 'failed',
           error_message: 'Échec de traitement de la campagne.', smtp_account_id: null,
         })))
+        if (logError) console.error('[email/worker] failure log insert failed:', campaign.id, logError.message)
+        if (pendingPage.length < 1000) break
       }
+      const { error: markPendingError } = await admin.from('email_campaign_recipients')
+        .update({ status: 'failed', error_message: 'Échec de traitement de la campagne.', processed_at: failedAt })
+        .eq('campaign_id', campaign.id).eq('status', 'pending')
+      if (markPendingError) throw markPendingError
       const sent = Number(campaign.sent_count) || 0
       const failed = (Number(campaign.failed_count) || 0) + remaining
       const failedRecipients = Array.isArray(campaign.failed_recipients) ? campaign.failed_recipients : []
