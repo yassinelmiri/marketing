@@ -202,8 +202,7 @@ export async function GET() {
   const rows = tasks
     .filter((task) => isAdmin || visibleTaskIds.has(Number(task.id)))
     .map((task) => {
-      const assigneeIds = (assigneesByTask.get(Number(task.id)) ?? [])
-        .filter((id) => isAdmin || id === profile.id)
+      const assigneeIds = assigneesByTask.get(Number(task.id)) ?? []
       return {
         ...task,
         assignee_ids: assigneeIds,
