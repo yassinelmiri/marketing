@@ -152,6 +152,9 @@ export async function getWhatsAppClient(userId: number): Promise<Client> {
     throw new Error('WhatsApp Web nécessite un processus Node.js persistant.')
   }
 
+  // Fail before launching Chromium if the encryption key is missing or malformed.
+  getEncryptionKey()
+
   const runtime = runtimeFor(userId)
   // Reuse a client while its QR is pending; status polling must never spawn another browser.
   if (runtime.client) return runtime.client
