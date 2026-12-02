@@ -12,26 +12,40 @@ if (!supabaseUrl || !serviceKey || !appUrl || !cronSecret) {
 }
 const supabase=createClient(supabaseUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}})
 let stopping=false
-let lastAutoEnqueue=0
+let lastEmailTick=0
+let activeEmailTick=false
 const concurrency=Math.max(1,Number(process.env.JOB_WORKER_CONCURRENCY)||3)
 const activeWorkers=new Set()
-const autoEnqueueMs=Math.max(10000,Number(process.env.EMAIL_JOB_INTERVAL_MS)||15000)
+const emailTickIntervalMs=Math.max(10000,Number(process.env.EMAIL_JOB_INTERVAL_MS)||15000)
 
-async function enqueueEmailTickIfNeeded(){
-  if(Date.now()-lastAutoEnqueue<autoEnqueueMs)return
-  lastAutoEnqueue=Date.now()
-  const {data:active,error}=await supabase.from('background_jobs').select('id').eq('job_type','email.campaign.tick').in('status',['queued','processing']).limit(1)
-  if(error){console.warn('[job-worker] active-job check:',error.message);return}
-  if(active?.length)return
-  const {error:insertError}=await supabase.from('background_jobs').insert({module:'email',job_type:'email.campaign.tick',title:'Vérification de la file e-mail',payload:{},priority:-1})
-  if(insertError)console.warn('[job-worker] enqueue email tick:',insertError.message)
+function scheduleEmailCampaignTick(){
+  if(activeEmailTick||Date.now()-lastEmailTick<emailTickIntervalMs)return
+  lastEmailTick=Date.now()
+  activeEmailTick=true
+  ;(async()=>{
+    try{
+      const response=await fetchWithRetry(appUrl+'/api/cron/email-campaigns',{headers:{Authorization:'Bearer '+cronSecret,Accept:'application/json'},cache:'no-store',timeoutMs:65000},4)
+      const body=await response.text()
+      if(!response.ok)throw new Error('HTTP '+response.status+': '+body.slice(0,500))
+      const result=JSON.parse(body||'{}')
+      if(Array.isArray(result.processed)&&result.processed.length){
+        console.log('[job-worker] email campaign tick:',JSON.stringify(result.processed))
+      }
+    }catch(error){
+      console.warn('[job-worker] email queue check failed; will retry on next interval:',error instanceof Error?error.message:String(error))
+    }finally{activeEmailTick=false}
+  })()
 }
 
 async function fetchWithRetry(url, options, attempts = 4) {
   let lastError
   for (let attempt = 0; attempt < attempts; attempt++) {
     try {
-      const response = await fetch(url, options)
+      const requestOptions={...options}
+      const timeoutMs=Number(requestOptions.timeoutMs||0)
+      delete requestOptions.timeoutMs
+      if(timeoutMs>0)requestOptions.signal=AbortSignal.timeout(timeoutMs)
+      const response = await fetch(url, requestOptions)
       const retryable = response.status === 408 || response.status === 425 || response.status === 429 || [500, 502, 503, 504].includes(response.status)
       if (!retryable || attempt === attempts - 1) return response
       const retryAfter = Number(response.headers.get('retry-after') || 0)
@@ -210,7 +224,7 @@ async function processJob(job) {
       return
     }
     if(job.job_type==='email.campaign.tick') {
-      const response=await fetch(appUrl+'/api/cron/email-campaigns',{headers:{Authorization:'Bearer '+cronSecret,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(65000)})
+      const response=await fetchWithRetry(appUrl+'/api/cron/email-campaigns',{headers:{Authorization:'Bearer '+cronSecret,Accept:'application/json'},cache:'no-store',timeoutMs:65000},4)
       const result=await response.text()
       if(!response.ok) throw new Error('Email campaign tick HTTP '+response.status+': '+result.slice(0,500))
       await supabase.from('background_jobs').update({status:'completed',progress:100,result:{response:result.slice(0,4000)},finished_at:new Date().toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id)
@@ -267,7 +281,7 @@ async function processJob(job) {
 async function main(){
   console.log('[job-worker] Started '+workerId+' polling every '+pollMs+'ms with concurrency '+concurrency)
   while(!stopping){
-    await enqueueEmailTickIfNeeded()
+    scheduleEmailCampaignTick()
     if(activeWorkers.size>=concurrency){await new Promise(r=>setTimeout(r,pollMs));continue}
     const {data,error}=await supabase.rpc('claim_background_job',{p_worker:workerId,p_types:['email.campaign.tick','whatsapp.campaign.send','contacts.import','prospection.list.import','prospection.search']})
     if(error) {console.error('[job-worker] claim failed:',error.message);await new Promise(r=>setTimeout(r,pollMs));continue}
