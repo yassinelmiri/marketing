@@ -39,13 +39,6 @@ export async function GET() {
   if ('response' in auth) return auth.response
 
   const serverless = isWhatsAppServerless()
-  if (!serverless) {
-    // Restore only the authenticated user's session from the private Supabase store.
-    void getWhatsAppClient(auth.userId).catch((error) => {
-      console.error('[WhatsApp status] initialization rejected for user ' + auth.userId + ':', error)
-    })
-  }
-
   const status = getWhatsAppStatus(auth.userId)
   return NextResponse.json({
     ready: status.ready,
@@ -55,4 +48,36 @@ export async function GET() {
     platform: serverless ? 'serverless' : 'persistent-node',
     qrSupported: !serverless,
   }, { headers: { 'Cache-Control': 'no-store' } })
+}
+
+export async function POST() {
+  const auth = await authorize()
+  if ('response' in auth) return auth.response
+
+  if (isWhatsAppServerless()) {
+    return NextResponse.json({
+      error: 'WhatsApp Web nécessite un processus Node.js persistant.',
+      ready: false,
+      qr: null,
+      platform: 'serverless',
+      qrSupported: false,
+    }, { status: 503 })
+  }
+
+  try {
+    // Chromium and the personal WhatsApp session start only after an explicit user click.
+    await getWhatsAppClient(auth.userId)
+  } catch (error) {
+    console.error('[WhatsApp start] initialization rejected for user ' + auth.userId + ':', error)
+  }
+
+  const status = getWhatsAppStatus(auth.userId)
+  return NextResponse.json({
+    ready: status.ready,
+    qr: status.qrDataUrl,
+    error: status.error,
+    logs: status.logs,
+    platform: 'persistent-node',
+    qrSupported: true,
+  }, { status: status.error && !status.qrDataUrl && !status.ready ? 500 : 200, headers: { 'Cache-Control': 'no-store' } })
 }
