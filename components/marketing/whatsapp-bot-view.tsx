@@ -559,7 +559,7 @@ export function WhatsAppBotView() {
         <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Diagnostic WhatsApp · Logs de connexion</summary>
         <div style={{ paddingTop: 12 }}>
           {waStatus.platform === 'serverless' && (
-            <p role="alert">QR non pris en charge sur Vercel/serverless : WhatsApp Web (Puppeteer) nécessite un processus Node.js persistant et un stockage de session persistant.</p>
+            <p role="alert">QR non pris en charge dans cet environnement serverless : WhatsApp Web nécessite un processus Node.js persistant.</p>
           )}
           {waStatus.error && <p role="alert"><strong>Erreur :</strong> {waStatus.error}</p>}
           {!waStatus.logs?.length && <p>Aucun événement enregistré pour le moment.</p>}
