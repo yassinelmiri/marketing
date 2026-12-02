@@ -43,6 +43,7 @@ export function WhatsAppBotView() {
 
   const [waStatus, setWaStatus] = useState<{ ready: boolean; qr: string | null; error?: string | null; logs?: { at: string; level: 'info' | 'warn' | 'error'; message: string }[]; platform?: string; qrSupported?: boolean }>({ ready: false, qr: null, logs: [] })
   const [showQrModal, setShowQrModal] = useState(false)
+  const [startingWhatsApp, setStartingWhatsApp] = useState(false)
   const [sending, setSending] = useState(false)
 
   const { savedCampaigns, loadingSaved, refreshSavedCampaigns } = useWhatsAppCampaigns(setError)
@@ -390,6 +391,27 @@ export function WhatsAppBotView() {
     }
   }
 
+  async function startWhatsAppConnection() {
+    setShowQrModal(true)
+    setError('')
+    if (waStatus.ready || startingWhatsApp) return
+
+    setStartingWhatsApp(true)
+    try {
+      const response = await fetch('/api/whatsapp/status', {
+        method: 'POST',
+        cache: 'no-store',
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Impossible de démarrer WhatsApp.')
+      setWaStatus(data)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Impossible de démarrer WhatsApp.')
+    } finally {
+      setStartingWhatsApp(false)
+    }
+  }
+
   async function exportResults() {
     const XLSX = await import('xlsx')
     const rows = contacts.map((contact) => ({
@@ -541,16 +563,16 @@ export function WhatsAppBotView() {
                   ? '❌ ' + waStatus.error
                   : waStatus.qr
                     ? '⚠️ En attente du scan du QR code.'
-                    : '⏳ Initialisation de la connexion…'}
+                    : 'Non connecté — cliquez sur « Afficher le QR code » pour démarrer.'}
             </span>
           </div>
           <button
             type="button"
             className="workspace-primary wa-action-button"
-            onClick={() => setShowQrModal(true)}
-            disabled={waStatus.ready}
+            onClick={() => void startWhatsAppConnection()}
+            disabled={waStatus.ready || startingWhatsApp}
           >
-            {waStatus.ready ? 'Connecté' : 'Afficher le QR code'}
+            {waStatus.ready ? 'Connecté' : startingWhatsApp ? 'Démarrage…' : 'Afficher le QR code'}
           </button>
         </div>
       </div>
