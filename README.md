@@ -140,7 +140,7 @@ supabase/migrations/         Migrations SQL versionnées
 .env.example                 Modèle des variables d'environnement
 ```
 
-## 7. Sécurité et protection des données
+## 8. Sécurité et protection des données
 
 - Authentification des utilisateurs avec Supabase Auth.
 - Contrôle des accès par rôles et permissions.
@@ -152,7 +152,7 @@ supabase/migrations/         Migrations SQL versionnées
 
 La sécurité finale dépend également de la bonne configuration des politiques RLS, des variables d'environnement, des droits Supabase et de l'hébergement.
 
-## 8. Installation et lancement
+## 9. Installation et lancement
 
 ### Prérequis
 - Node.js compatible avec Next.js 16.
@@ -215,7 +215,7 @@ pnpm build
 pnpm start
 ```
 
-## 9. État des intégrations
+## 10. État des intégrations
 
 | Module | État documenté dans le code |
 | --- | --- |
@@ -232,7 +232,7 @@ pnpm start
 
 Ce tableau distingue volontairement les interfaces disponibles des intégrations externes réellement opérationnelles. Les fonctionnalités doivent être validées dans l'environnement de déploiement avant toute présentation comme service en production.
 
-## 10. Bénéfices pour l'organisation
+## 11. Bénéfices pour l'organisation
 
 - **Centralisation :** les données, campagnes et outils de travail sont réunis dans une seule plateforme.
 - **Gain de temps :** les équipes retrouvent plus rapidement les contacts, les campagnes et les tâches.
@@ -242,7 +242,7 @@ Ce tableau distingue volontairement les interfaces disponibles des intégrations
 - **Évolutivité :** l'architecture permet d'ajouter progressivement de nouveaux services et intégrations.
 - **Personnalisation :** les modules et les autorisations peuvent être adaptés aux besoins de l'organisation.
 
-## 11. File d'envoi des campagnes e-mail (branche chatgpt)
+## 12. File d'envoi des campagnes e-mail (branche chatgpt)
 
 - Les campagnes peuvent cibler plusieurs listes ; les doublons d'adresses sont supprimés avant l'ajout à la file.
 - Une campagne peut être lancée immédiatement ou planifiée à une date/heure donnée.
@@ -260,7 +260,7 @@ Ce tableau distingue volontairement les interfaces disponibles des intégrations
 
 Le code de cette évolution est sur la branche `chatgpt` ; il n'est pas fusionné dans `main`.
 
-## 12. Contact et informations
+## 13. Contact et informations
 
 - **Nom du projet :** Anntel Marketing
 - **Dépôt GitHub :** https://github.com/yassinelmiri/marketing
