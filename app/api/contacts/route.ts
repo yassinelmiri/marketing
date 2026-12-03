@@ -171,7 +171,7 @@ export async function POST(request: NextRequest) {
       const email = clean(body.email, 254)
       const listIds = Array.isArray(body.listeIds) ? [...new Set(body.listeIds.map(validId).filter((v): v is number => v !== null))] : []
       if (!nom && !email) throw new Error('Nom ou e-mail obligatoire.')
-      if (!listIds.length || listIds.some((list) => !canAccessList(auth, list))) throw new Error('Sélection de listes invalide.')
+      if (listIds.some((list) => !canAccessList(auth, list))) throw new Error('Sélection de listes invalide.')
       const vals = FIELDS.map((field) => field === 'age' ? (body.age == null || body.age === '' ? null : Number(body.age)) : clean(body[field], field === 'commentaire' ? 10000 : 2000) || null)
       const cols = FIELDS.join(',')
       const placeholders = FIELDS.map((_,i) => '$' + (i + 1)).join(',')
