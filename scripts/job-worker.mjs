@@ -163,7 +163,7 @@ async function runWhatsAppCampaign(job) {
 
 async function runProspectionSearch(job) {
   const filters = Array.isArray(job.payload?.filters) ? job.payload.filters : []
-  const pagination = ['page', 'pageSize', 'offset'].includes(job.payload?.paginationMode) ? job.payload.paginationMode : 'page'
+  const pagination = ['page', 'pageSize', 'offset', 'none'].includes(job.payload?.paginationMode) ? job.payload.paginationMode : 'page'
   const filterMode = ['query', 'filter', 'filters', 'none'].includes(job.payload?.filterMode) ? job.payload.filterMode : 'query'
   const records = []
   let total = null
@@ -172,7 +172,7 @@ async function runProspectionSearch(job) {
   const maxPages = Math.max(1, Math.min(500, Number(job.payload?.max_pages) || 500))
   const maxRecords = Math.max(1, Math.min(50000, Number(job.payload?.max_records) || 50000))
   // Keep upstream traffic bounded; increase only after measuring the API's rate limits.
-  const pageConcurrency = Math.max(1, Math.min(8, Number(process.env.PROSPECTION_PAGE_CONCURRENCY) || 4))
+  const pageConcurrency = pagination === 'none' ? 1 : Math.max(1, Math.min(8, Number(process.env.PROSPECTION_PAGE_CONCURRENCY) || 4))
 
   async function fetchPage(page, requestedSize) {
     const params = new URLSearchParams({
@@ -191,13 +191,14 @@ async function runProspectionSearch(job) {
     if (!response.ok) throw new Error(data.error || 'Recherche Prospection impossible.')
     return {
       records: Array.isArray(data.records) ? data.records : [],
+      rawCount: Number.isFinite(Number(data.rawCount)) ? Number(data.rawCount) : (Array.isArray(data.records) ? data.records.length : 0),
       total: Number.isFinite(Number(data.total)) && Number(data.total) > 0 ? Number(data.total) : null,
       totalPages: Number.isFinite(Number(data.totalPages)) && Number(data.totalPages) > 0 ? Number(data.totalPages) : null,
     }
   }
 
   let nextPage = 1
-  while (nextPage <= maxPages && records.length < maxRecords) {
+  while (nextPage <= (pagination === 'none' ? 1 : maxPages) && records.length < maxRecords) {
     if (stopping) throw new Error('Arrêt du worker demandé.')
     const current = await pool.query('SELECT status FROM background_jobs WHERE id=$1', [job.id])
     if (current.rows[0]?.status !== 'processing') return { cancelled: true, records, total, rawCount: records.length }
@@ -216,7 +217,8 @@ async function runProspectionSearch(job) {
       records.push(...pageResult.records.slice(0, maxRecords - records.length))
       if (pageResult.total !== null) total = pageResult.total
       if (pageResult.totalPages !== null) totalPages = pageResult.totalPages
-      if (!pageResult.records.length || pageResult.records.length < batch[index].requestedSize) stopAfterBatch = true
+      // Stop only when the upstream page itself is short. Local filters can reduce records.
+      if (pageResult.rawCount < batch[index].requestedSize) stopAfterBatch = true
     }
 
     nextPage += pages.length
