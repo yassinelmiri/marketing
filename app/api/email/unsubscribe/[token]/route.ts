@@ -36,18 +36,20 @@ export async function POST(_request:NextRequest,{params}:RouteContext){
   const client=await db.connect()
   try{
     await client.query('BEGIN')
-    await client.query(
-      `INSERT INTO email_unsubscribes (email,reason,campaign_id,source)
-       VALUES ($1,'Désabonnement depuis une campagne e-mail',$2,'campaign')
-       ON CONFLICT DO NOTHING`,
-      [String(found.email).trim().toLowerCase(),found.campaign_id],
-    )
-    const existing=await client.query('SELECT id FROM email_unsubscribes WHERE lower(email)=lower($1) ORDER BY unsubscribed_at DESC LIMIT 1 FOR UPDATE',[found.email])
+    const normalizedEmail=String(found.email).trim().toLowerCase()
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[normalizedEmail])
+    const existing=await client.query('SELECT id FROM email_unsubscribes WHERE lower(email)=lower($1) ORDER BY unsubscribed_at DESC LIMIT 1 FOR UPDATE',[normalizedEmail])
     if(existing.rows[0]){
       await client.query(
         `UPDATE email_unsubscribes SET reason='Désabonnement depuis une campagne e-mail',
          campaign_id=$2,source='campaign',unsubscribed_at=now() WHERE id=$1`,
         [existing.rows[0].id,found.campaign_id],
+      )
+    }else{
+      await client.query(
+        `INSERT INTO email_unsubscribes (email,reason,campaign_id,source)
+         VALUES ($1,'Désabonnement depuis une campagne e-mail',$2,'campaign')`,
+        [normalizedEmail,found.campaign_id],
       )
     }
     await client.query('UPDATE email_unsubscribe_tokens SET used_at=COALESCE(used_at,now()) WHERE token=$1',[token])
