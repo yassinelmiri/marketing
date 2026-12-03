@@ -18,7 +18,10 @@ export async function POST() {
       [user.id],
     )
 
-    const presence = Number(user.role_id) === 1
+    const roleResult = await db.query('SELECT nom FROM roles WHERE id=$1 LIMIT 1', [user.role_id])
+    const roleName = String(roleResult.rows[0]?.nom ?? '').trim().toLocaleLowerCase('fr')
+    const canReadTeam = Number(user.role_id) === 1 || roleName === 'manager' || roleName === 'gestionnaire'
+    const presence = canReadTeam
       ? await db.query('SELECT user_id FROM workspace_presence WHERE last_seen_at >= now() - interval \'90 seconds\'')
       : { rows: [{ user_id: user.id }] }
 
