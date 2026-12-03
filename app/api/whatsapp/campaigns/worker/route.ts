@@ -18,6 +18,7 @@ export async function POST(request:NextRequest){
   let recipient:any
   let advisoryLockKey:string|null=null
   let advisoryLocked=false
+  let keepClientForSend=false
   try{
     await client.query('BEGIN')
     const found=await client.query('SELECT id,user_id,status,message,consent_confirmed_at FROM whatsapp_campaigns WHERE id=$1 FOR UPDATE',[campaignId])
@@ -68,13 +69,14 @@ export async function POST(request:NextRequest){
       return NextResponse.json({completed:true})
     }
     await client.query('COMMIT')
+    keepClientForSend=Boolean(recipient)
   }catch(error){
     await client.query('ROLLBACK')
     console.error('[whatsapp/job-send] claim failed:',error)
     return NextResponse.json({error:'Recipient claim failed.'},{status:500})
   }finally{
     // Keep the session-level advisory lock and its connection until the send finishes.
-    if(!recipient){
+    if(!keepClientForSend){
       if(advisoryLocked&&advisoryLockKey){
         try{await client.query('SELECT pg_advisory_unlock(hashtextextended($1,0))',[advisoryLockKey])}catch{}
       }
