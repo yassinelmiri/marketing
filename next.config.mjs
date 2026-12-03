@@ -1,5 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Keep Turbopack scoped to this app instead of the parent home directory.
+  turbopack: {
+    root: process.cwd(),
+  },
+
   serverExternalPackages: ["@aws-sdk/client-s3"],
 
   poweredByHeader: false,
