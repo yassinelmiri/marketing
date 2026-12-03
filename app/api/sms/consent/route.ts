@@ -12,6 +12,7 @@ export async function GET(request:NextRequest){
   if(!user)return bad('Connexion requise.',401)
   const full=await hasFullWorkspaceAccess(user.role_id)
   if(!full&&!(await hasPermission(user,'sms.access')))return bad('Accès SMS refusé.',403)
+  if(!full)return bad('La gestion du consentement est réservée aux administrateurs.',403)
   const listId=Number(request.nextUrl.searchParams.get('listId')??0)
   if(!Number.isSafeInteger(listId)||listId<1)return bad('Liste invalide.')
   const list=await db.query(
@@ -39,6 +40,7 @@ export async function POST(request:NextRequest){
   if(!user)return bad('Connexion requise.',401)
   const full=await hasFullWorkspaceAccess(user.role_id)
   if(!full&&!(await hasPermission(user,'sms.access')))return bad('Accès SMS refusé.',403)
+  if(!full)return bad('La gestion du consentement est réservée aux administrateurs.',403)
   let body:Record<string,unknown>;try{body=await request.json()}catch{return bad('Requête invalide.')}
   const contactId=Number(body.contactId),action=String(body.action??'')
   if(!Number.isSafeInteger(contactId)||contactId<1||!['grant','revoke','stop'].includes(action))return bad('Contact ou action invalide.')
