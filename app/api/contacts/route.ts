@@ -14,14 +14,18 @@ async function authorize() {
   const user = await getCurrentUser()
   if (!user) return { response: NextResponse.json({ error: 'Connexion requise.' }, { status: 401 }) } as const
   const canReadAll = await hasPermission(user, 'listes.read')
-  const assigned = canReadAll ? [] : await db.query(
-    `SELECT DISTINCT cl.liste_id
-       FROM campagne_listes cl
-       JOIN campagne_membres cm ON cm.campagne_id = cl.campagne_id
-      WHERE cm.user_id = $1`,
-    [user.id],
-  )
-  return { user, canReadAll, assignedListIds: assigned.rows.map((row) => Number(row.liste_id)) } as const
+  let assignedListIds: number[] = []
+  if (!canReadAll) {
+    const assigned = await db.query(
+      `SELECT DISTINCT cl.liste_id
+         FROM campagne_listes cl
+         JOIN campagne_membres cm ON cm.campagne_id = cl.campagne_id
+        WHERE cm.user_id = $1`,
+      [user.id],
+    )
+    assignedListIds = assigned.rows.map((row) => Number(row.liste_id))
+  }
+  return { user, canReadAll, assignedListIds } as const
 }
 
 function clean(value: unknown, max = 2000) {
