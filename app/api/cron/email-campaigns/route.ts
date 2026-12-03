@@ -152,6 +152,7 @@ export async function GET(request:NextRequest){
             [result.id,result.sent?'sent':'failed',result.error,result.smtpId],
           )
         }
+        await db.query("UPDATE email_campaigns SET worker_locked_at=now(),updated_at=now() WHERE id=$1 AND status='sending'",[campaignId])
       }
       const aggregate=await db.query(
         `SELECT count(*) FILTER(WHERE status='sent')::int AS sent,
