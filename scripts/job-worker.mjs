@@ -83,6 +83,10 @@ async function importContacts(job) {
   const errors = []
   for (let index = 0; index < rows.length; index++) {
     if (stopping) throw new Error('Arrêt du worker demandé.')
+    if (index % 100 === 0) {
+      const current = await pool.query('SELECT status FROM background_jobs WHERE id=$1',[job.id])
+      if (current.rows[0]?.status !== 'processing') return { cancelled: true, created, errors: errors.slice(0,1000) }
+    }
     const row = rows[index] || {}
     const value = (key) => String(row[key] ?? '').trim()
     const nom = value('nom') || value('Nom')
@@ -157,6 +161,8 @@ async function runProspectionSearch(job) {
 
   for (let page = 1; page <= maxPages && records.length < maxRecords; page++) {
     if (stopping) throw new Error('Arrêt du worker demandé.')
+    const current = await pool.query('SELECT status FROM background_jobs WHERE id=$1',[job.id])
+    if (current.rows[0]?.status !== 'processing') return { cancelled: true, records, total, rawCount: records.length }
     const params = new URLSearchParams({
       page: String(page),
       pageSize: String(Math.min(pageSize, maxRecords - records.length)),
@@ -205,6 +211,8 @@ async function importProspectionList(job) {
   }
 
   for (let offset = 0; offset < rows.length; offset += 100) {
+    const current = await pool.query('SELECT status FROM background_jobs WHERE id=$1',[job.id])
+    if (current.rows[0]?.status !== 'processing') return { cancelled: true, liste_id: listId, created }
     const chunk = rows.slice(offset, offset + 100)
     const transaction = await pool.connect()
     try {
