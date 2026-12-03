@@ -12,7 +12,8 @@ async function authorize(){
   if(!user)return {response:bad('Connexion requise.',401)} as const
   const full=await hasFullWorkspaceAccess(user.role_id)
   if(!full&&!(await hasPermission(user,'sms.access')))return {response:bad('Accès SMS refusé.',403)} as const
-  return {user,isAdmin:full} as const
+  const canReadAllLists = await hasPermission(user,'listes.read')
+  return {user,isAdmin:full,canReadAllLists} as const
 }
 export async function GET(){
   const auth=await authorize();if('response'in auth)return auth.response
@@ -57,7 +58,7 @@ export async function POST(request:NextRequest){
             JOIN campagnes c ON c.id=cl.campagne_id
             LEFT JOIN campagne_membres cm ON cm.campagne_id=c.id AND cm.user_id=$3
            WHERE cl.liste_id=l.id AND (c.user_id=$3 OR cm.user_id=$3)
-        ))`,[listId,auth.isAdmin,auth.user.id],
+        ))`,[listId,auth.isAdmin||auth.canReadAllLists,auth.user.id],
     )
     if(!list.rowCount)throw new Error('Liste introuvable ou accès refusé.')
     const campaign=await client.query(
