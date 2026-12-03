@@ -4,6 +4,7 @@ import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
 import nodemailer from 'nodemailer'
 import { encryptSmtpPassword, decryptSmtpPassword } from '@/lib/email/smtp-crypto'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,7 +12,7 @@ export const dynamic = 'force-dynamic'
 async function access() {
   const profile = await getCurrentUser()
   if (!profile) return { response: NextResponse.json({ error: 'Authentification requise.' }, { status: 401 }) } as const
-  const isAdmin = Number(profile.role_id) === 1
+  const isAdmin = await hasFullWorkspaceAccess(profile.role_id)
   if (!isAdmin && !(await hasPermission(profile,'email.access'))) {
     return { response: NextResponse.json({ error: 'Accès au module E-mail refusé.' }, { status: 403 }) } as const
   }
