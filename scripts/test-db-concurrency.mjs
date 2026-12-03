@@ -67,10 +67,15 @@ try {
       'notifications_user_unread_created_idx',
       'email_unsubscribes_email_lower_idx',
       'email_campaigns_due_id_idx',
+      'campagnes_updated_id_desc_idx',
+      'campagnes_user_updated_idx',
+      'commentaires_campaign_created_idx',
+      'tasks_due_created_idx',
+      'listes_created_id_desc_idx',
     ]],
   )
-  if (indexes.rowCount !== 7) {
-    throw new Error('Expected 7 performance indexes; found ' + indexes.rowCount + '.')
+  if (indexes.rowCount !== 12) {
+    throw new Error('Expected 12 performance indexes; found ' + indexes.rowCount + '.')
   }
 
   console.log('[db-test] SKIP LOCKED claimed two distinct jobs; performance indexes verified.')
