@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
 import nodemailer from 'nodemailer'
-import { encryptSmtpPassword, decryptSmtpPassword } from '@/lib/supabase/smtp-crypto'
+import { encryptSmtpPassword, decryptSmtpPassword } from '@/lib/email/smtp-crypto'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
