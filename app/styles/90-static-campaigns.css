@@ -40,3 +40,24 @@ html body .workspace-root .wa-campaign *:hover {
 .workspace-nav-group .workspace-nav-item {
   width: 100%;
 }
+
+
+/* G-Marketing brand */
+.workspace-brand {
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 12px 18px;
+}
+.workspace-brand-logo {
+  display: block;
+  width: min(100%, 190px);
+  height: 54px;
+  object-fit: contain;
+  object-position: left center;
+  flex: 0 1 auto;
+}
+@media (max-width: 768px) {
+  .workspace-brand-logo { width: min(100%, 176px); height: 50px; }
+}
