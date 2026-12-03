@@ -11,6 +11,8 @@ export async function POST(request:NextRequest){
   const client=await db.connect()
   try{
     await client.query('BEGIN')
+    const activeDevice=await client.query(`SELECT id FROM sms_devices WHERE id=$1 AND status='active' AND token_expires_at>now() FOR SHARE`,[auth.device.id])
+    if(!activeDevice.rowCount){await client.query('ROLLBACK');return NextResponse.json({error:'Appareil révoqué ou expiré.'},{status:401})}
     const rate=await client.query(
       `SELECT count(*)::int AS sent
          FROM sms_message_events
