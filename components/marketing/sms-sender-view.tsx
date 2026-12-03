@@ -7,7 +7,7 @@ import { useToast } from '@/components/ui/toast'
 
 type Device = { id:string; name:string; phone_number:string|null; app_version:string|null; status:string; capacity_per_minute:number; last_seen_at:string|null; online:boolean }
 type ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null }
-type Campaign = { id:number; name:string; message:string; status:string; total_count:number; sent_count:number; failed_count:number; device_name:string; device_status:string }
+type Campaign = { id:number; name:string; message:string; status:string; total_count:number; sent_count:number; failed_count:number; pending_count:number; device_name:string; device_status:string }
 
 interface SmsSenderViewProps { listes:ListeContact[]; contactListCounts:Record<number,number> }
 
@@ -50,8 +50,8 @@ export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
     return ()=>{active=false}
   },[listId])
 
-  async function api(url:string,body:Record<string,unknown>){
-    const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  async function api(url:string,body:Record<string,unknown>,method='POST'){
+    const response=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     const data=await response.json().catch(()=>({}))
     if(!response.ok)throw new Error(data.error||'Opération impossible.')
     return data
@@ -86,7 +86,7 @@ export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
     finally{setBusy(false)}
   }
   async function campaignAction(id:number,action:string){
-    try{await api('/api/sms/campaigns',{id,action});await refresh();toast.success('Campagne mise à jour','Le statut a été actualisé.')}
+    try{await api('/api/sms/campaigns',{id,action},'PATCH');await refresh();toast.success('Campagne mise à jour','Le statut a été actualisé.')}
     catch(e){toast.error('Action impossible',e instanceof Error?e.message:'Erreur inconnue.')}
   }
   async function updateConsent(){
@@ -140,7 +140,7 @@ export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
     <div className="workspace-panel">
       <div className="workspace-panel-header"><h2><Activity aria-hidden="true"/> Campagnes SMS</h2><span>{campaigns.length} campagne(s)</span></div>
       {campaigns.length===0?<div className="workspace-empty"><Users/><p>Aucune campagne pour le moment.</p></div>:<div className="workspace-list">{campaigns.map(c=><div className="workspace-list-row" key={c.id}>
-        <div><strong>{c.name}</strong><p>{c.device_name} · {statusLabel[c.status]||c.status}</p><small>{c.sent_count} soumis · {c.failed_count} échec(s) · {c.total_count} destinataire(s) éligible(s)</small><p>{c.message}</p></div>
+        <div><strong>{c.name}</strong><p>{c.device_name} · {statusLabel[c.status]||c.status}</p><small>{c.sent_count} soumis · {c.pending_count} en attente · {c.failed_count} échec(s) · {c.total_count} destinataire(s) éligible(s)</small><p>{c.message}</p></div>
         <div className="workspace-import-actions">{c.status==='draft'||c.status==='paused'?<button type="button" onClick={()=>void campaignAction(c.id,c.status==='paused'?'resume':'start')}><Play size={14}/> {c.status==='paused'?'Reprendre':'Démarrer'}</button>:null}{c.status==='sending'?<button type="button" onClick={()=>void campaignAction(c.id,'pause')}><Pause size={14}/> Pause</button>:null}{!['completed','stopped'].includes(c.status)?<button type="button" onClick={()=>void campaignAction(c.id,'stop')}><StopCircle size={14}/> Arrêter</button>:<CheckCircle2 size={18}/>}</div>
       </div>)}</div>}
     </div>
