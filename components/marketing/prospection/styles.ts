@@ -1,0 +1,29 @@
+import type { CSSProperties } from 'react'
+
+export const panel: CSSProperties = { padding: 26, borderRadius: 18, background: '#fff', border: '1px solid #e8eaf0' }
+export const heroIcon: CSSProperties = { width: 48, height: 48, display: 'grid', placeItems: 'center', borderRadius: 14, background: '#f1edff', color: '#7655d9' }
+export const sub: CSSProperties = { margin: '5px 0 0', color: '#687386', fontSize: 13, lineHeight: 1.55 }
+export const stepHeading: CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, margin: '22px 0 14px' }
+export const stepNumber: CSSProperties = { width: 32, height: 32, borderRadius: 10, background: '#f1edff', color: '#7655d9', display: 'grid', placeItems: 'center', fontWeight: 800 }
+export const stepTitle: CSSProperties = { margin: 0, fontSize: 16, color: '#202a3d' }
+export const infoBar: CSSProperties = { display: 'flex', alignItems: 'center', gap: 9, padding: '11px 13px', borderRadius: 10, background: '#f7f8fc', color: '#586579', fontSize: 12 }
+export const apiModes: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginTop: 12 }
+export const modeLabel: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, color: '#536075', fontSize: 12, fontWeight: 650 }
+export const emptyFilter: CSSProperties = { padding: 18, border: '1px dashed #d8dce6', borderRadius: 10, color: '#8791a2', fontSize: 13, textAlign: 'center' }
+export const filterRow: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(150px,1.1fr) minmax(145px,.8fr) minmax(160px,1fr) 38px', gap: 9, alignItems: 'center' }
+export const control: CSSProperties = { width: '100%', minHeight: 40, border: '1px solid #dfe3ec', borderRadius: 9, padding: '8px 10px', color: '#202a3d', background: '#fff', fontSize: 13 }
+export const iconButton: CSSProperties = { width: 38, height: 38, display: 'grid', placeItems: 'center', border: '1px solid #f2cbd0', borderRadius: 9, background: '#fff7f7', color: '#be3345', cursor: 'pointer' }
+export const primary: CSSProperties = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '10px 15px', border: 0, borderRadius: 9, background: '#7655d9', color: '#fff', fontWeight: 650, cursor: 'pointer', fontSize: 13 }
+export const secondary: CSSProperties = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '9px 12px', border: '1px solid #dfe3ec', borderRadius: 9, background: '#fff', color: '#465268', fontWeight: 600, cursor: 'pointer', fontSize: 12 }
+export const divider: CSSProperties = { height: 1, background: '#e9ecf2', margin: '26px 0' }
+export const progressPanel: CSSProperties = { display: 'flex', alignItems: 'center', gap: 16, marginTop: 18, padding: 16, border: '1px solid #e7e2f8', borderRadius: 14, background: 'linear-gradient(110deg,#fbfaff,#fff)' }
+export const progressCircleWrap: CSSProperties = { width: 76, height: 76, flex: '0 0 76px', display: 'grid', placeItems: 'center' }
+export const resultStats: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 10 }
+export const mappingPanel: CSSProperties = { marginTop: 16, padding: 16, border: '1px solid #e8eaf0', borderRadius: 12, background: '#fbfcfe' }
+export const mappingGrid: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 10, marginTop: 12 }
+export const th: CSSProperties = { padding: '12px 13px', color: '#667085', fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }
+export const td: CSSProperties = { padding: '11px 13px', color: '#536075', fontSize: 12, maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+export const saveGrid: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12 }
+export const fieldLabelStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 7, color: '#536075', fontSize: 12, fontWeight: 650 }
+export const errorBox: CSSProperties = { marginTop: 16, padding: 13, borderRadius: 10, background: '#fff1f2', border: '1px solid #fecdd3', color: '#9f1239', fontSize: 13 }
+export const successBox: CSSProperties = { marginTop: 16, padding: 13, borderRadius: 10, background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', fontSize: 13 }
