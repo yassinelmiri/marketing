@@ -1,4 +1,4 @@
-import { createAdminClient } from '@/lib/supabase/admin'
+import { db } from '@/lib/db'
 import { withSqlConnection, validateSqlConnection } from '@/lib/prospection/sql'
 type Filter = { field: string; operator: string; value: string }
 function quoteIdentifier(value: string, provider: string) {
@@ -8,13 +8,8 @@ function quoteIdentifier(value: string, provider: string) {
   return '"' + value.replace(/"/g, '""') + '"'
 }
 export async function searchConfiguredSql(params: URLSearchParams, decryptSecret: (value: string) => string) {
-  const admin = createAdminClient()
-  const { data, error } = await admin.from('prospection_api_config').select('sql_provider,sql_host,sql_port,sql_database,sql_username,encrypted_sql_password,sql_ssl,sql_schema,sql_table,sql_mapping').eq('id', true).maybeSingle()
-  if (error) {
-    const code = (error as { code?: string }).code
-    if (code === 'PGRST204' || code === 'PGRST205' || code === '42703') return null
-    throw new Error('Configuration SQL inaccessible. Vérifiez la migration Prospection.')
-  }
+  const result = await db.query('SELECT sql_provider,sql_host,sql_port,sql_database,sql_username,encrypted_sql_password,sql_ssl,sql_schema,sql_table,sql_mapping FROM prospection_api_config WHERE id=true')
+  const data = result.rows[0]
   if (!data || !data.sql_provider || data.sql_provider === 'rest') return null
   if (!data.sql_table || !data.encrypted_sql_password) throw new Error('Configurez la table et les identifiants SQL dans Paramètres.')
   const config = validateSqlConnection({ provider: data.sql_provider, host: data.sql_host, port: data.sql_port, database: data.sql_database, username: data.sql_username, password: decryptSecret(data.encrypted_sql_password), ssl: data.sql_ssl, schema: data.sql_schema })
