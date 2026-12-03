@@ -44,11 +44,12 @@ async function claim(workerId) {
 }
 
 try {
-  const probeValues = probeIds.map((_, index) =>
-    `(${index + 1},'ci','ci.concurrency.probe','CI concurrency probe','queued')`,
-  ).join(',')
+  const placeholders = probeIds.map((_, index) => {
+    const offset = index * 5
+    return `($${offset + 1}::uuid,'ci','ci.concurrency.probe','CI concurrency probe','queued')`
+  }).join(',')
   await pool.query(
-    `INSERT INTO background_jobs (id,module,job_type,title,status) VALUES ${probeValues}`,
+    `INSERT INTO background_jobs (id,module,job_type,title,status) VALUES ${placeholders}`,
     probeIds,
   )
 
@@ -75,10 +76,7 @@ try {
       'listes_created_id_desc_idx',
     ]],
   )
-  if (indexes.rowCount !== 12) {
-    throw new Error('Expected 12 performance indexes; found ' + indexes.rowCount + '.')
-  }
-
+  if (indexes.rowCount !== 12) throw new Error('Expected 12 performance indexes; found ' + indexes.rowCount + '.')
   console.log('[db-test] Five concurrent workers claimed five distinct jobs; performance indexes verified.')
 } finally {
   await pool.query('DELETE FROM background_jobs WHERE id=ANY($1::uuid[])', [probeIds]).catch(() => {})
