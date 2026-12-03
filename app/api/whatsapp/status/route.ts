@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
-import { getWhatsAppStatus, getWhatsAppClient, isWhatsAppServerless } from '@/lib/whatsapp/client'
+import { getWhatsAppStatus, getWhatsAppClient, stopWhatsAppClient, isWhatsAppServerless } from '@/lib/whatsapp/client'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -70,4 +70,27 @@ export async function POST() {
     status: 202,
     headers: { 'Cache-Control': 'no-store' },
   })
+}
+
+export async function DELETE() {
+  const auth = await authorize()
+  if ('response' in auth) return auth.response
+  if (isWhatsAppServerless()) {
+    return NextResponse.json({ error: 'WhatsApp Web nécessite un processus Node.js persistant.' }, { status: 503 })
+  }
+
+  try {
+    const status = await stopWhatsAppClient(auth.userId)
+    return NextResponse.json({
+      ready: status.ready,
+      connecting: status.connecting,
+      qr: status.qrDataUrl,
+      error: status.error,
+      logs: status.logs,
+      platform: 'persistent-node',
+      qrSupported: true,
+    }, { headers: { 'Cache-Control': 'no-store' } })
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Impossible d’arrêter WhatsApp.' }, { status: 500 })
+  }
 }
