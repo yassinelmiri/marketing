@@ -62,6 +62,6 @@ export async function searchConfiguredSql(params: URLSearchParams, decryptSecret
     })
     const fields = Array.from(new Set(records.flatMap((row: Record<string, unknown>) => Object.keys(row)))).slice(0,150)
     const total = Number(results[1].rows?.[0]?.total || 0)
-    return { records, rawCount: records.length, rawFirstId: records[0] ? String(records[0].id ?? records[0].email ?? JSON.stringify(records[0])) : '', fields, page, pageSize, total, totalPages: Math.ceil(total/pageSize), sample: records[0] || {}, paginationNote: null }
+    return { records, rawCount: records.length, rawFirstId: records[0] ? String(records[0].id ?? records[0].email ?? JSON.stringify(records[0])) : '', fields, page, pageSize, total, totalPages: Math.ceil(total/pageSize), paginationSupported: true, source: 'sql', sample: records[0] || {}, paginationNote: null }
   })
 }
