@@ -32,7 +32,8 @@ async function createTaskDueReminders(userId: number) {
         AND NOT EXISTS (
           SELECT 1 FROM notifications n
            WHERE n.user_id=$1 AND n.type='task_due' AND n.task_id=t.id
-        )`,
+        )
+     ON CONFLICT DO NOTHING`,
     [userId,today,tomorrow],
   )
 }
