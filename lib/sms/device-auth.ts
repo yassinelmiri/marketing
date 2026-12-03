@@ -14,11 +14,12 @@ export async function authenticateSmsDevice(request: NextRequest) {
     `SELECT id,user_id,name,capacity_per_minute
        FROM sms_devices
       WHERE token_hash=$1 AND status='active' AND revoked_at IS NULL
+        AND token_expires_at>now()
       LIMIT 1`,
     [hashToken(token)],
   )
   const device = result.rows[0]
-  if (!device) return { response: NextResponse.json({ error: 'Appareil non autorisé.' }, { status: 401 }) } as const
+  if (!device) return { response: NextResponse.json({ error: 'Jeton invalide, expiré ou appareil révoqué.' }, { status: 401 }) } as const
   await db.query('UPDATE sms_devices SET last_seen_at=now() WHERE id=$1', [device.id])
   return { device, userId: Number(device.user_id) } as const
 }
