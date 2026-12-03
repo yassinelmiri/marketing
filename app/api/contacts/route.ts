@@ -228,7 +228,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     await client.query('ROLLBACK')
     const message = error instanceof Error ? error.message : 'Opération impossible.'
-    return responseError(message, message.includes('Accès') ? 403 : 400)
+    return responseError(message, message.toLowerCase().includes('accès refusé') || message.toLowerCase().includes('droits insuffisants') ? 403 : 400)
   } finally {
     client.release()
   }
