@@ -1,9 +1,13 @@
+import { NextRequest, NextResponse } from 'next/server'
 
-import { type NextRequest } from 'next/server'
-import { updateSession } from '@/lib/supabase/proxy'
-
-export async function proxy(request: NextRequest) {
-  return await updateSession(request)
+export function proxy(request: NextRequest) {
+  const isWorkspaceRoute = request.nextUrl.pathname.startsWith('/workspace')
+  if (isWorkspaceRoute && !request.cookies.get('marketing_session')?.value) {
+    const loginUrl = new URL('/login', request.url)
+    loginUrl.searchParams.set('next', request.nextUrl.pathname)
+    return NextResponse.redirect(loginUrl)
+  }
+  return NextResponse.next()
 }
 
 export const config = {
