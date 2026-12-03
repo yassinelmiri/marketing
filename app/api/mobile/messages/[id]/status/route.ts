@@ -20,8 +20,8 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
     const found=await client.query(
       `SELECT r.id,r.campaign_id,r.status,c.user_id FROM sms_campaign_recipients r
         JOIN sms_campaigns c ON c.id=r.campaign_id
-       WHERE r.id=$1 AND r.claimed_by=$2 AND c.device_id=$2 AND c.user_id=$3
-       FOR UPDATE OF r,c`,[id,auth.device.id,auth.userId],
+       WHERE r.id=$1 AND r.claimed_by=$2 AND c.device_id=$2
+       FOR UPDATE OF r,c`,[id,auth.device.id],
     )
     if(!found.rowCount){await client.query('ROLLBACK');return NextResponse.json({error:'Message ou réservation introuvable.'},{status:404})}
     const row=found.rows[0]
