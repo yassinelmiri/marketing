@@ -192,13 +192,17 @@ export async function GET(request:NextRequest){
       processed.push({id:campaignId,sent,failed,status:nextStatus})
     }catch(error){
       console.error('[email/worker] campaign failed:',campaignId,error)
+      // Do not immediately requeue recipients after an unexpected worker error:
+      // sendMail() may have succeeded even if the following database write failed.
+      // Keep them claimed until the normal stale-claim recovery window expires;
+      // this avoids an eager duplicate send while still allowing eventual retry.
       await db.query(
-        `UPDATE email_campaign_recipients SET status='pending',claimed_at=NULL,error_message=$2
+        `UPDATE email_campaign_recipients SET error_message=$2
           WHERE campaign_id=$1 AND status='processing'`,
         [campaignId,error instanceof Error?error.message.slice(0,500):'Erreur de traitement'],
       )
       await db.query(
-        `UPDATE email_campaigns SET status='pending',next_batch_at=now()+interval '1 minute',
+        `UPDATE email_campaigns SET status='pending',next_batch_at=now()+interval '5 minutes',
           worker_locked_at=NULL,updated_at=now() WHERE id=$1 AND status<>'paused'`,
         [campaignId],
       )
