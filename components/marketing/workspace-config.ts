@@ -19,20 +19,21 @@ type NavigationItem = {
   label: string
   icon: typeof LayoutDashboard
   adminOnly?: boolean
+  section: string
 }
 
 export const NAV_ITEMS: NavigationItem[] = [
-  { key: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-  { key: 'campagnes', label: 'Campagnes', icon: BarChart3 },
-  { key: 'prospection', label: 'Prospection', icon: Search },
-  { key: 'listes', label: 'Listes & contacts', icon: Users },
-  { key: 'scraping', label: 'Scraping', icon: Globe },
-  { key: 'tasks', label: 'Gestion des tâches', icon: ListTodo },
-  { key: 'whatsapp', label: 'Campagnes WhatsApp', icon: MessageCircle },
-  { key: 'email', label: 'E-mail', icon: Mail },
-  { key: 'sms', label: 'SMS', icon: Smartphone },
-  { key: 'admin-users', label: 'Administration', icon: ShieldCheck, adminOnly: true },
-  { key: 'settings', label: 'Paramètres', icon: Settings },
+  { key: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard, section: 'Général' },
+  { key: 'tasks', label: 'Gestion des tâches', icon: ListTodo, section: 'Général' },
+  { key: 'prospection', label: 'Prospection', icon: Search, section: 'Général' },
+  { key: 'campagnes', label: 'Campagnes', icon: BarChart3, section: 'Campagnes' },
+  { key: 'listes', label: 'Listes & contacts', icon: Users, section: 'Campagnes' },
+  { key: 'scraping', label: 'Scraping', icon: Globe, section: 'Campagnes' },
+  { key: 'email', label: 'E-mail', icon: Mail, section: 'Communication' },
+  { key: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, section: 'Communication' },
+  { key: 'sms', label: 'SMS', icon: Smartphone, section: 'Communication' },
+  { key: 'admin-users', label: 'Administration', icon: ShieldCheck, adminOnly: true, section: 'Administration' },
+  { key: 'settings', label: 'Paramètres', icon: Settings, section: 'Administration' },
 ]
 
 export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
