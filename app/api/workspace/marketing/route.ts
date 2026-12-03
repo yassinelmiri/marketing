@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
+import { ensureDefaultCampaignTypes, resolveCampaignTypeId } from '@/lib/data/campaign-types'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -27,48 +28,6 @@ function validId(value: unknown) {
   return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
-async function ensureDefaultCampaignTypes() {
-  await db.query(
-    `INSERT INTO type_campagnes (nom,code,description,icone,actif)
-     VALUES
-       ('E-mail','email','Campagne de communication par e-mail','Mail',true),
-       ('SMS','sms','Campagne de communication par SMS','MessageSquare',true),
-       ('Réseaux sociaux','social','Publication et promotion sur les réseaux sociaux','Share2',true),
-       ('WhatsApp','whatsapp','Campagne WhatsApp','MessageCircle',true),
-       ('Générale','general','Campagne marketing générale','Megaphone',true)
-     ON CONFLICT (code) DO UPDATE SET actif=true`,
-  )
-}
-
-async function resolveCampaignTypeId(value: unknown): Promise<number> {
-  const requestedId = validId(value)
-  if (requestedId) {
-    const requested = await db.query(
-      'SELECT id FROM type_campagnes WHERE id=$1 AND actif=true LIMIT 1',
-      [requestedId],
-    )
-    if (requested.rows[0]) return Number(requested.rows[0].id)
-  }
-
-  const fallback = await db.query(
-    'SELECT id FROM type_campagnes WHERE actif=true ORDER BY id ASC LIMIT 1',
-  )
-  if (fallback.rows[0]) return Number(fallback.rows[0].id)
-
-  await ensureDefaultCampaignTypes()
-  const created = await db.query(
-    'SELECT id FROM type_campagnes WHERE code=$1 AND actif=true LIMIT 1',
-    ['general'],
-  )
-  if (!created.rows[0]) throw new Error('Aucun type de campagne actif n’est disponible.')
-  return Number(created.rows[0].id)
-}
-
-async function canManageCampaign(user: { id: number; role_id: number }, campaignId: number) {
-  if (Number(user.role_id) === 1) return true
-  const result = await db.query('SELECT user_id FROM campagnes WHERE id=$1',[campaignId])
-  return result.rows.length > 0 && Number(result.rows[0].user_id) === Number(user.id)
-}
 
 export async function GET() {
   const access = await authorize()
