@@ -22,6 +22,7 @@ export function NotificationBell({ userId, onNavigate }: { userId: number; onNav
   const unread = useMemo(() => items.reduce((count, item) => count + (item.is_read ? 0 : 1), 0), [items])
 
   async function load() {
+    if (document.visibilityState !== 'visible') return
     try {
       const response = await fetch('/api/notifications', { cache: 'no-store' })
       const data = await response.json()
@@ -42,8 +43,13 @@ export function NotificationBell({ userId, onNavigate }: { userId: number; onNav
 
   useEffect(() => {
     void load()
-    const interval = window.setInterval(() => { void load() }, 30000)
-    return () => window.clearInterval(interval)
+    const onVisibilityChange = () => { if (document.visibilityState === 'visible') void load() }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    const interval = window.setInterval(() => { void load() }, 60000)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [userId])
 
   function getNotificationView(item: NotificationItem) {
