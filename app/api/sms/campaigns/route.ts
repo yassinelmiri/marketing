@@ -37,7 +37,7 @@ export async function POST(request:NextRequest){
   const client=await db.connect()
   try{
     await client.query('BEGIN')
-    const device=await client.query(`SELECT id FROM sms_devices WHERE id=$1 AND user_id=$2 AND status='active'`,[deviceId,auth.user.id])
+    const device=await client.query(`SELECT id FROM sms_devices WHERE id=$1 AND user_id=$2 AND status='active' AND token_expires_at>now()`,[deviceId,auth.user.id])
     if(!device.rowCount)throw new Error('Appareil actif introuvable.')
     const list=await client.query(
       `SELECT l.id FROM listes l WHERE l.id=$1 AND (
@@ -92,7 +92,7 @@ export async function PATCH(request:NextRequest){
     if(!campaign){await client.query('ROLLBACK');return bad('Campagne introuvable.',404)}
     if(action==='start'){
       if(!['draft','paused','queued'].includes(campaign.status)){await client.query('ROLLBACK');return bad('Cette campagne ne peut pas démarrer.',409)}
-      const device=await client.query(`SELECT id FROM sms_devices WHERE id=$1 AND status='active'`,[campaign.device_id])
+      const device=await client.query(`SELECT id FROM sms_devices WHERE id=$1 AND status='active' AND token_expires_at>now()`,[campaign.device_id])
       if(!device.rowCount){await client.query('ROLLBACK');return bad('L’appareil est déconnecté ou révoqué.',409)}
       const pending=await client.query(`SELECT count(*)::int AS n FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('pending','processing')`,[id])
       if(Number(pending.rows[0]?.n??0)===0){await client.query('ROLLBACK');return bad('Aucun SMS éligible à envoyer.',409)}
