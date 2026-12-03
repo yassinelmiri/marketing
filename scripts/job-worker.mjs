@@ -135,6 +135,94 @@ async function runWhatsAppCampaign(job) {
   throw new Error('Délai maximal du job WhatsApp atteint; le job pourra être relancé.')
 }
 
+async function runProspectionSearch(job) {
+  const filters = Array.isArray(job.payload?.filters) ? job.payload.filters : []
+  const pagination = ['page', 'pageSize', 'offset'].includes(job.payload?.paginationMode) ? job.payload.paginationMode : 'page'
+  const filterMode = ['query', 'filter', 'filters', 'none'].includes(job.payload?.filterMode) ? job.payload.filterMode : 'query'
+  const records = []
+  let total = null
+  let totalPages = null
+  const pageSize = 100
+  const maxPages = Math.max(1, Math.min(500, Number(job.payload?.max_pages) || 500))
+  const maxRecords = Math.max(1, Math.min(50000, Number(job.payload?.max_records) || 50000))
+
+  for (let page = 1; page <= maxPages && records.length < maxRecords; page++) {
+    if (stopping) throw new Error('Arrêt du worker demandé.')
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(Math.min(pageSize, maxRecords - records.length)),
+      pagination,
+      filterMode,
+      filters: JSON.stringify(filters),
+    })
+    const response = await fetch(appUrl + '/api/prospection?' + params.toString(), {
+      headers: { 'x-cron-secret': cronSecret, Accept: 'application/json' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(65000),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.error || 'Recherche Prospection impossible.')
+    const pageRecords = Array.isArray(data.records) ? data.records : []
+    records.push(...pageRecords.slice(0, maxRecords - records.length))
+    if (Number.isFinite(Number(data.total)) && data.total > 0) total = Number(data.total)
+    if (Number.isFinite(Number(data.totalPages)) && data.totalPages > 0) totalPages = Number(data.totalPages)
+    await updateProgress(job, records.length, total || maxRecords)
+    if (!pageRecords.length || pageRecords.length < pageSize || (totalPages && page >= totalPages)) break
+  }
+  const fields = [...new Set(records.flatMap((record) => Object.keys(record || {})))].slice(0, 150)
+  return { records, fields, total, rawCount: records.length, truncated: Boolean(total && total > records.length) }
+}
+
+async function importProspectionList(job) {
+  const payload = job.payload || {}
+  const rows = Array.isArray(payload.rows) ? payload.rows : []
+  if (!rows.length) throw new Error('Aucun contact à importer.')
+  const client = await pool.connect()
+  let listId
+  let created = 0
+  try {
+    await client.query('BEGIN')
+    const list = await client.query(
+      'INSERT INTO listes (nom,description,cible,note,ajoute_par_nom,created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+      [String(payload.name || 'Prospection').slice(0, 200), String(payload.description || '').slice(0, 500), String(payload.target || '').slice(0, 240), String(payload.note || '').slice(0, 1000), String(payload.author || '').slice(0, 160), Number(payload.created_by || job.created_by) || null],
+    )
+    listId = Number(list.rows[0].id)
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+
+  for (let offset = 0; offset < rows.length; offset += 100) {
+    const chunk = rows.slice(offset, offset + 100)
+    const transaction = await pool.connect()
+    try {
+      await transaction.query('BEGIN')
+      for (const row of chunk) {
+        const inserted = await transaction.query(
+          `INSERT INTO contacts (nom,prenom,email,telephone,mobile,ville,code_postal,address,pays,age,commentaire,created_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+          [row.nom || 'Contact', row.prenom || null, row.email || null, row.telephone || null, row.mobile || null,
+           row.ville || null, row.code_postal || null, row.address || null, row.pays || null,
+           Number.isInteger(row.age) ? row.age : null, row.commentaire || null, Number(payload.created_by || job.created_by) || null],
+        )
+        await transaction.query('INSERT INTO liste_contacts (liste_id,contact_id) VALUES ($1,$2)', [listId, inserted.rows[0].id])
+        created++
+      }
+      await transaction.query('COMMIT')
+    } catch (error) {
+      await transaction.query('ROLLBACK')
+      throw error
+    } finally {
+      transaction.release()
+    }
+    await updateProgress(job, created, rows.length)
+  }
+  return { liste_id: listId, created }
+}
+
 async function runEmailTick() {
   const response = await fetch(appUrl + '/api/cron/email-campaigns', {
     headers: { Authorization: 'Bearer ' + cronSecret, Accept: 'application/json' },
@@ -151,6 +239,8 @@ async function processJob(job) {
   if (job.job_type === 'contacts.import') result = await importContacts(job)
   else if (job.job_type === 'whatsapp.campaign.send') result = await runWhatsAppCampaign(job)
   else if (job.job_type === 'email.campaign.tick') result = await runEmailTick()
+  else if (job.job_type === 'prospection.search') result = await runProspectionSearch(job)
+  else if (job.job_type === 'prospection.list.import') result = await importProspectionList(job)
   else throw new Error('Type de job non pris en charge: ' + job.job_type)
 
   await pool.query(
