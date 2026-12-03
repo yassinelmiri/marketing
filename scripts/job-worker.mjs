@@ -30,6 +30,15 @@ async function claimJob() {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
+    await client.query(
+      `UPDATE background_jobs
+          SET status=CASE WHEN attempts<max_attempts THEN 'queued' ELSE 'failed' END,
+              locked_at=NULL,locked_by=NULL,
+              finished_at=CASE WHEN attempts<max_attempts THEN NULL ELSE now() END,
+              available_at=CASE WHEN attempts<max_attempts THEN now() ELSE available_at END,
+              error_message=COALESCE(error_message,'Worker lease expired.'),updated_at=now()
+        WHERE status='processing' AND locked_at < now()-interval '15 minutes'`,
+    )
     const result = await client.query(
       `UPDATE background_jobs SET status='processing',locked_at=now(),locked_by=$1,
        started_at=COALESCE(started_at,now()),attempts=attempts+1,updated_at=now()
@@ -55,7 +64,7 @@ async function updateProgress(job, processed, total, logs = null) {
   await pool.query(
     `UPDATE background_jobs SET processed_items=$2,total_items=COALESCE($3,total_items),
      progress=CASE WHEN COALESCE($3,total_items)>0 THEN LEAST(99,FLOOR($2::numeric/COALESCE($3,total_items)*100))::int ELSE progress END,
-     logs=CASE WHEN $4::jsonb IS NULL THEN logs ELSE logs || $4::jsonb END,updated_at=now()
+     logs=CASE WHEN $4::jsonb IS NULL THEN logs ELSE logs || $4::jsonb END,locked_at=now(),updated_at=now()
      WHERE id=$1 AND status='processing'`,
     [job.id, processed, total, logs ? JSON.stringify(logs) : null],
   )
