@@ -49,14 +49,14 @@ export async function POST(request:NextRequest){
       `UPDATE sms_campaign_recipients r
           SET status='rejected',lease_until=NULL,error_message='Consent revoked or recipient suppressed'
         WHERE r.status='pending'
-          AND EXISTS(SELECT 1 FROM sms_campaigns c WHERE c.id=r.campaign_id AND c.device_id=$1 AND c.user_id=$2 AND c.status='sending')
+          AND EXISTS(SELECT 1 FROM sms_campaigns c WHERE c.id=r.campaign_id AND c.device_id=$1 AND c.status='sending')
           AND (
             NOT EXISTS(SELECT 1 FROM sms_contact_consents sc WHERE sc.contact_id=r.contact_id
               AND sc.status='granted' AND sc.consented_at IS NOT NULL AND sc.revoked_at IS NULL)
             OR EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=r.phone_e164)
           )
         RETURNING campaign_id`,
-      [auth.device.id,auth.userId],
+      [auth.device.id],
     )
     const changedCampaignIds=[...new Set(suppressed.rows.map(row=>Number(row.campaign_id)))]
     for(const campaignId of changedCampaignIds){
@@ -83,7 +83,7 @@ export async function POST(request:NextRequest){
           AND NOT EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=r.phone_e164)
         ORDER BY r.id
         LIMIT 1 FOR UPDATE OF r SKIP LOCKED`,
-      [auth.device.id,auth.userId],
+      [auth.device.id],
     )
     if(!claimed.rowCount){await client.query('COMMIT');return new NextResponse(null,{status:204})}
     const row=claimed.rows[0]
