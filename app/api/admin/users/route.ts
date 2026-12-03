@@ -46,7 +46,7 @@ export async function GET() {
       db.query('SELECT user_id, permission_id, granted FROM user_permissions'),
     ])
 
-    const permissionIds = new Map(permissions.rows.map((p) => [p.code, Number(p.id)]))
+    const permissionIds = new Map<string, number>(permissions.rows.map((p) => [String(p.code), Number(p.id)] as const))
     const rolePermissions = new Map<number, Set<number>>()
     for (const link of roleLinks.rows) {
       const set = rolePermissions.get(Number(link.role_id)) ?? new Set<number>()
