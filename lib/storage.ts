@@ -123,7 +123,6 @@ export interface Commentaire {
   date_creation: string
 }
 
-export const SUPER_ADMIN_EMAIL = 'miriyassine123@gmail.com'
 export const ADMIN_ROLE_ID = 1
 
 export const CONTACT_IMPORT_COLUMNS = [
