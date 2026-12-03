@@ -1,6 +1,6 @@
 // Types métier partagés et utilitaires d'import.
-// La persistance et l'authentification sont exclusivement gérées par Supabase.
-// Aucun accès à localStorage, aucune session locale et aucun mot de passe ici.
+// La persistance et l'authentification sont gérées côté serveur par PostgreSQL local.
+// Aucun accès direct à la base ni aucun mot de passe dans le navigateur.
 
 import type { ViewKey } from './permissions'
 
