@@ -8,7 +8,6 @@ import {
 import { parseWhatsAppImportFile, type WhatsAppImportContact, type WhatsAppContactStatus } from '@/lib/whatsapp/file-parser'
 import { findNextWhatsAppContactIndex, getWhatsAppContactStats, getWhatsAppContactStatusLabel } from '@/lib/whatsapp/view-utils'
 import { useWhatsAppCampaigns } from '@/hooks/use-whatsapp-campaigns'
-import { createClient } from '@/lib/supabase/client'
 import { normalizePhone } from '@/lib/whatsapp/contact-import'
 
 type ContactStatus = WhatsAppContactStatus
@@ -53,13 +52,13 @@ export function WhatsAppBotView() {
     async function loadCrmLists() {
       setCrmListsLoading(true)
       try {
-        const supabase = createClient()
-        const [listsResult, countsResponse] = await Promise.all([
-          supabase.from('listes').select('id, nom').order('date_creation', { ascending: false }),
+        const [listsResponse, countsResponse] = await Promise.all([
+          fetch('/api/lists', { cache: 'no-store' }),
           fetch('/api/contacts?counts=1', { cache: 'no-store' }),
         ])
-        if (listsResult.error) throw listsResult.error
-        const lists = (listsResult.data ?? []).map((item) => ({ id: Number(item.id), nom: String(item.nom ?? 'Liste sans nom') }))
+        const listsData = await listsResponse.json().catch(() => ({}))
+        if (!listsResponse.ok) throw new Error(listsData.error || 'Impossible de charger les listes CRM.')
+        const lists = (listsData.listes ?? []).map((item: { id: number; nom: string }) => ({ id: Number(item.id), nom: String(item.nom ?? 'Liste sans nom') }))
         let counts: Record<number, number> = {}
         if (countsResponse.ok) {
           const countData = await countsResponse.json()
@@ -263,7 +262,7 @@ export function WhatsAppBotView() {
       }
       setDuplicates(0)
       setInvalid(0)
-      setNotice('Campagne restaurée. Le suivi a été récupéré depuis Supabase.')
+      setNotice('Campagne restaurée. Le suivi a été récupéré depuis PostgreSQL.')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chargement de la campagne impossible.')
     }
@@ -362,7 +361,7 @@ export function WhatsAppBotView() {
         const data = await response.json()
         if (!response.ok) throw new Error(data.error || 'Création de la campagne impossible.')
         await loadSavedCampaign(Number(data.campaign.id))
-        setNotice('Campagne enregistrée dans Supabase. Vous pouvez commencer.')
+        setNotice('Campagne enregistrée dans PostgreSQL. Vous pouvez commencer.')
       }
       void refreshSavedCampaigns()
     } catch (cause) {
