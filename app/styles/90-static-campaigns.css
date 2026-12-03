@@ -61,3 +61,16 @@ html body .workspace-root .wa-campaign *:hover {
 @media (max-width: 768px) {
   .workspace-brand-logo { width: min(100%, 176px); height: 50px; }
 }
+
+.landing-brand-logo {
+  display: block;
+  width: 188px;
+  max-width: 100%;
+  height: 64px;
+  object-fit: contain;
+  object-position: left center;
+}
+.landing-brand { display: inline-flex; align-items: center; }
+@media (max-width: 640px) {
+  .landing-brand-logo { width: 158px; height: 54px; }
+}
