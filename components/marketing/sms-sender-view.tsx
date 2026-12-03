@@ -180,11 +180,10 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
           <p>Numéros au format international (+…) : {diagnostics.valid_e164}</p>
           <p>Numéros marocains au format local (06/07/05…) : {diagnostics.local_moroccan_format}</p>
           <p>Consentements SMS actifs : {diagnostics.consent_active}</p>
-          <p>Numéros bloqués / STOP : {diagnostics.suppressed}</p>
           <p><strong>Destinataires éligibles : {diagnostics.eligible}</strong></p>
         </div>}
         <div className="workspace-import-actions"><button type="button" className="workspace-primary" onClick={()=>void createCampaign()} disabled={busy||!listId||!message.trim()}><Play size={16}/> {busy?'Envoi en cours…':'Envoyer SMS'}</button></div>
-        <p className="workspace-muted">Seuls les contacts ayant un consentement SMS actif et n’ayant pas demandé STOP seront contactés.</p>
+        <p className="workspace-muted">Les envois sont limités aux contacts autorisés à recevoir des SMS. Les préférences de désinscription sont respectées automatiquement.</p>
       </div>
     )}
 
