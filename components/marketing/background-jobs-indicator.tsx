@@ -36,6 +36,7 @@ export function BackgroundJobsIndicator({ onNavigate }: { onNavigate: (view: str
   useEffect(() => {
     let alive = true
     async function poll() {
+      if (document.visibilityState !== 'visible') return
       try {
         const response = await fetch('/api/jobs', { cache: 'no-store' })
         if (!response.ok) {
@@ -70,8 +71,14 @@ export function BackgroundJobsIndicator({ onNavigate }: { onNavigate: (view: str
       }
     }
     void poll()
-    const interval = window.setInterval(() => void poll(), 8000)
-    return () => { alive = false; window.clearInterval(interval) }
+    const onVisibilityChange = () => { if (document.visibilityState === 'visible') void poll() }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    const interval = window.setInterval(() => void poll(), 15000)
+    return () => {
+      alive = false
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [toast.error, toast.success])
 
   if (!isAvailable) return null
