@@ -130,13 +130,14 @@ export async function GET(request:NextRequest){
               :''
             const headers:Record<string,string>={}
             if(unsubscribeLink){headers['List-Unsubscribe']='<'+unsubscribeLink+'>';headers['List-Unsubscribe-Post']='List-Unsubscribe=One-Click'}
-            await transporter.sendMail({
+            const mailOptions = {
               from:{name:sender.from_name||sender.name||sender.email,address:sender.email},
               to:email,subject:String(campaign.subject),...(campaign.reply_to?{replyTo:campaign.reply_to}:{}),
               ...(Object.keys(headers).length?{headers}:{}),
               html:'<div>'+html+'</div>'+(unsubscribeLink?'<p style="font-size:12px;color:#666;margin-top:24px"><a href="'+unsubscribeLink+'">Se désabonner</a></p>':'')+pixel,
               text:String(campaign.message).replace(/<[^>]*>/g,' ')+(unsubscribeLink?'\n\nSe désabonner : '+unsubscribeLink:''),
-            })
+            }
+            await transporter.sendMail(mailOptions as Parameters<typeof transporter.sendMail>[0] & { html: string })
             return {id:Number(row.id),email,sent:true,error:null,smtpId:senderId}
           }catch(error){
             console.error('[email/worker] recipient failed:',campaignId,email,error)
