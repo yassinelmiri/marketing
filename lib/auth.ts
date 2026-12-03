@@ -4,6 +4,7 @@ import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } fr
 import { promisify } from 'node:util'
 import { cookies } from 'next/headers'
 import { db } from '@/lib/db'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 
 const scrypt = promisify(scryptCallback)
 export const SESSION_COOKIE = 'marketing_session'
@@ -93,7 +94,7 @@ export async function getCurrentUser(): Promise<LocalUser | null> {
 }
 
 export async function hasPermission(user: LocalUser, permissionCode: string) {
-  if (Number(user.role_id) === 1) return true
+  if (await hasFullWorkspaceAccess(user.role_id)) return true
   const result = await db.query<{ granted: boolean }>(
     `SELECT COALESCE(up.granted, rp.permission_id IS NOT NULL, false) AS granted
        FROM permissions p
