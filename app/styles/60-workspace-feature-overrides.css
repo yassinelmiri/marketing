@@ -1374,3 +1374,10 @@
 .wa-crm-select-wrap>select:disabled{cursor:wait;opacity:.7}
 .wa-crm-selected-hint{margin:0;color:var(--workspace-muted,#a5a5a5);font-size:11px;line-height:1.5}
 @media(max-width:620px){.wa-crm-select-wrap{max-width:none}}
+
+/* Indicateur de présence dans le tableau de performance */
+.workspace-root .dashboard-presence { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; font-size:11px; font-weight:700; }
+.workspace-root .dashboard-presence i { width:8px; height:8px; display:inline-block; border-radius:50%; background:#9CA3AF; box-shadow:0 0 0 3px rgba(156,163,175,.12); }
+.workspace-root .dashboard-presence.is-online { color:#4ADE80; }
+.workspace-root .dashboard-presence.is-online i { background:#22C55E; box-shadow:0 0 0 3px rgba(34,197,94,.16); }
+.workspace-root .dashboard-presence.is-offline { color:#A3A3A3; }
