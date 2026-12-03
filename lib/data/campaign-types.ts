@@ -16,7 +16,7 @@ export async function ensureDefaultCampaignTypes(): Promise<void> {
      SELECT item.nom,item.code,item.description,item.icone,true
        FROM unnest($1::text[],$2::text[],$3::text[],$4::text[])
          AS item(nom,code,description,icone)
-     ON CONFLICT (code) DO UPDATE SET actif=true`,
+     ON CONFLICT (code) DO NOTHING`,
     [
       DEFAULT_CAMPAIGN_TYPES.map(([name]) => name),
       DEFAULT_CAMPAIGN_TYPES.map(([, code]) => code),
@@ -40,6 +40,11 @@ export async function resolveCampaignTypeId(value: unknown): Promise<number> {
     'SELECT id FROM type_campagnes WHERE actif=true ORDER BY id ASC LIMIT 1',
   )
   if (fallback.rows[0]) return Number(fallback.rows[0].id)
+
+  const reactivated = await db.query(
+    "UPDATE type_campagnes SET actif=true WHERE code='general' RETURNING id",
+  )
+  if (reactivated.rows[0]) return Number(reactivated.rows[0].id)
 
   await ensureDefaultCampaignTypes()
   fallback = await db.query(
