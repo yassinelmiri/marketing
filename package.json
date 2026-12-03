@@ -10,7 +10,8 @@
     "worker:email": "node --env-file=.env.local scripts/email-worker.mjs",
     "worker:jobs": "node --env-file=.env.local scripts/job-worker.mjs",
     "db:setup": "node --env-file=.env.local scripts/apply-schema.mjs",
-    "admin:create": "node --env-file=.env.local scripts/create-admin.mjs"
+    "admin:create": "node --env-file=.env.local scripts/create-admin.mjs",
+    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1179.0",
