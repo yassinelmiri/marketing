@@ -1,145 +1,67 @@
 import type { Contact } from '@/lib/storage'
-import { createClient } from '@/lib/supabase/client'
 
-function throwIfError(error: { message: string } | null): void {
-  if (error) throw new Error(error.message)
+async function post<T = { success: boolean }>(body: Record<string, unknown>): Promise<T> {
+  const response = await fetch('/api/contacts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(body),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error ?? 'Opération contact impossible.')
+  return data as T
 }
 
 export async function createContact(
   input: Omit<Contact, 'id' | 'date_creation' | 'date_modification'>,
 ): Promise<Contact> {
-  const supabase = createClient()
-  const { data, error } = await supabase
-    .from('contacts')
-    .insert({
-      ...input,
-      nom: input.nom || null,
-      prenom: input.prenom || null,
-      reseau_social: input.reseau_social || null,
-      telephone: input.telephone || null,
-      mobile: input.mobile || null,
-      address: input.address || null,
-      code_postal: input.code_postal || null,
-      ville: input.ville || null,
-      email: input.email || null,
-      profile: input.profile || null,
-      commentaire: input.commentaire || null,
-    })
-    .select('id, nom, prenom, reseau_social, telephone, mobile, address, code_postal, ville, email, profile, date_creation, date_modification, created_by, commentaire')
-    .single()
-  throwIfError(error)
-  if (!data) throw new Error('Le contact créé n’a pas été retourné.')
+  const data = await post<{ contact: Contact }>({ action: 'create', ...input })
+  if (!data.contact) throw new Error('Le contact créé n’a pas été retourné.')
   return {
-    ...data,
-    id: Number(data.id),
-    nom: data.nom ?? '',
-    prenom: data.prenom ?? '',
-    reseau_social: data.reseau_social ?? '',
-    telephone: data.telephone ?? '',
-    mobile: data.mobile ?? '',
-    address: data.address ?? '',
-    code_postal: data.code_postal ?? '',
-    ville: data.ville ?? '',
-    email: data.email ?? '',
-    profile: data.profile ?? '',
-    created_by: Number(data.created_by ?? 0),
-    commentaire: data.commentaire ?? '',
+    ...data.contact,
+    id: Number(data.contact.id),
+    created_by: Number(data.contact.created_by ?? 0),
+    nom: data.contact.nom ?? '',
+    prenom: data.contact.prenom ?? '',
+    reseau_social: data.contact.reseau_social ?? '',
+    telephone: data.contact.telephone ?? '',
+    mobile: data.contact.mobile ?? '',
+    address: data.contact.address ?? '',
+    code_postal: data.contact.code_postal ?? '',
+    ville: data.contact.ville ?? '',
+    pays: data.contact.pays ?? '',
+    email: data.contact.email ?? '',
+    profile: data.contact.profile ?? '',
+    commentaire: data.contact.commentaire ?? '',
   }
 }
 
 export async function setContactListes(contactId: number, listeIds: number[]): Promise<void> {
-  const supabase = createClient()
-  const { error: deleteError } = await supabase
-    .from('liste_contacts')
-    .delete()
-    .eq('contact_id', contactId)
-  throwIfError(deleteError)
-
-  if (listeIds.length === 0) return
-  const { error } = await supabase.from('liste_contacts').insert(
-    [...new Set(listeIds)].map((liste_id) => ({ liste_id, contact_id: contactId })),
-  )
-  throwIfError(error)
+  await post({ action: 'set-lists', id: contactId, listeIds: [...new Set(listeIds)] })
 }
 
 export async function updateContact(
   id: number,
   patch: Partial<Omit<Contact, 'id' | 'date_creation' | 'date_modification'>>,
 ): Promise<void> {
-  const supabase = createClient()
-  const nullableFields = [
-    'nom', 'prenom', 'reseau_social', 'telephone', 'mobile', 'address',
-    'code_postal', 'ville', 'email', 'profile', 'commentaire',
-  ] as const
-  const values: Record<string, unknown> = { ...patch, date_modification: new Date().toISOString() }
-  for (const field of nullableFields) {
-    if (field in values && values[field] === '') values[field] = null
-  }
-  const { error } = await supabase.from('contacts').update(values).eq('id', id)
-  throwIfError(error)
+  await post({ action: 'update', id, ...patch })
 }
 
 export async function deleteContact(id: number): Promise<void> {
-  const supabase = createClient()
-  const { error: linksError } = await supabase.from('liste_contacts').delete().eq('contact_id', id)
-  throwIfError(linksError)
-  const { error } = await supabase.from('contacts').delete().eq('id', id)
-  throwIfError(error)
+  const response = await fetch('/api/contacts', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ ids: [id] }),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error ?? 'Suppression du contact impossible.')
 }
 
 export async function importContactsToListe(
   listeId: number,
-  userId: number,
+  _userId: number,
   rows: Record<string, string>[],
 ): Promise<{ created: number; errors: string[] }> {
-  const supabase = createClient()
-  const errors: string[] = []
-  let created = 0
-
-  for (const [index, row] of rows.entries()) {
-    const nom = (row.nom ?? row.Nom ?? '').trim()
-    const email = (row.email ?? row.Email ?? '').trim()
-    if (!nom && !email) {
-      errors.push(`Ligne ${index + 1}: nom ou e-mail obligatoire.`)
-      continue
-    }
-
-    const value = (key: string) => (row[key] ?? '').trim()
-    const { data, error } = await supabase
-      .from('contacts')
-      .insert({
-        nom: nom || null,
-        prenom: value('prenom') || null,
-        reseau_social: value('raison_sociale') || value('reseau_social') || null,
-        telephone: value('telephone') || null,
-        mobile: value('mobile') || null,
-        address: value('address') || null,
-        code_postal: value('code_postal') || null,
-        ville: value('ville') || null,
-        email: email || null,
-        profile: value('profile') || null,
-        commentaire: value('commentaire') || null,
-        created_by: userId,
-      })
-      .select('id')
-      .single()
-
-    if (error || !data) {
-      errors.push(`Ligne ${index + 1}: ${error?.message ?? 'contact non créé'}`)
-      continue
-    }
-
-    const { error: linkError } = await supabase
-      .from('liste_contacts')
-      .insert({ liste_id: listeId, contact_id: Number(data.id) })
-
-    if (linkError) {
-      await supabase.from('contacts').delete().eq('id', data.id)
-      errors.push(`Ligne ${index + 1}: ${linkError.message}`)
-      continue
-    }
-    created += 1
-  }
-
-  return { created, errors }
+  return post({ action: 'import', listeId, rows })
 }
