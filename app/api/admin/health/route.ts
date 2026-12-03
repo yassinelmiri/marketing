@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { statfs } from 'node:fs/promises'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -44,7 +45,7 @@ async function saveAlerts(userId: number, alerts: Alert[]) {
 export async function GET() {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
-  if (Number(user.role_id) !== ADMIN_ROLE_ID) {
+  if (!(await hasFullWorkspaceAccess(user.role_id))) {
     return NextResponse.json({ error: 'Accès administrateur requis.' }, { status: 403 })
   }
 
