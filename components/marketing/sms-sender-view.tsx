@@ -93,6 +93,7 @@ export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
     if(!consentContactId){toast.error('Contact requis','Saisis l’identifiant du contact.');return}
     try{
       await api('/api/sms/consent',{contactId:Number(consentContactId),action:consentAction,source:consentSource,proof:consentProof})
+      if(listId){const response=await fetch('/api/sms/consent?listId='+encodeURIComponent(listId),{cache:'no-store'});const data=await response.json().catch(()=>({}));if(response.ok)setConsentContacts(Array.isArray(data.contacts)?data.contacts:[])}
       toast.success('Consentement mis à jour',consentAction==='grant'?'Le consentement est enregistré.':'Le contact est désinscrit et ajouté à la liste de suppression.')
       setConsentProof('')
     }catch(e){toast.error('Consentement refusé',e instanceof Error?e.message:'Erreur inconnue.')}
