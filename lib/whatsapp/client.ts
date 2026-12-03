@@ -131,6 +131,7 @@ export function getWhatsAppStatus(userId: number) {
   const runtime = runtimeFor(userId)
   return {
     ready: runtime.ready,
+    connecting: !runtime.ready && !runtime.qrDataUrl && !runtime.error && Boolean(runtime.initialization || runtime.client),
     qrDataUrl: runtime.qrDataUrl,
     error: runtime.error,
     logs: runtime.logs,
