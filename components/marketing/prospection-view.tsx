@@ -1,41 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ChevronLeft, ChevronRight, CheckCircle2, Database, Filter, Loader2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { buildProspectionFieldMapping, getProspectionFieldLabel, PROSPECTION_CANONICAL_FIELDS, readProspectionField } from '@/lib/prospection/view-utils'
+import { fetchJsonWithRetry } from './prospection/client'
+import { PROSPECTION_FILTER_OPERATORS, type FieldFilter, type SearchResult } from './prospection/types'
+import {
+  apiModes, control, divider, emptyFilter, errorBox, fieldLabelStyle, filterRow, heroIcon,
+  iconButton, infoBar, mappingGrid, mappingPanel, modeLabel, panel, primary, progressCircleWrap,
+  progressPanel, resultStats, saveGrid, secondary, stepHeading, stepNumber, stepTitle, sub,
+  successBox, td, th,
+} from './prospection/styles'
 
-type FieldFilter = { id: number; field: string; operator: string; value: string }
-type SearchResult = { records: Record<string, unknown>[]; fields: string[]; total: number | null; totalPages: number | null; page: number; pageSize: number; rawCount?: number }
-async function fetchJsonWithRetry(url: string, options: RequestInit = {}, attempts = 4): Promise<any> {
-  let lastError: unknown
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    let response: Response
-    try {
-      response = await fetch(url, { ...options, cache: 'no-store', signal: options.signal ?? AbortSignal.timeout(20000) })
-    } catch (error) {
-      lastError = error
-      if (attempt === attempts - 1) break
-      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)))
-      continue
-    }
-    const retryable = response.status === 408 || response.status === 425 || response.status === 429 || [500, 502, 503, 504].includes(response.status)
-    if (retryable && attempt < attempts - 1) {
-      const retryAfter = Number(response.headers.get('retry-after') || 0)
-      await new Promise(resolve => setTimeout(resolve, retryAfter > 0 ? Math.min(10000, retryAfter * 1000) : 500 * (2 ** attempt)))
-      continue
-    }
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(data.error || 'Erreur HTTP ' + response.status)
-    return data
-  }
-  throw lastError instanceof Error ? lastError : new Error('Connexion temporairement indisponible. Réessayez dans quelques instants.')
-}
-
-const operators = [
-  { value: 'contains', label: 'Contient' }, { value: 'eq', label: 'Égal à' },
-  { value: 'starts_with', label: 'Commence par' }, { value: 'gt', label: 'Supérieur à' },
-  { value: 'gte', label: 'Supérieur ou égal' }, { value: 'lt', label: 'Inférieur à' }, { value: 'lte', label: 'Inférieur ou égal' },
-]
 export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<void> }) {
   const [fields, setFields] = useState<string[]>([])
   const [filters, setFilters] = useState<FieldFilter[]>([])
@@ -187,7 +163,7 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
       {filters.length === 0 ? <div style={emptyFilter}>Aucun critère ajouté. Vous pouvez lancer une recherche sans filtre ou ajouter des caractéristiques.</div> : <div style={{display:'grid',gap:10}}>
         {filters.map(filter=><div key={filter.id} style={filterRow}>
           <select aria-label="Champ" style={control} value={filter.field} onChange={event=>updateFilter(filter.id,{field:event.target.value})}>{fields.map(field=><option key={field} value={field}>{getProspectionFieldLabel(field)} — {field}</option>)}</select>
-          <select aria-label="Opérateur" style={control} value={filter.operator} onChange={event=>updateFilter(filter.id,{operator:event.target.value})}>{operators.map(op=><option key={op.value} value={op.value}>{op.label}</option>)}</select>
+          <select aria-label="Opérateur" style={control} value={filter.operator} onChange={event=>updateFilter(filter.id,{operator:event.target.value})}>{PROSPECTION_FILTER_OPERATORS.map(op=><option key={op.value} value={op.value}>{op.label}</option>)}</select>
           <input aria-label="Valeur" style={control} value={filter.value} placeholder="Valeur recherchée" onChange={event=>updateFilter(filter.id,{value:event.target.value})}/>
           <button type="button" style={iconButton} onClick={()=>removeFilter(filter.id)} aria-label="Supprimer le critère"><Trash2 size={16}/></button>
         </div>)}
@@ -263,30 +239,3 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   </section>
 }
 
-const panel:CSSProperties={padding:26,borderRadius:18,background:'#fff',border:'1px solid #e8eaf0'}
-const heroIcon:CSSProperties={width:48,height:48,display:'grid',placeItems:'center',borderRadius:14,background:'#f1edff',color:'#7655d9'}
-const sub:CSSProperties={margin:'5px 0 0',color:'#687386',fontSize:13,lineHeight:1.55}
-const stepHeading:CSSProperties={display:'flex',alignItems:'center',gap:12,margin:'22px 0 14px'}
-const stepNumber:CSSProperties={width:32,height:32,borderRadius:10,background:'#f1edff',color:'#7655d9',display:'grid',placeItems:'center',fontWeight:800}
-const stepTitle:CSSProperties={margin:0,fontSize:16,color:'#202a3d'}
-const infoBar:CSSProperties={display:'flex',alignItems:'center',gap:9,padding:'11px 13px',borderRadius:10,background:'#f7f8fc',color:'#586579',fontSize:12}
-const apiModes:CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,marginTop:12}
-const modeLabel:CSSProperties={display:'flex',flexDirection:'column',gap:6,color:'#536075',fontSize:12,fontWeight:650}
-const emptyFilter:CSSProperties={padding:18,border:'1px dashed #d8dce6',borderRadius:10,color:'#8791a2',fontSize:13,textAlign:'center'}
-const filterRow:CSSProperties={display:'grid',gridTemplateColumns:'minmax(150px,1.1fr) minmax(145px,.8fr) minmax(160px,1fr) 38px',gap:9,alignItems:'center'}
-const control:CSSProperties={width:'100%',minHeight:40,border:'1px solid #dfe3ec',borderRadius:9,padding:'8px 10px',color:'#202a3d',background:'#fff',fontSize:13}
-const iconButton:CSSProperties={width:38,height:38,display:'grid',placeItems:'center',border:'1px solid #f2cbd0',borderRadius:9,background:'#fff7f7',color:'#be3345',cursor:'pointer'}
-const primary:CSSProperties={display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,padding:'10px 15px',border:0,borderRadius:9,background:'#7655d9',color:'#fff',fontWeight:650,cursor:'pointer',fontSize:13}
-const secondary:CSSProperties={display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,padding:'9px 12px',border:'1px solid #dfe3ec',borderRadius:9,background:'#fff',color:'#465268',fontWeight:600,cursor:'pointer',fontSize:12}
-const divider:CSSProperties={height:1,background:'#e9ecf2',margin:'26px 0'}
-const progressPanel:CSSProperties={display:'flex',alignItems:'center',gap:16,marginTop:18,padding:16,border:'1px solid #e7e2f8',borderRadius:14,background:'linear-gradient(110deg,#fbfaff,#fff)'}
-const progressCircleWrap:CSSProperties={width:76,height:76,flex:'0 0 76px',display:'grid',placeItems:'center'}
-const resultStats:CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:10}
-const mappingPanel:CSSProperties={marginTop:16,padding:16,border:'1px solid #e8eaf0',borderRadius:12,background:'#fbfcfe'}
-const mappingGrid:CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:10,marginTop:12}
-const th:CSSProperties={padding:'12px 13px',color:'#667085',fontSize:11,fontWeight:700,textTransform:'uppercase'}
-const td:CSSProperties={padding:'11px 13px',color:'#536075',fontSize:12,maxWidth:240,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}
-const saveGrid:CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12}
-const fieldLabelStyle:CSSProperties={display:'flex',flexDirection:'column',gap:7,color:'#536075',fontSize:12,fontWeight:650}
-const errorBox:CSSProperties={marginTop:16,padding:13,borderRadius:10,background:'#fff1f2',border:'1px solid #fecdd3',color:'#9f1239',fontSize:13}
-const successBox:CSSProperties={marginTop:16,padding:13,borderRadius:10,background:'#f0fdf4',border:'1px solid #bbf7d0',color:'#166534',fontSize:13}
