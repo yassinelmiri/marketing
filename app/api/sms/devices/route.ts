@@ -55,5 +55,18 @@ export async function PATCH(request:NextRequest){
   )
   if(!result.rowCount)return bad('Appareil introuvable.',404)
   await db.query(`UPDATE sms_campaigns SET status='paused',updated_at=now() WHERE device_id=$1 AND status='sending'`,[id])
+  const uncertain=await db.query(
+    `UPDATE sms_campaign_recipients r
+        SET status='failed',lease_until=NULL,error_message='Device revoked while SMS submission was in progress'
+      WHERE r.status='processing'
+        AND EXISTS(SELECT 1 FROM sms_campaigns c WHERE c.id=r.campaign_id AND c.device_id=$1)
+      RETURNING campaign_id`,[id],
+  )
+  for(const row of uncertain.rows){
+    await db.query(
+      `UPDATE sms_campaigns SET failed_count=(SELECT count(*) FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('failed','rejected')),updated_at=now() WHERE id=$1`,
+      [row.campaign_id],
+    )
+  }
   return NextResponse.json({success:true})
 }
