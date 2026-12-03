@@ -90,7 +90,6 @@ export function WhatsAppBotView() {
         const data = await res.json()
         if (active) {
           setWaStatus(data)
-          if (!data.ready && data.qr && !showQrModal) setShowQrModal(true)
           if (data.ready) setShowQrModal(false)
         }
       } catch {
@@ -393,7 +392,7 @@ export function WhatsAppBotView() {
   async function startWhatsAppConnection() {
     setShowQrModal(true)
     setError('')
-    if (waStatus.ready || startingWhatsApp) return
+    if (waStatus.ready || waStatus.connecting || startingWhatsApp) return
 
     setStartingWhatsApp(true)
     try {
@@ -408,6 +407,20 @@ export function WhatsAppBotView() {
       setError(cause instanceof Error ? cause.message : 'Impossible de démarrer WhatsApp.')
     } finally {
       setStartingWhatsApp(false)
+    }
+  }
+
+  async function closeWhatsAppConnection() {
+    setShowQrModal(false)
+    if (waStatus.ready || (!waStatus.connecting && !waStatus.qr)) return
+
+    try {
+      const response = await fetch('/api/whatsapp/status', { method: 'DELETE', cache: 'no-store' })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Impossible d’arrêter WhatsApp.')
+      setWaStatus(data)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Impossible d’arrêter WhatsApp.')
     }
   }
 
@@ -571,14 +584,14 @@ export function WhatsAppBotView() {
             type="button"
             className="workspace-primary wa-action-button"
             onClick={() => void startWhatsAppConnection()}
-            disabled={waStatus.ready || waStatus.connecting || startingWhatsApp}
+            disabled={waStatus.ready || startingWhatsApp}
           >
-            {waStatus.ready ? 'Connecté' : waStatus.connecting || startingWhatsApp ? 'Ouverture de WhatsApp…' : 'Afficher le QR code'}
+            {waStatus.ready ? 'Connecté' : startingWhatsApp ? 'Ouverture de WhatsApp…' : 'Afficher le QR code'}
           </button>
         </div>
       </div>
 
-      <details className="workspace-panel wa-panel" open>
+      <details className="workspace-panel wa-panel">
         <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Diagnostic WhatsApp · Logs de connexion</summary>
         <div style={{ paddingTop: 12 }}>
           {waStatus.platform === 'serverless' && (
@@ -609,7 +622,7 @@ export function WhatsAppBotView() {
             ) : (
               <p>{waStatus.error ? '❌ ' + waStatus.error : waStatus.connecting || startingWhatsApp ? '⏳ Ouverture de Chrome et connexion à WhatsApp… Cette étape peut prendre quelques instants.' : '⏳ En attente de la génération du QR code…'}</p>
             )}
-            <button type="button" className="wa-secondary-button" onClick={() => setShowQrModal(false)}>Fermer</button>
+            <button type="button" className="wa-secondary-button" onClick={() => void closeWhatsAppConnection()}>Fermer et arrêter</button>
           </div>
         </div>
       )}
