@@ -54,6 +54,6 @@ export async function PATCH(request:NextRequest){
     [id,auth.isAdmin,auth.user.id],
   )
   if(!result.rowCount)return bad('Appareil introuvable.',404)
-  await db.query(\`UPDATE sms_campaigns SET status='paused',updated_at=now() WHERE device_id=$1 AND status='sending'\`,[id])
+  await db.query(`UPDATE sms_campaigns SET status='paused',updated_at=now() WHERE device_id=$1 AND status='sending'`,[id])
   return NextResponse.json({success:true})
 }
