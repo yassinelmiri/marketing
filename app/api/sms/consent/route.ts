@@ -43,7 +43,7 @@ export async function POST(request:NextRequest){
   if(!Number.isSafeInteger(contactId)||contactId<1||!['grant','revoke','stop'].includes(action))return bad('Contact ou action invalide.')
   const source=typeof body.source==='string'?body.source.trim().slice(0,160):''
   const proof=typeof body.proof==='string'?body.proof.trim().slice(0,2000):''
-  if(action==='grant'&&(!source||!proof))return bad('La source et la preuve du consentement sont obligatoires.')
+  if((action==='grant'||action==='stop')&&(!source||!proof))return bad('La source et la preuve du consentement ou du STOP sont obligatoires.')
   const client=await db.connect()
   try{
     await client.query('BEGIN')
