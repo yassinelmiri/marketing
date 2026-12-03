@@ -28,7 +28,7 @@ async function claim(workerId) {
           SELECT id FROM background_jobs
            WHERE id=ANY($2::uuid[]) AND status='queued'
            ORDER BY created_at,id
-           FOR UPDATE SKIP LOCKED LIMIT 1
+           LIMIT 1 FOR UPDATE SKIP LOCKED
         )
         RETURNING id`,
       [workerId, probeIds],
