@@ -86,7 +86,7 @@ function Feature3DIcon({ tone }: { tone: string }) {
 const faqs = [
   {
     q: 'Quels canaux sont pris en charge ?',
-    a: 'Anntel Marketing centralise vos campagnes e-mail, WhatsApp et SMS dans un seul espace. Vous préparez vos contenus, ciblez vos contacts et suivez les résultats, sans jongler entre plusieurs outils.',
+    a: 'G-Marketing centralise vos campagnes e-mail, WhatsApp et SMS dans un seul espace. Vous préparez vos contenus, ciblez vos contacts et suivez les résultats, sans jongler entre plusieurs outils.',
   },
   {
     q: 'Puis-je gérer les accès de mon équipe ?',
@@ -143,8 +143,7 @@ const testimonials = [
 function Brand() {
   return (
     <span className="landing-brand">
-      <span className="landing-brand-symbol" aria-hidden="true"><i /><i /></span>
-      <span className="landing-brand-name">anntel<span>marketing</span></span>
+      <img className="landing-brand-logo" src="/g-marketing.svg" alt="G-Marketing" />
     </span>
   )
 }
@@ -192,7 +191,7 @@ const steps = [
   {
     n: '01',
     title: 'Créez votre compte',
-    text: 'Quelques champs suffisent pour ouvrir votre espace de travail Anntel Marketing.',
+    text: 'Quelques champs suffisent pour ouvrir votre espace de travail G-Marketing.',
     icon: UsersRound,
   },
   {
@@ -219,7 +218,7 @@ export function LandingPage() {
     <div className="landing-shell">
       {/* Header */}
       <header className="landing-header">
-        <Link className="landing-brand-link" href="/" aria-label="Anntel Marketing, accueil">
+        <Link className="landing-brand-link" href="/" aria-label="G-Marketing, accueil">
           <Brand />
         </Link>
         <nav aria-label="Navigation du site" className="landing-nav">
@@ -354,7 +353,7 @@ export function LandingPage() {
         <section className="landing-testimonials" id="temoignages" aria-labelledby="testimonials-heading">
           <div className="landing-section-heading landing-section-heading-center">
             <div>
-              <span className="landing-section-eyebrow">ILS UTILISENT ANNTEL</span>
+              <span className="landing-section-eyebrow">ILS UTILISENT G-MARKETING</span>
               <h2 id="testimonials-heading">Des équipes marketing qui gagnent en clarté.</h2>
             </div>
           </div>
@@ -448,7 +447,7 @@ export function LandingPage() {
             </span>
             <h2>Donnez à votre équipe un marketing plus clair.</h2>
             <p>
-              Créez votre espace Anntel Marketing en moins d’une minute et centralisez
+              Créez votre espace G-Marketing en moins d’une minute et centralisez
               vos campagnes e-mail, WhatsApp et SMS dès aujourd’hui.
             </p>
             <div className="landing-final-cta-actions">
@@ -472,7 +471,7 @@ export function LandingPage() {
       <footer className="landing-footer landing-footer-rich">
         <div className="landing-footer-grid">
           <div className="landing-footer-brand">
-            <Link className="landing-brand-link" href="/" aria-label="Anntel Marketing, accueil">
+            <Link className="landing-brand-link" href="/" aria-label="G-Marketing, accueil">
               <Brand />
             </Link>
             <p>
@@ -506,7 +505,7 @@ export function LandingPage() {
         </div>
 
         <div className="landing-footer-bottom">
-          <span>© 2026 Anntel Marketing. Tous droits réservés.</span>
+          <span>© 2026 G-Marketing. Tous droits réservés.</span>
           <span className="landing-footer-status"><i /> Environnement de prévisualisation</span>
         </div>
       </footer>
