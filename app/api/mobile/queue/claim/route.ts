@@ -11,6 +11,31 @@ export async function POST(request:NextRequest){
   const client=await db.connect()
   try{
     await client.query('BEGIN')
+    const rate=await client.query(
+      `SELECT count(*)::int AS sent
+         FROM sms_message_events
+        WHERE device_id=$1 AND event_type='submitted'
+          AND created_at>=now()-interval '1 minute'`,
+      [auth.device.id],
+    )
+    if(Number(rate.rows[0]?.sent??0)>=Number(auth.device.capacity_per_minute??6)){
+      await client.query('COMMIT')
+      return new NextResponse(null,{status:204})
+    }
+    // A timed-out lease is ambiguous: do not blindly resend and risk duplicate SMS.
+    const expired=await client.query(
+      `UPDATE sms_campaign_recipients
+          SET status='failed',lease_until=NULL,error_message='Device lease expired; SMS submission is uncertain'
+        WHERE claimed_by=$1 AND status='processing' AND lease_until<now()
+        RETURNING campaign_id`,
+      [auth.device.id],
+    )
+    for(const row of expired.rows){
+      await client.query(
+        `UPDATE sms_campaigns SET failed_count=(SELECT count(*) FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('failed','rejected')),updated_at=now() WHERE id=$1`,
+        [row.campaign_id],
+      )
+    }
     const claimed=await client.query(
       `SELECT r.id,r.phone_e164,c.message,r.contact_id,coalesce(consent.status='granted' AND consent.consented_at IS NOT NULL AND consent.revoked_at IS NULL,false) AS opt_in
          FROM sms_campaign_recipients r
@@ -18,7 +43,7 @@ export async function POST(request:NextRequest){
          JOIN contacts ct ON ct.id=r.contact_id
          LEFT JOIN sms_contact_consents consent ON consent.contact_id=ct.id
         WHERE c.device_id=$1 AND c.user_id=$2 AND c.status='sending'
-          AND (r.status='pending' OR (r.status='processing' AND r.lease_until<now()))
+          AND r.status='pending'
           AND consent.status='granted' AND consent.consented_at IS NOT NULL AND consent.revoked_at IS NULL
           AND NOT EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=r.phone_e164)
         ORDER BY r.id
