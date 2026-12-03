@@ -23,7 +23,7 @@ export async function GET(){
   const rows=await db.query(
     `SELECT id,name,phone_number,app_version,status,capacity_per_minute,last_seen_at,created_at,
             (status='active' AND last_seen_at>now()-interval '2 minutes') AS online
-       FROM sms_devices WHERE ($1::boolean OR user_id=$2)
+       FROM sms_devices WHERE status<>'revoked' AND ($1::boolean OR user_id=$2)
       ORDER BY created_at DESC LIMIT 200`,
     [auth.isAdmin,auth.user.id],
   )
