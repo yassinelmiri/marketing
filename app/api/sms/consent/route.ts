@@ -7,6 +7,31 @@ import { sameOriginError } from '@/lib/api/request-security'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 const bad=(message:string,status=400)=>NextResponse.json({error:message},{status})
+export async function GET(request:NextRequest){
+  const user=await getCurrentUser()
+  if(!user)return bad('Connexion requise.',401)
+  const full=await hasFullWorkspaceAccess(user.role_id)
+  if(!full&&!(await hasPermission(user,'sms.access')))return bad('Accès SMS refusé.',403)
+  const listId=Number(request.nextUrl.searchParams.get('listId')??0)
+  if(!Number.isSafeInteger(listId)||listId<1)return bad('Liste invalide.')
+  const list=await db.query(
+    `SELECT id FROM listes WHERE id=$1 AND (
+      $2::boolean OR created_by=$3 OR EXISTS(
+        SELECT 1 FROM campagne_listes cl JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
+        WHERE cl.liste_id=listes.id AND cm.user_id=$3
+      ))`,[listId,full,user.id],
+  )
+  if(!list.rowCount)return bad('Liste introuvable ou accès refusé.',404)
+  const contacts=await db.query(
+    `SELECT c.id,c.nom,c.prenom,coalesce(nullif(trim(c.mobile),''),nullif(trim(c.telephone),''),'') AS phone,
+            coalesce(sc.status,'missing') AS consent_status,sc.consented_at,sc.source
+       FROM contacts c JOIN liste_contacts lc ON lc.contact_id=c.id
+       LEFT JOIN sms_contact_consents sc ON sc.contact_id=c.id
+      WHERE lc.liste_id=$1 ORDER BY c.nom,c.prenom,c.id LIMIT 1000`,[listId],
+  )
+  return NextResponse.json({contacts:contacts.rows},{headers:{'Cache-Control':'private, no-store'}})
+}
+
 export async function POST(request:NextRequest){
   const origin=sameOriginError(request);if(origin)return origin
   const user=await getCurrentUser()
