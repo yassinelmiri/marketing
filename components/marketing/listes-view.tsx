@@ -137,7 +137,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const completedImportIds = useRef<Set<string>>(new Set())
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  // Les listes arrivent après le chargement Supabase; sélectionner la première automatiquement.
+  // Les listes arrivent après le chargement PostgreSQL; sélectionner la première automatiquement.
   useEffect(() => {
     if (!listes.some((liste) => liste.id === selectedListeId)) {
       setSelectedListeId(listes[0]?.id ?? null)
@@ -345,7 +345,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       setContactsReloadKey((key) => key + 1)
       await onRefresh()
     } catch (error) {
-      toast.error('Enregistrement impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
+      toast.error('Enregistrement impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
     } finally {
       setSavingListe(false)
     }
@@ -359,7 +359,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       setContactsReloadKey((key) => key + 1)
       await onRefresh()
     } catch (error) {
-      toast.error('Suppression impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
+      toast.error('Suppression impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
     }
   }
 
@@ -420,7 +420,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
       setContactsReloadKey((key) => key + 1)
       await onRefresh()
     } catch (error) {
-      toast.error('Enregistrement impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
+      toast.error('Enregistrement impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
     } finally {
       setSavingContact(false)
     }
