@@ -192,13 +192,14 @@ async function runProspectionSearch(job) {
     return {
       records: Array.isArray(data.records) ? data.records : [],
       rawCount: Number.isFinite(Number(data.rawCount)) ? Number(data.rawCount) : (Array.isArray(data.records) ? data.records.length : 0),
+      paginationSupported: data.paginationSupported !== false,
       total: Number.isFinite(Number(data.total)) && Number(data.total) > 0 ? Number(data.total) : null,
       totalPages: Number.isFinite(Number(data.totalPages)) && Number(data.totalPages) > 0 ? Number(data.totalPages) : null,
     }
   }
 
   let nextPage = 1
-  while (nextPage <= (pagination === 'none' ? 1 : maxPages) && records.length < maxRecords) {
+  while (nextPage <= maxPages && records.length < maxRecords) {
     if (stopping) throw new Error('Arrêt du worker demandé.')
     const current = await pool.query('SELECT status FROM background_jobs WHERE id=$1', [job.id])
     if (current.rows[0]?.status !== 'processing') return { cancelled: true, records, total, rawCount: records.length }
@@ -218,7 +219,9 @@ async function runProspectionSearch(job) {
       if (pageResult.total !== null) total = pageResult.total
       if (pageResult.totalPages !== null) totalPages = pageResult.totalPages
       // Stop only when the upstream page itself is short. Local filters can reduce records.
-      if (pageResult.rawCount < batch[index].requestedSize) stopAfterBatch = true
+      if (pageResult.rawCount < batch[index].requestedSize || (pagination === 'none' && !pageResult.paginationSupported)) {
+        stopAfterBatch = true
+      }
     }
 
     nextPage += pages.length
