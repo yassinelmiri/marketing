@@ -52,8 +52,11 @@ export async function POST(request:NextRequest){
     const list=await client.query(
       `SELECT l.id FROM listes l WHERE l.id=$1 AND (
         $2::boolean OR l.created_by=$3 OR EXISTS(
-          SELECT 1 FROM campagne_listes cl JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
-          WHERE cl.liste_id=l.id AND cm.user_id=$3
+          SELECT 1
+            FROM campagne_listes cl
+            JOIN campagnes c ON c.id=cl.campagne_id
+            LEFT JOIN campagne_membres cm ON cm.campagne_id=c.id AND cm.user_id=$3
+           WHERE cl.liste_id=l.id AND (c.user_id=$3 OR cm.user_id=$3)
         ))`,[listId,auth.isAdmin,auth.user.id],
     )
     if(!list.rowCount)throw new Error('Liste introuvable ou accès refusé.')
