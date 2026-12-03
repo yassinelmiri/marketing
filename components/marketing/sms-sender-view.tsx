@@ -36,7 +36,7 @@ export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
     setDevices(Array.isArray(dd.devices)?dd.devices:[])
     setCampaigns(Array.isArray(cc.campaigns)?cc.campaigns:[])
   },[])
-  useEffect(()=>{void refresh().catch(e=>toast.error('Erreur SMS',e.message))},[refresh,toast])
+  useEffect(()=>{void refresh().catch(e=>toast.error('Erreur SMS',e.message))},[refresh])
 
   async function api(url:string,body:Record<string,unknown>){
     const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
