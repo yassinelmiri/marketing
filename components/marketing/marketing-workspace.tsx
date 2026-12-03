@@ -147,7 +147,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   }, [router])
 
   // ============================================================
-  // DONNÉES MÉTIER — SUPABASE UNIQUEMENT
+  // DONNÉES MÉTIER — POSTGRESQL LOCAL
   // ============================================================
 
   async function refresh() {
@@ -297,7 +297,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
       await refresh()
       return created
     } catch (error) {
-      toast.error('Création impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
+      toast.error('Création impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
       return null
     }
   }
@@ -311,7 +311,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
       await logWorkspaceActivity('campaign_updated', `Campagne #${id} modifiée`, 'campagne', id)
       await refresh()
     } catch (error) {
-      toast.error('Modification impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
+      toast.error('Modification impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
     }
   }
 
@@ -321,7 +321,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
       await logWorkspaceActivity('campaign_deleted', `Campagne #${id} supprimée`, 'campagne', id)
       await refresh()
     } catch (error) {
-      toast.error('Suppression impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
+      toast.error('Suppression impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
     }
   }
 
@@ -331,7 +331,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
       await logWorkspaceActivity('campaign_members_updated', `Affectation des membres modifiée pour la campagne #${campagneId}`, 'campagne', campagneId)
       await refresh()
     } catch (error) {
-      toast.error('Affectation des membres impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
+      toast.error('Affectation des membres impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
     }
   }
 
@@ -341,7 +341,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
       await logWorkspaceActivity('campaign_lists_updated', `Listes associées modifiées pour la campagne #${campagneId}`, 'campagne', campagneId)
       await refresh()
     } catch (error) {
-      toast.error('Affectation impossible', error instanceof Error ? error.message : 'Erreur Supabase.')
+      toast.error('Affectation impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
       throw error
     }
   }
@@ -353,7 +353,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
       await logWorkspaceActivity('campaign_comment_added', `Commentaire ajouté à la campagne #${campagneId}`, 'campagne', campagneId)
       await refresh()
     } catch (error) {
-      toast.error('Commentaire non publié', error instanceof Error ? error.message : 'Erreur Supabase.')
+      toast.error('Commentaire non publié', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
     }
   }
 
