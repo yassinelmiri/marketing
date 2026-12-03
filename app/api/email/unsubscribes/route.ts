@@ -1,77 +1,53 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { db } from '@/lib/db'
 import { sameOriginError } from '@/lib/api/request-security'
+import { authorizeEmailAccess } from '@/lib/api/email-auth'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-async function auth() {
-  const session = await createClient()
-  const { data, error } = await session.auth.getUser()
-  if (error || !data.user) return { error: NextResponse.json({ error: 'Authentification requise.' }, { status: 401 }) }
-
-  const { data: profile } = await session.from('user_profiles')
-    .select('id,role_id')
-    .eq('auth_user_id', data.user.id)
-    .maybeSingle()
-  if (!profile) return { error: NextResponse.json({ error: 'Profil introuvable.' }, { status: 403 }) }
-
-  const { data: allowed, error: permissionError } = await session.rpc('has_permission', { permission_code: 'email.access' })
-  if (permissionError || (Number(profile.role_id) !== 1 && !allowed)) {
-    return { error: NextResponse.json({ error: 'Accès refusé.' }, { status: 403 }) }
-  }
-  return { profile }
-}
-
 export async function GET() {
-  const access = await auth()
-  if ('error' in access) return access.error
-
-  const { data, error } = await createAdminClient().from('email_unsubscribes')
-    .select('id,email,reason,unsubscribed_at')
-    .order('unsubscribed_at', { ascending: false })
-  if (error) return NextResponse.json({ error: 'Chargement des désabonnements impossible.' }, { status: 500 })
-  return NextResponse.json({ unsubscribes: data ?? [] }, { headers: { 'Cache-Control': 'no-store' } })
+  const auth = await authorizeEmailAccess()
+  if ('response' in auth) return auth.response
+  try {
+    const result = await db.query('SELECT id,email,reason,unsubscribed_at FROM email_unsubscribes ORDER BY unsubscribed_at DESC,id DESC')
+    return NextResponse.json({ unsubscribes: result.rows }, { headers: { 'Cache-Control': 'no-store' } })
+  } catch (error) {
+    console.error('[email/unsubscribes] GET failed:', error)
+    return NextResponse.json({ error: 'Chargement des désabonnements impossible.' }, { status: 500 })
+  }
 }
 
 export async function POST(request: NextRequest) {
-  const originError = sameOriginError(request)
-  if (originError) return originError
-
-  const access = await auth()
-  if ('error' in access) return access.error
-
+  const origin = sameOriginError(request)
+  if (origin) return origin
+  const auth = await authorizeEmailAccess()
+  if ('response' in auth) return auth.response
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
+  const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0,500) : ''
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: 'Adresse e-mail invalide.' }, { status: 400 })
   try {
-    const body: unknown = await request.json()
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
-    }
-    const requestBody = body as Record<string, unknown>
-    const email = typeof requestBody.email === 'string' ? requestBody.email.trim().toLowerCase() : ''
-    const reason = typeof requestBody.reason === 'string' ? requestBody.reason.trim().slice(0, 500) : ''
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ error: 'Adresse e-mail invalide.' }, { status: 400 })
-    }
-
-    const admin = createAdminClient()
-    const { data: existing, error: lookupError } = await admin.from('email_unsubscribes')
-      .select('id')
-      .ilike('email', email)
-      .maybeSingle()
-    if (lookupError) throw lookupError
-
-    const payload = {
-      email,
-      reason: reason || 'Exclusion manuelle',
-      unsubscribed_at: new Date().toISOString(),
-    }
-    const result = existing
-      ? await admin.from('email_unsubscribes').update(payload).eq('id', existing.id)
-      : await admin.from('email_unsubscribes').insert(payload).select('id,email,reason,unsubscribed_at').single()
-    if (result.error) throw result.error
-
-    return NextResponse.json({ success: true, unsubscribe: 'data' in result ? result.data : null }, { status: 201 })
+    const client = await db.connect()
+    try {
+      await client.query('BEGIN')
+      const existing = await client.query('SELECT id FROM email_unsubscribes WHERE lower(email)=lower($1) ORDER BY unsubscribed_at DESC LIMIT 1 FOR UPDATE',[email])
+      const result = existing.rows[0]
+        ? await client.query(
+            'UPDATE email_unsubscribes SET email=$2,reason=$3,unsubscribed_at=now(),source=$4 WHERE id=$1 RETURNING id,email,reason,unsubscribed_at',
+            [existing.rows[0].id,email,reason || 'Exclusion manuelle','manual'],
+          )
+        : await client.query(
+            'INSERT INTO email_unsubscribes (email,reason,source) VALUES ($1,$2,$3) RETURNING id,email,reason,unsubscribed_at',
+            [email,reason || 'Exclusion manuelle','manual'],
+          )
+      await client.query('COMMIT')
+      return NextResponse.json({ success: true, unsubscribe: result.rows[0] }, { status: 201 })
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally { client.release() }
   } catch (error) {
     console.error('[email/unsubscribes] POST failed:', error)
     return NextResponse.json({ error: 'Ajout à la liste d’exclusion impossible.' }, { status: 500 })
