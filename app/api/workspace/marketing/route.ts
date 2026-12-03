@@ -27,6 +27,12 @@ function validId(value: unknown) {
   return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
+async function canManageCampaign(user: { id: number; role_id: number }, campaignId: number) {
+  if (Number(user.role_id) === 1) return true
+  const result = await db.query('SELECT user_id FROM campagnes WHERE id=$1',[campaignId])
+  return result.rows.length > 0 && Number(result.rows[0].user_id) === Number(user.id)
+}
+
 export async function GET() {
   const access = await authorize()
   if ('response' in access) return access.response
@@ -103,6 +109,7 @@ export async function POST(request: NextRequest) {
     if (action === 'update') {
       const id = validId(body.id)
       if (!id) return NextResponse.json({ error: 'Identifiant de campagne invalide.' }, { status: 400 })
+      if (!(await canManageCampaign(access.user,id))) return NextResponse.json({ error: 'Vous ne pouvez modifier que vos propres campagnes.' }, { status: 403 })
       const titre = typeof body.titre === 'string' ? body.titre.trim().slice(0, 200) : null
       if (titre !== null && !titre) return NextResponse.json({ error: 'Le titre est obligatoire.' }, { status: 400 })
       const result = await db.query(
@@ -123,6 +130,7 @@ export async function POST(request: NextRequest) {
     if (action === 'delete') {
       const id = validId(body.id)
       if (!id) return NextResponse.json({ error: 'Identifiant de campagne invalide.' }, { status: 400 })
+      if (!(await canManageCampaign(access.user,id))) return NextResponse.json({ error: 'Vous ne pouvez supprimer que vos propres campagnes.' }, { status: 403 })
       const result = await db.query('DELETE FROM campagnes WHERE id=$1', [id])
       if (!result.rowCount) return NextResponse.json({ error: 'Campagne introuvable.' }, { status: 404 })
       return NextResponse.json({ success: true })
@@ -140,12 +148,18 @@ export async function POST(request: NextRequest) {
       try {
         await client.query('BEGIN')
         if (action === 'set-campaign-members') {
+          if (!(await canManageCampaign(access.user,campaignId!))) throw new Error('Vous ne pouvez gérer que vos propres campagnes.')
           await client.query('DELETE FROM campagne_membres WHERE campagne_id=$1', [campaignId])
           for (const userId of ids) await client.query('INSERT INTO campagne_membres (campagne_id,user_id) VALUES ($1,$2)', [campaignId,userId])
         } else if (action === 'set-list-campaigns') {
+          if (Number(access.user.role_id) !== 1) {
+            const owned = await client.query('SELECT count(*)::int AS total FROM campagnes WHERE id=ANY($1::bigint[]) AND user_id=$2',[ids,access.user.id])
+            if (Number(owned.rows[0]?.total ?? 0) !== ids.length) throw new Error('Vous ne pouvez associer que vos propres campagnes.')
+          }
           await client.query('DELETE FROM campagne_listes WHERE liste_id=$1', [listId])
           for (const id of ids) await client.query('INSERT INTO campagne_listes (campagne_id,liste_id) VALUES ($1,$2)', [id,listId])
         } else {
+          if (!(await canManageCampaign(access.user,campaignId!))) throw new Error('Vous ne pouvez gérer que vos propres campagnes.')
           await client.query('DELETE FROM campagne_listes WHERE campagne_id=$1', [campaignId])
           for (const id of ids) await client.query('INSERT INTO campagne_listes (campagne_id,liste_id) VALUES ($1,$2)', [campaignId,id])
         }
@@ -163,6 +177,11 @@ export async function POST(request: NextRequest) {
       const campagneId = validId(body.campagneId)
       const contenu = typeof body.contenu === 'string' ? body.contenu.trim().slice(0, 10000) : ''
       if (!campagneId || !contenu) return NextResponse.json({ error: 'Campagne et commentaire obligatoires.' }, { status: 400 })
+      const visible = await db.query(
+        'SELECT 1 FROM campagnes c WHERE c.id=$1 AND ($2::boolean OR c.user_id=$3 OR EXISTS (SELECT 1 FROM campagne_membres cm WHERE cm.campagne_id=c.id AND cm.user_id=$3))',
+        [campagneId,access.canReadAll,access.user.id],
+      )
+      if (!visible.rowCount) return NextResponse.json({ error: 'Accès à cette campagne refusé.' }, { status: 403 })
       const result = await db.query(
         'INSERT INTO commentaires (campagne_id,user_id,contenu) VALUES ($1,$2,$3) RETURNING id,campagne_id,user_id,contenu,date_creation',
         [campagneId, access.user.id, contenu],
