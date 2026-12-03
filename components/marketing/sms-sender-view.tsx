@@ -10,11 +10,11 @@ type SmsTemplate = { id:number; name:string; content:string }
 type ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null; proof:string|null; suppressed:boolean }
 type Campaign = { id:number; name:string; message:string; status:string; total_count:number; sent_count:number; failed_count:number; pending_count:number; device_name:string; device_status:string }
 
-interface SmsSenderViewProps { listes:ListeContact[]; contactListCounts:Record<number,number>; active?:boolean }
+interface SmsSenderViewProps { listes:ListeContact[]; contactListCounts:Record<number,number>; active?:boolean; isAdmin?:boolean }
 
 const statusLabel:Record<string,string>={draft:'Brouillon',queued:'En attente',sending:'En cours',paused:'En pause',completed:'Terminée',stopped:'Arrêtée',error:'Erreur'}
 
-export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderViewProps){
+export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=false}:SmsSenderViewProps){
   const toast=useToast()
   const [devices,setDevices]=useState<Device[]>([])
   const [campaigns,setCampaigns]=useState<Campaign[]>([])
@@ -44,7 +44,7 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
   },[])
   useEffect(()=>{if(!active)return;void refresh().catch(e=>toast.error('Erreur SMS',e.message));const timer=window.setInterval(()=>{void refresh().catch(()=>{})},15000);return()=>window.clearInterval(timer)},[active,refresh])
   useEffect(()=>{
-    if(!listId){setConsentContacts([]);setConsentContactId('');return}
+    if(!isAdmin||!listId){setConsentContacts([]);setConsentContactId('');return}
     let active=true
     fetch('/api/sms/consent?listId='+encodeURIComponent(listId),{cache:'no-store'}).then(async response=>{
       const data=await response.json().catch(()=>({}))
@@ -52,7 +52,7 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
       if(active)setConsentContacts(Array.isArray(data.contacts)?data.contacts:[])
     }).catch(error=>{if(active)console.error('[SMS consent contacts]',error)})
     return ()=>{active=false}
-  },[listId])
+  },[listId,isAdmin]
 
   async function api(url:string,body:Record<string,unknown>,method='POST'){
     const response=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -70,12 +70,13 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
     }catch(e){toast.error('Enregistrement impossible',e instanceof Error?e.message:'Erreur inconnue.')}
   }
   async function createCampaign(){
-    if(!name.trim()||!message.trim()||!listId||!deviceId){toast.error('Champs requis','Renseigne le nom, le message, la liste et le téléphone.');return}
+    if((isAdmin&&!name.trim())||!message.trim()||!listId||(isAdmin&&!deviceId)){toast.error('Champs requis',isAdmin?'Renseigne le nom, le message, la liste et le téléphone.':'Choisis une liste et rédige ton message.');return}
     setBusy(true)
     try{
-      const result=await api('/api/sms/campaigns',{name,message,listId:Number(listId),deviceId})
+      const campaignName=isAdmin?name.trim():`Envoi SMS - ${new Date().toLocaleString('fr-FR')}`
+      const result=await api('/api/sms/campaigns',{name:campaignName,message,listId:Number(listId),...(isAdmin?{deviceId}:{})})
       await refresh()
-      toast.success('Campagne créée',`${result.eligible} contact(s) avec consentement ajouté(s). ${result.excludedWithoutConsent} exclu(s) sans consentement.`)
+      toast.success(isAdmin?'Campagne créée':'Envoi lancé',`${result.eligible} contact(s) éligible(s). ${result.excludedWithoutConsent} exclu(s) sans consentement actif.`)
       setName('');setMessage('')
     }catch(e){toast.error('Création impossible',e instanceof Error?e.message:'Erreur inconnue.')}
     finally{setBusy(false)}
@@ -96,6 +97,7 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
 
   return <section className="workspace-section">
 
+    {isAdmin && (
     <div className="workspace-panel">
       <div className="workspace-panel-header"><h2><ShieldCheck aria-hidden="true"/> Consentement SMS</h2></div>
       <p className="workspace-muted">Enregistre une preuve explicite. Un contact sans consentement valide ou ayant demandé STOP ne sera jamais ajouté à la campagne.</p>
@@ -109,7 +111,24 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
       </div>
       <div className="workspace-import-actions"><button type="button" className="workspace-primary" onClick={()=>void updateConsent()}>Enregistrer</button></div>
     </div>
+    )}
 
+
+
+    {!isAdmin && (
+      <div className="workspace-panel">
+        <div className="workspace-panel-header"><h2><Plus aria-hidden="true"/> Envoyer un SMS</h2></div>
+        <p className="workspace-muted">Choisis une liste et rédige ton message. Le téléphone partagé de l’équipe sera utilisé automatiquement.</p>
+        <div className="form-grid">
+          <label className="form-grid-full"><span>Liste de contacts</span><select value={listId} onChange={e=>setListId(e.target.value)}><option value="">— Sélectionner une liste —</option>{listes.map(l=><option key={l.id} value={l.id}>{l.nom} ({contactListCounts[l.id]??0})</option>)}</select></label>
+          <label className="form-grid-full"><span>Message SMS</span><textarea rows={5} maxLength={1000} value={message} onChange={e=>setMessage(e.target.value)} placeholder="Écris ton message…"/></label>
+        </div>
+        <div className="workspace-import-actions"><button type="button" className="workspace-primary" onClick={()=>void createCampaign()} disabled={busy||!listId||!message.trim()}><Play size={16}/> {busy?'Envoi en cours…':'Envoyer SMS'}</button></div>
+        <p className="workspace-muted">Seuls les contacts ayant un consentement SMS actif et n’ayant pas demandé STOP seront contactés.</p>
+      </div>
+    )}
+
+    {isAdmin && (
     <div className="workspace-panel">
       <div className="workspace-panel-header"><h2><Plus aria-hidden="true"/> Nouvelle campagne SMS</h2></div>
       <div className="form-grid">
@@ -124,7 +143,10 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
       <div className="workspace-import-actions"><button type="button" className="workspace-primary" onClick={()=>void createCampaign()} disabled={busy}><Plus size={16}/> Créer la campagne</button></div>
       <p className="workspace-muted">La création ne démarre pas l’envoi. Le serveur ne sélectionne que les contacts avec consentement actif et hors liste STOP.</p>
     </div>
+    )}
 
+
+    {isAdmin && (
     <div className="workspace-panel">
       <div className="workspace-panel-header"><h2><Activity aria-hidden="true"/> Campagnes SMS</h2><span>{campaigns.length} campagne(s)</span></div>
       {campaigns.length===0?<div className="workspace-empty"><Users/><p>Aucune campagne pour le moment.</p></div>:<div className="workspace-list">{campaigns.map(c=><div className="workspace-list-row" key={c.id}>
@@ -132,5 +154,7 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
         <div className="workspace-import-actions">{c.status==='draft'||c.status==='paused'?<button type="button" onClick={()=>void campaignAction(c.id,c.status==='paused'?'resume':'start')}><Play size={14}/> {c.status==='paused'?'Reprendre':'Démarrer'}</button>:null}{c.status==='sending'?<button type="button" onClick={()=>void campaignAction(c.id,'pause')}><Pause size={14}/> Pause</button>:null}{!['completed','stopped'].includes(c.status)?<button type="button" onClick={()=>void campaignAction(c.id,'stop')}><StopCircle size={14}/> Arrêter</button>:<CheckCircle2 size={18}/>}</div>
       </div>)}</div>}
     </div>
+    )}
+
   </section>
 }
