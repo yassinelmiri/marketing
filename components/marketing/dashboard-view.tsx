@@ -404,8 +404,8 @@ export function DashboardView({
               </div>
             </div>
             <div className="kpi-db-progress"><i style={{ width: `${systemHealth.database?.usagePercent ?? 0}%` }} /></div>
-            <div className="kpi-db-capacity-labels"><span>0%</span><span>100% — base pleine</span></div>
-            <p className="kpi-system-note">{systemHealth.database?.usagePercent == null ? 'Configurez SUPABASE_DB_SIZE_LIMIT_MB et appliquez la migration SQL pour afficher le taux réel.' : `${systemHealth.database.totalRows.toLocaleString('fr-FR')} lignes au total dans les tables surveillées.`}</p>
+            <div className="kpi-db-capacity-labels"><span>{systemHealth.database?.usagePercent == null ? 'Taille réelle' : '0%'}</span><span>{systemHealth.database?.usagePercent == null ? 'Limite non configurée' : '100% — base pleine'}</span></div>
+            <p className="kpi-system-note">{systemHealth.database?.usagePercent == null ? `${(systemHealth.database?.sizeBytes ?? 0) > 0 ? (systemHealth.database!.sizeBytes! / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' MB réellement utilisés. Configurez DATABASE_SIZE_LIMIT_MB (ou SUPABASE_DB_SIZE_LIMIT_MB) pour afficher le pourcentage.' : 'Mesure de la taille PostgreSQL en cours…'}` : `${systemHealth.database.totalRows.toLocaleString('fr-FR')} lignes au total dans les tables surveillées.`}</p>
           </article>
         </section>}
     </section>
