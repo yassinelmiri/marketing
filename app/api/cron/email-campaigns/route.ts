@@ -40,7 +40,7 @@ export async function GET(request:NextRequest){
            SELECT id FROM email_campaigns
             WHERE status IN ('pending','scheduled','sending')
               AND next_batch_at<=now()
-              AND (worker_locked_at IS NULL OR worker_locked_at<now()-interval '2 minutes')
+              AND (worker_locked_at IS NULL OR worker_locked_at<now()-interval '10 minutes')
             ORDER BY next_batch_at,id FOR UPDATE SKIP LOCKED LIMIT 1
          )
          RETURNING id,smtp_account_id,smtp_account_ids,sender_email,sender_name,subject,message,reply_to,
