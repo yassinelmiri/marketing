@@ -75,7 +75,7 @@ export async function POST(request:NextRequest){
     await client.query('UPDATE sms_campaigns SET total_count=$2,updated_at=now() WHERE id=$1',[campaign.rows[0].id,inserted.rowCount??0])
     await client.query('COMMIT')
     return NextResponse.json({success:true,campaignId:Number(campaign.rows[0].id),eligible:inserted.rowCount??0,excludedWithoutConsent:Number(skipped.rows[0]?.count??0)},{status:201})
-  }catch(error){await client.query('ROLLBACK');return bad(error instanceof Error?error.message:'Création impossible.',400)}
+  }catch(error){await client.query('ROLLBACK');const message=error instanceof Error?error.message:'';const safe=['Appareil actif introuvable.','Liste introuvable ou accès refusé.'];console.error('[sms/campaigns] create failed:',error);return bad(safe.includes(message)?message:'Création de la campagne impossible.',safe.includes(message)?400:500)}
   finally{client.release()}
 }
 export async function PATCH(request:NextRequest){
