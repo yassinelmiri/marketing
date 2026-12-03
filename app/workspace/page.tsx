@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { MarketingWorkspace } from '@/components/marketing/marketing-workspace'
-import { loadWorkspaceInitialData } from '@/lib/supabase/workspace-initial-data'
+import { loadWorkspaceInitialData } from '@/lib/data/workspace-initial-data'
 
 export const dynamic = 'force-dynamic'
 
