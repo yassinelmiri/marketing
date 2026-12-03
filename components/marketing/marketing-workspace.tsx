@@ -113,6 +113,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
           data.roleLinks ?? [],
           data.userLinks ?? [],
           data.permissions ?? [],
+          data.roleName ?? '',
         )
         const workspaceUser: User = {
           id: Number(profile.id),
@@ -235,7 +236,8 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   // NAVIGATION & PERMISSIONS
   // ============================================================
 
-  const isAdmin = currentUser?.role_id === 1
+  const normalizedRoleName = roleName.trim().toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+  const isAdmin = currentUser?.role_id === 1 || normalizedRoleName === 'manager' || normalizedRoleName === 'gestionnaire'
 
   const visibleNav = useMemo(() => {
     if (!currentUser) return []
@@ -676,7 +678,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
           )}
 
           {visitedViews.includes('email') && (
-            <div hidden={activeView !== 'email'}><EmailSenderView listes={listes} contactListCounts={contactListCounts} isAdmin={currentUser.role_id === 1} userId={currentUser.id} /></div>
+            <div hidden={activeView !== 'email'}><EmailSenderView listes={listes} contactListCounts={contactListCounts} isAdmin={isAdmin} userId={currentUser.id} /></div>
           )}
 
           {visitedViews.includes('sms') && (
