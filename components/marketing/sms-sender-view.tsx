@@ -6,7 +6,8 @@ import type { ListeContact } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
 
 type Device = { id:string; name:string; phone_number:string|null; app_version:string|null; status:string; capacity_per_minute:number; last_seen_at:string|null; online:boolean }
-type SmsTemplate = { id:number; name:string; content:string }\ntype ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null }
+type SmsTemplate = { id:number; name:string; content:string }
+type ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null }
 type Campaign = { id:number; name:string; message:string; status:string; total_count:number; sent_count:number; failed_count:number; pending_count:number; device_name:string; device_status:string }
 
 interface SmsSenderViewProps { listes:ListeContact[]; contactListCounts:Record<number,number>; active?:boolean }
@@ -16,7 +17,9 @@ const statusLabel:Record<string,string>={draft:'Brouillon',queued:'En attente',s
 export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderViewProps){
   const toast=useToast()
   const [devices,setDevices]=useState<Device[]>([])
-  const [campaigns,setCampaigns]=useState<Campaign[]>([])\n  const [templates,setTemplates]=useState<SmsTemplate[]>([])\n  const [templateName,setTemplateName]=useState('')
+  const [campaigns,setCampaigns]=useState<Campaign[]>([])
+  const [templates,setTemplates]=useState<SmsTemplate[]>([])
+  const [templateName,setTemplateName]=useState('')
   const [consentContacts,setConsentContacts]=useState<ConsentContact[]>([])
   const [pairingCode,setPairingCode]=useState('')
   const [pairingExpiry,setPairingExpiry]=useState('')
@@ -31,10 +34,12 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
   const [consentAction,setConsentAction]=useState<'grant'|'revoke'|'stop'>('grant')
 
   const refresh=useCallback(async()=>{
-    const [d,c]=await Promise.all([fetch('/api/sms/devices',{cache:'no-store'}),fetch('/api/sms/campaigns',{cache:'no-store'})])
-    const dd=await d.json().catch(()=>({})),cc=await c.json().catch(()=>({}))
+    const [d,c,t]=await Promise.all([fetch('/api/sms/devices',{cache:'no-store'}),fetch('/api/sms/campaigns',{cache:'no-store'}),fetch('/api/sms/templates',{cache:'no-store'})])
+    const dd=await d.json().catch(()=>({})),cc=await c.json().catch(()=>({})),tt=await t.json().catch(()=>({}))
     if(!d.ok)throw new Error(dd.error||'Chargement des appareils impossible.')
     if(!c.ok)throw new Error(cc.error||'Chargement des campagnes impossible.')
+    if(!t.ok)throw new Error(tt.error||'Chargement des modèles impossible.')
+    setTemplates(Array.isArray(tt.templates)?tt.templates:[])
     setDevices(Array.isArray(dd.devices)?dd.devices:[])
     setCampaigns(Array.isArray(cc.campaigns)?cc.campaigns:[])
   },[])
