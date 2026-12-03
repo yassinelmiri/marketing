@@ -6,11 +6,25 @@ on:
       - chatgpt
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: marketing_ci
+          POSTGRES_PASSWORD: marketing_ci
+          POSTGRES_DB: marketing_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U marketing_ci -d marketing_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       NODE_ENV: production
       PGHOST: 127.0.0.1
@@ -21,6 +35,10 @@ jobs:
       PGSSL: "false"
       APP_URL: http://localhost:3000
       ROOT_ADMIN_EMAIL: admin@example.com
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_FIRST_NAME: CI
+      ADMIN_LAST_NAME: Admin
+      ADMIN_PASSWORD: ci-test-password-1234
       SMTP_ENCRYPTION_KEY: 1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef
       WHATSAPP_SESSION_ENCRYPTION_KEY: abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890
       PROSPECTION_CONFIG_ENCRYPTION_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
@@ -35,6 +53,10 @@ jobs:
           cache: npm
       - name: Install dependencies and reconcile lockfile
         run: npm install --ignore-scripts
+      - name: Apply PostgreSQL 14 schema
+        run: node scripts/apply-schema.mjs
+      - name: Create bootstrap Admin
+        run: node scripts/create-admin.mjs
       - name: TypeScript validation
         run: npm run typecheck
       - name: Production build
