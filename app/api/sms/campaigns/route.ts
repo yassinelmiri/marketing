@@ -67,15 +67,75 @@ export async function POST(request:NextRequest){
     )
     const inserted=await client.query(
       `INSERT INTO sms_campaign_recipients(campaign_id,contact_id,phone_e164)
-       SELECT $1,c.id,
-         CASE WHEN trim(coalesce(c.mobile,''))<>'' THEN trim(c.mobile) ELSE trim(c.telephone) END
-       FROM contacts c JOIN liste_contacts lc ON lc.contact_id=c.id
+       SELECT $1,c.id,chosen.phone_e164
+       FROM contacts c
+       JOIN liste_contacts lc ON lc.contact_id=c.id
+       JOIN LATERAL (
+         SELECT regexp_replace(trim(candidate.phone), '[[:space:]().-]', '', 'g') AS phone_e164
+         FROM (VALUES (c.mobile,1),(c.telephone,2)) AS candidate(phone,priority)
+         WHERE trim(coalesce(candidate.phone,''))<>''
+           AND regexp_replace(trim(candidate.phone), '[[:space:]().-]', '', 'g') ~ '^\\+[1-9][0-9]{7,14}
+    if(!inserted.rowCount)throw new Error('Aucun destinataire avec numéro E.164 et consentement SMS actif.')
+    const skipped=await client.query(
+      `SELECT count(*)::int AS count FROM contacts c JOIN liste_contacts lc ON lc.contact_id=c.id
+        WHERE lc.liste_id=$1 AND NOT EXISTS(
+          SELECT 1 FROM sms_contact_consents sc WHERE sc.contact_id=c.id AND sc.status='granted'
+            AND sc.consented_at IS NOT NULL AND sc.revoked_at IS NULL
+        )`,[listId],
+    )
+    await client.query('UPDATE sms_campaigns SET total_count=$2,updated_at=now() WHERE id=$1',[campaign.rows[0].id,inserted.rowCount??0])
+    await client.query('COMMIT')
+    return NextResponse.json({success:true,campaignId:Number(campaign.rows[0].id),status:auth.isAdmin?'draft':'sending',eligible:inserted.rowCount??0,excludedWithoutConsent:Number(skipped.rows[0]?.count??0)},{status:201})
+  }catch(error){await client.query('ROLLBACK');const message=error instanceof Error?error.message:'';const safe=['Aucun téléphone Android actif associé par un administrateur.','Liste introuvable ou accès refusé.','Aucun destinataire avec numéro E.164 et consentement SMS actif.'];console.error('[sms/campaigns] create failed:',error);return bad(safe.includes(message)?message:'Création de la campagne impossible.',safe.includes(message)?400:500)}
+  finally{client.release()}
+}
+export async function PATCH(request:NextRequest){
+  const origin=sameOriginError(request);if(origin)return origin
+  const auth=await authorize();if('response'in auth)return auth.response
+  let body:Record<string,unknown>;try{body=await request.json()}catch{return bad('Requête invalide.')}
+  const id=Number(body.id),action=String(body.action??'')
+  if(!Number.isSafeInteger(id)||id<1||!['start','pause','resume','stop'].includes(action))return bad('Action ou identifiant invalide.')
+  const client=await db.connect()
+  try{
+    await client.query('BEGIN')
+    const found=await client.query('SELECT * FROM sms_campaigns WHERE id=$1 AND ($2::boolean OR user_id=$3) FOR UPDATE',[id,auth.isAdmin,auth.user.id])
+    const campaign=found.rows[0]
+    if(!campaign){await client.query('ROLLBACK');return bad('Campagne introuvable.',404)}
+    if(action==='start'){
+      if(!['draft','paused','queued'].includes(campaign.status)){await client.query('ROLLBACK');return bad('Cette campagne ne peut pas démarrer.',409)}
+      const device=await client.query(`SELECT id FROM sms_devices WHERE id=$1 AND status='active' AND token_expires_at>now()`,[campaign.device_id])
+      if(!device.rowCount){await client.query('ROLLBACK');return bad('L’appareil est déconnecté ou révoqué.',409)}
+      const pending=await client.query(`SELECT count(*)::int AS n FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('pending','processing')`,[id])
+      if(Number(pending.rows[0]?.n??0)===0){await client.query('ROLLBACK');return bad('Aucun SMS éligible à envoyer.',409)}
+      await client.query(`UPDATE sms_campaigns SET status='sending',started_at=coalesce(started_at,now()),finished_at=NULL,updated_at=now() WHERE id=$1`,[id])
+    }else if(action==='pause'){
+      if(campaign.status!=='sending'){await client.query('ROLLBACK');return bad('La campagne n’est pas en cours.',409)}
+      await client.query(`UPDATE sms_campaigns SET status='paused',updated_at=now() WHERE id=$1`,[id])
+    }else if(action==='resume'){
+      if(campaign.status!=='paused'){await client.query('ROLLBACK');return bad('La campagne n’est pas en pause.',409)}
+      await client.query(`UPDATE sms_campaigns SET status='sending',updated_at=now() WHERE id=$1`,[id])
+    }else{
+      if(['completed','stopped'].includes(campaign.status)){await client.query('ROLLBACK');return bad('La campagne est déjà terminée.',409)}
+      await client.query(`UPDATE sms_campaigns SET status='stopped',finished_at=now(),updated_at=now() WHERE id=$1`,[id])
+      await client.query(`UPDATE sms_campaign_recipients SET status='rejected',lease_until=NULL,error_message='Campaign stopped' WHERE campaign_id=$1 AND status IN ('pending','processing')`,[id])
+      await client.query(`UPDATE sms_campaigns SET failed_count=(SELECT count(*) FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('failed','rejected')),updated_at=now() WHERE id=$1`,[id])
+    }
+    await client.query('COMMIT')
+    return NextResponse.json({success:true,status:action==='start'||action==='resume'?'sending':action==='pause'?'paused':'stopped'})
+  }catch(error){await client.query('ROLLBACK');console.error('[sms/campaigns PATCH]',error);return bad('Impossible de modifier la campagne.',500)}
+  finally{client.release()}
+}
+
+         ORDER BY candidate.priority
+         LIMIT 1
+       ) chosen ON TRUE
        JOIN sms_contact_consents sc ON sc.contact_id=c.id AND sc.status='granted'
           AND sc.consented_at IS NOT NULL AND sc.revoked_at IS NULL
        WHERE lc.liste_id=$2
-         AND NOT EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=
-           CASE WHEN trim(coalesce(c.mobile,''))<>'' THEN trim(c.mobile) ELSE trim(c.telephone) END)
-         AND (CASE WHEN trim(coalesce(c.mobile,''))<>'' THEN trim(c.mobile) ELSE trim(c.telephone) END) ~ '^\\+[1-9][0-9]{7,14}$'
+         AND NOT EXISTS(
+           SELECT 1 FROM sms_suppressions s
+           WHERE regexp_replace(trim(coalesce(s.phone_e164,'')), '[[:space:]().-]', '', 'g')=chosen.phone_e164
+         )
        ON CONFLICT(campaign_id,contact_id) DO NOTHING RETURNING id`,
       [campaign.rows[0].id,listId],
     )
