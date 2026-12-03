@@ -16,6 +16,8 @@ export async function POST(request:NextRequest){
   const client=await db.connect()
   let campaign:any
   let recipient:any
+  let advisoryLockKey:string|null=null
+  let advisoryLocked=false
   try{
     await client.query('BEGIN')
     const found=await client.query('SELECT id,user_id,status,message,consent_confirmed_at FROM whatsapp_campaigns WHERE id=$1 FOR UPDATE',[campaignId])
@@ -25,6 +27,18 @@ export async function POST(request:NextRequest){
     if(campaign.status==='paused'){await client.query('ROLLBACK');return NextResponse.json({paused:true})}
     if(campaign.status==='completed'){await client.query('ROLLBACK');return NextResponse.json({completed:true})}
     if(campaign.status!=='in_progress'){await client.query('ROLLBACK');return NextResponse.json({error:'Campaign is not active'},{status:409})}
+
+    // Serialize sends per WhatsApp account, even when multiple campaigns/jobs run at once.
+    advisoryLockKey='whatsapp-user:'+String(campaign.user_id)
+    const accountLock=await client.query(
+      'SELECT pg_try_advisory_lock(hashtextextended($1,0)) AS locked',
+      [advisoryLockKey],
+    )
+    advisoryLocked=Boolean(accountLock.rows[0]?.locked)
+    if(!advisoryLocked){
+      await client.query('ROLLBACK')
+      return NextResponse.json({busy:true})
+    }
 
     const claimed=await client.query(
       `WITH candidate AS (
@@ -58,18 +72,31 @@ export async function POST(request:NextRequest){
     await client.query('ROLLBACK')
     console.error('[whatsapp/job-send] claim failed:',error)
     return NextResponse.json({error:'Recipient claim failed.'},{status:500})
-  }finally{client.release()}
+  }finally{
+    // Keep the session-level advisory lock and its connection until the send finishes.
+    if(!recipient){
+      if(advisoryLocked&&advisoryLockKey){
+        try{await client.query('SELECT pg_advisory_unlock(hashtextextended($1,0))',[advisoryLockKey])}catch{}
+      }
+      client.release()
+    }
+  }
 
   try{
     const message=String(campaign.message||'').replaceAll('{nom}',recipient.contact_name||'').replaceAll('{tel}','+'+recipient.phone)
     const whatsapp=await getWhatsAppClient(Number(campaign.user_id))
     if(!whatsapp.info)throw new Error('Le WhatsApp du propriétaire de cette campagne n’est pas connecté.')
     await whatsapp.sendMessage(String(recipient.phone)+'@c.us',message)
-    await db.query("UPDATE whatsapp_campaign_recipients SET status='sent',updated_at=now() WHERE id=$1 AND status='processing'",[recipient.id])
+    await client.query("UPDATE whatsapp_campaign_recipients SET status='sent',updated_at=now() WHERE id=$1 AND status='processing'",[recipient.id])
     return NextResponse.json({processed:true,sent:true,recipient_id:recipient.id})
   }catch(error){
     console.error('[whatsapp/job-send]',error)
-    await db.query("UPDATE whatsapp_campaign_recipients SET status='failed',updated_at=now() WHERE id=$1 AND status='processing'",[recipient.id])
+    await client.query("UPDATE whatsapp_campaign_recipients SET status='failed',updated_at=now() WHERE id=$1 AND status='processing'",[recipient.id])
     return NextResponse.json({processed:true,sent:false,recipient_id:recipient.id,error:'Send failed'})
+  }finally{
+    if(advisoryLocked&&advisoryLockKey){
+      try{await client.query('SELECT pg_advisory_unlock(hashtextextended($1,0))',[advisoryLockKey])}catch{}
+    }
+    client.release()
   }
 }
