@@ -15,6 +15,7 @@ export async function POST(request:NextRequest){
   if(code.length<24||code.length>128)return bad('Code de jumelage invalide.')
   const client=await db.connect()
   const accessToken=randomBytes(48).toString('base64url')
+  const expiresAt=new Date(Date.now()+90*24*60*60*1000)
   try{
     await client.query('BEGIN')
     const pairing=await client.query(
@@ -25,13 +26,13 @@ export async function POST(request:NextRequest){
     if(!pairing.rowCount){await client.query('ROLLBACK');return bad('Code invalide, expiré ou déjà utilisé.',401)}
     const userId=pairing.rows[0].user_id
     const device=await client.query(
-      `INSERT INTO sms_devices(user_id,name,app_version,token_hash,status,last_seen_at)
-       VALUES($1,$2,$3,$4,'active',now()) RETURNING id`,
-      [userId,name||'Android device',appVersion,hashToken(accessToken)],
+      `INSERT INTO sms_devices(user_id,name,app_version,token_hash,token_expires_at,status,last_seen_at)
+       VALUES($1,$2,$3,$4,$5,'active',now()) RETURNING id`,
+      [userId,name||'Android device',appVersion,hashToken(accessToken),expiresAt],
     )
     await client.query('UPDATE sms_pairing_codes SET used_at=now() WHERE id=$1',[pairing.rows[0].id])
     await client.query('COMMIT')
-    return NextResponse.json({deviceId:device.rows[0].id,accessToken,expiresAt:null},{status:201})
+    return NextResponse.json({deviceId:device.rows[0].id,accessToken,expiresAt:expiresAt.toISOString()},{status:201})
   }catch(error){await client.query('ROLLBACK');console.error('[sms/pair]',error);return bad('Impossible d’associer cet appareil.',500)}
   finally{client.release()}
 }
