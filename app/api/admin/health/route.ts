@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { statfs } from 'node:fs/promises'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 
@@ -53,6 +54,22 @@ export async function GET() {
       'SELECT pg_database_size(current_database())::bigint AS bytes, current_database() AS name',
     )
     const sizeBytes = Number(sizeResult.rows[0]?.bytes ?? 0)
+    const databaseListResult = await db.query(
+      'SELECT datname AS name, pg_database_size(datname)::bigint AS bytes FROM pg_database WHERE datallowconn = true ORDER BY pg_database_size(datname) DESC',
+    )
+    const databases = databaseListResult.rows.map((row: { name: string; bytes: string | number }) => ({
+      name: String(row.name),
+      sizeBytes: Number(row.bytes),
+    }))
+    const filesystem = await statfs('/')
+    const blockSize = Number(filesystem.bsize)
+    const totalDiskBytes = Number(filesystem.blocks) * blockSize
+    const availableDiskBytes = Number(filesystem.bavail) * blockSize
+    const usedDiskBytes = Math.max(0, totalDiskBytes - availableDiskBytes)
+    const diskUsagePercent = totalDiskBytes > 0
+      ? Math.min(100, Math.max(0, Math.round((usedDiskBytes / totalDiskBytes) * 100)))
+      : null
+
     const databaseName = String(sizeResult.rows[0]?.name ?? '')
     const configuredLimitMb = Number(
       process.env.DATABASE_SIZE_LIMIT_MB || process.env.SUPABASE_DB_SIZE_LIMIT_MB || 0,
@@ -108,6 +125,8 @@ export async function GET() {
     return NextResponse.json({
       database: {
         name: databaseName,
+        databases,
+        serverDisk: { totalBytes: totalDiskBytes, usedBytes: usedDiskBytes, availableBytes: availableDiskBytes, usagePercent: diskUsagePercent, mountPoint: '/' },
         totalRows,
         sizeBytes,
         limitBytes,
