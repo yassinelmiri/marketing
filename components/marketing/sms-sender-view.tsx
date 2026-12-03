@@ -9,11 +9,11 @@ type Device = { id:string; name:string; phone_number:string|null; app_version:st
 type ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null }
 type Campaign = { id:number; name:string; message:string; status:string; total_count:number; sent_count:number; failed_count:number; pending_count:number; device_name:string; device_status:string }
 
-interface SmsSenderViewProps { listes:ListeContact[]; contactListCounts:Record<number,number> }
+interface SmsSenderViewProps { listes:ListeContact[]; contactListCounts:Record<number,number>; active?:boolean }
 
 const statusLabel:Record<string,string>={draft:'Brouillon',queued:'En attente',sending:'En cours',paused:'En pause',completed:'Terminée',stopped:'Arrêtée',error:'Erreur'}
 
-export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
+export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderViewProps){
   const toast=useToast()
   const [devices,setDevices]=useState<Device[]>([])
   const [campaigns,setCampaigns]=useState<Campaign[]>([])
@@ -38,7 +38,7 @@ export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
     setDevices(Array.isArray(dd.devices)?dd.devices:[])
     setCampaigns(Array.isArray(cc.campaigns)?cc.campaigns:[])
   },[])
-  useEffect(()=>{void refresh().catch(e=>toast.error('Erreur SMS',e.message))},[refresh])
+  useEffect(()=>{if(!active)return;void refresh().catch(e=>toast.error('Erreur SMS',e.message));const timer=window.setInterval(()=>{void refresh().catch(()=>{})},15000);return()=>window.clearInterval(timer)},[active,refresh])
   useEffect(()=>{
     if(!listId){setConsentContacts([]);setConsentContactId('');return}
     let active=true
@@ -102,7 +102,7 @@ export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
   return <section className="workspace-section">
     <div className="workspace-panel">
       <div className="workspace-panel-header"><h2><Smartphone aria-hidden="true"/> Appareils SMS</h2><button type="button" className="workspace-secondary" onClick={()=>void refresh()}><RefreshCw size={15}/> Actualiser</button></div>
-      <p className="workspace-muted">Associe un téléphone Android. Les SMS sont envoyés depuis sa carte SIM, pas par un fournisseur externe.</p>
+      <p className="workspace-muted">Associe un téléphone Android. Les SMS sont envoyés depuis sa carte SIM, pas par un fournisseur externe. Actualisation automatique toutes les 15 secondes.</p>
       <div className="workspace-import-actions"><button type="button" className="workspace-primary" onClick={()=>void generatePairing()} disabled={busy}><Plus size={16}/> Générer un code d’appairage</button></div>
       {pairingCode&&<div className="workspace-note"><div><strong>Code à saisir dans l’application Android</strong><p style={{fontSize:22,fontWeight:800,letterSpacing:2,margin:'8px 0'}}>{pairingCode}</p><small>Expire : {new Date(pairingExpiry).toLocaleString('fr-FR')} · usage unique</small></div><button type="button" onClick={()=>void navigator.clipboard.writeText(pairingCode)}><Copy size={16}/> Copier</button></div>}
       <div className="workspace-list">
