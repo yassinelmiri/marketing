@@ -690,7 +690,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
           )}
 
           {visitedViews.includes('sms') && (
-            <div hidden={activeView !== 'sms'}><SmsSenderView listes={listes} contactListCounts={contactListCounts} /></div>
+            <div hidden={activeView !== 'sms'}><SmsSenderView listes={listes} contactListCounts={contactListCounts} active={activeView === 'sms'} /></div>
           )}
 
           {visitedViews.includes('admin-users') && (
