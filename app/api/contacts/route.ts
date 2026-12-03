@@ -136,8 +136,16 @@ export async function POST(request: NextRequest) {
       const contactId = id
       const listeIds = Array.isArray(body.listeIds) ? [...new Set(body.listeIds.map(validId).filter((v): v is number => v !== null))] : []
       if (!contactId || !listeIds.length) throw new Error('Sélectionnez au moins une liste.')
-      const existing = await client.query('SELECT id FROM contacts WHERE id=$1', [contactId])
-      if (!existing.rowCount) throw new Error('Contact introuvable.')
+      const existing = await client.query(
+        `SELECT c.id FROM contacts c
+          WHERE c.id=$1 AND ($2::boolean OR c.created_by=$3 OR EXISTS (
+            SELECT 1 FROM liste_contacts lc JOIN campagne_listes cl ON cl.liste_id=lc.liste_id
+            JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
+            WHERE lc.contact_id=c.id AND cm.user_id=$3
+          ))`,
+        [contactId,auth.canReadAll,auth.user.id],
+      )
+      if (!existing.rowCount) throw new Error('Contact introuvable ou accès refusé.')
       if (listeIds.some((list) => !canAccessList(auth, list))) throw new Error('Accès à une ou plusieurs listes refusé.')
       await client.query('DELETE FROM liste_contacts WHERE contact_id=$1', [contactId])
       for (const listId of listeIds) await client.query('INSERT INTO liste_contacts (liste_id,contact_id) VALUES ($1,$2)', [listId,contactId])
@@ -192,8 +200,16 @@ export async function POST(request: NextRequest) {
       if (!id) throw new Error('Identifiant de contact invalide.')
       const listIds = Array.isArray(body.listeIds) ? [...new Set(body.listeIds.map(validId).filter((v): v is number => v !== null))] : []
       if (listIds.some((list) => !canAccessList(auth, list))) throw new Error('Accès à une ou plusieurs listes refusé.')
-      const current = await client.query('SELECT id FROM contacts WHERE id=$1', [id])
-      if (!current.rowCount) throw new Error('Contact introuvable.')
+      const current = await client.query(
+        `SELECT c.id FROM contacts c
+          WHERE c.id=$1 AND ($2::boolean OR c.created_by=$3 OR EXISTS (
+            SELECT 1 FROM liste_contacts lc JOIN campagne_listes cl ON cl.liste_id=lc.liste_id
+            JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
+            WHERE lc.contact_id=c.id AND cm.user_id=$3
+          ))`,
+        [id,auth.canReadAll,auth.user.id],
+      )
+      if (!current.rowCount) throw new Error('Contact introuvable ou accès refusé.')
       const set = FIELDS.filter((field) => field in body).map((field) => field === 'age'
         ? [field, body.age == null || body.age === '' ? null : Number(body.age)]
         : [field, clean(body[field], field === 'commentaire' ? 10000 : 2000) || null])
