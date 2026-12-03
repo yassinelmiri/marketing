@@ -1,11 +1,13 @@
-const baseUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, '')
+// Prefer the private loopback address when the worker and Next.js app share a host.
+// Override with EMAIL_WORKER_URL if the app listens on a different local address/port.
+const baseUrl = (
+  process.env.EMAIL_WORKER_URL ||
+  process.env.INTERNAL_APP_URL ||
+  'http://127.0.0.1:3010'
+).replace(/\/+$/, '')
 const secret = process.env.CRON_SECRET
 const intervalMs = Math.max(5_000, Number(process.env.EMAIL_WORKER_INTERVAL_MS) || 15_000)
 
-if (!baseUrl) {
-  console.error('[email-worker] APP_URL or NEXT_PUBLIC_APP_URL is required.')
-  process.exit(1)
-}
 if (!secret) {
   console.error('[email-worker] CRON_SECRET is required.')
   process.exit(1)
