@@ -3,6 +3,7 @@ import pg from 'pg'
 
 const { Pool } = pg
 const email = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+const rootAdminEmail = (process.env.ROOT_ADMIN_EMAIL || '').trim().toLowerCase()
 const password = process.env.ADMIN_PASSWORD ?? ''
 const prenom = process.env.ADMIN_FIRST_NAME?.trim() ?? ''
 const nom = process.env.ADMIN_LAST_NAME?.trim() ?? ''
@@ -12,6 +13,9 @@ if (!process.env.DATABASE_URL && !process.env.PGHOST) {
 }
 if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !prenom || !nom) {
   throw new Error('Définissez ADMIN_EMAIL, ADMIN_FIRST_NAME et ADMIN_LAST_NAME dans .env.local.')
+}
+if (!rootAdminEmail || rootAdminEmail !== email) {
+  throw new Error('ROOT_ADMIN_EMAIL doit correspondre exactement à ADMIN_EMAIL pour protéger le premier Admin.')
 }
 if (password.length < 12 || password.length > 128) {
   throw new Error('ADMIN_PASSWORD doit contenir entre 12 et 128 caractères.')
