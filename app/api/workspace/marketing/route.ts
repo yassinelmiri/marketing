@@ -27,6 +27,43 @@ function validId(value: unknown) {
   return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
+async function ensureDefaultCampaignTypes() {
+  await db.query(
+    `INSERT INTO type_campagnes (nom,code,description,icone,actif)
+     VALUES
+       ('E-mail','email','Campagne de communication par e-mail','Mail',true),
+       ('SMS','sms','Campagne de communication par SMS','MessageSquare',true),
+       ('Réseaux sociaux','social','Publication et promotion sur les réseaux sociaux','Share2',true),
+       ('WhatsApp','whatsapp','Campagne WhatsApp','MessageCircle',true),
+       ('Générale','general','Campagne marketing générale','Megaphone',true)
+     ON CONFLICT (code) DO UPDATE SET actif=true`,
+  )
+}
+
+async function resolveCampaignTypeId(value: unknown): Promise<number> {
+  const requestedId = validId(value)
+  if (requestedId) {
+    const requested = await db.query(
+      'SELECT id FROM type_campagnes WHERE id=$1 AND actif=true LIMIT 1',
+      [requestedId],
+    )
+    if (requested.rows[0]) return Number(requested.rows[0].id)
+  }
+
+  const fallback = await db.query(
+    'SELECT id FROM type_campagnes WHERE actif=true ORDER BY id ASC LIMIT 1',
+  )
+  if (fallback.rows[0]) return Number(fallback.rows[0].id)
+
+  await ensureDefaultCampaignTypes()
+  const created = await db.query(
+    'SELECT id FROM type_campagnes WHERE code=$1 AND actif=true LIMIT 1',
+    ['general'],
+  )
+  if (!created.rows[0]) throw new Error('Aucun type de campagne actif n’est disponible.')
+  return Number(created.rows[0].id)
+}
+
 async function canManageCampaign(user: { id: number; role_id: number }, campaignId: number) {
   if (Number(user.role_id) === 1) return true
   const result = await db.query('SELECT user_id FROM campagnes WHERE id=$1',[campaignId])
@@ -37,6 +74,7 @@ export async function GET() {
   const access = await authorize()
   if ('response' in access) return access.response
   try {
+    await ensureDefaultCampaignTypes()
     const campaignFilter = access.canReadAll ? '' : 'WHERE c.user_id=$1 OR EXISTS (SELECT 1 FROM campagne_membres cm WHERE cm.campagne_id=c.id AND cm.user_id=$1)'
     const values = access.canReadAll ? [] : [access.user.id]
     const campaigns = await db.query(
@@ -96,7 +134,7 @@ export async function POST(request: NextRequest) {
     if (action === 'create') {
       const titre = typeof body.titre === 'string' ? body.titre.trim().slice(0, 200) : ''
       if (!titre) return NextResponse.json({ error: 'Le titre est obligatoire.' }, { status: 400 })
-      const typeId = validId(body.type_campagne_id)
+      const typeId = await resolveCampaignTypeId(body.type_campagne_id)
       const result = await db.query(
         `INSERT INTO campagnes (type_campagne_id,user_id,titre,cible,note,status)
          VALUES ($1,$2,$3,$4,$5,$6)
