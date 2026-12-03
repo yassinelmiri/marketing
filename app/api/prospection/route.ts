@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
-import { createDecipheriv, createHash } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { searchConfiguredSql } from '@/lib/prospection/sql-search'
 import { flattenProspectionRecord, isProspectionFilter } from '@/lib/prospection/records'
 import { searchRestApi, type ProspectionApiConfig } from '@/lib/prospection/rest-search'
+import { decryptProspectionSecret } from '@/lib/prospection/secrets'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,18 +14,6 @@ async function authorize() {
   const profile = await getCurrentUser()
   if (!profile) return { response: NextResponse.json({ error: 'Authentification requise.' }, { status: 401 }) }
   return { profile } as const
-}
-
-function decryptSecret(value: string) {
-  const rawKey = process.env.PROSPECTION_CONFIG_ENCRYPTION_KEY
-  if (!rawKey) throw new Error('La variable PROSPECTION_CONFIG_ENCRYPTION_KEY est absente.')
-  const key = Buffer.from(rawKey, 'base64')
-  if (key.length !== 32) throw new Error('La clé de chiffrement Prospection est invalide.')
-  const [iv, tag, encrypted] = value.split('.')
-  if (!iv || !tag || !encrypted) throw new Error('La clé API enregistrée est illisible.')
-  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'))
-  decipher.setAuthTag(Buffer.from(tag, 'base64'))
-  return Buffer.concat([decipher.update(Buffer.from(encrypted, 'base64')), decipher.final()]).toString('utf8')
 }
 
 async function getConfig(): Promise<ProspectionApiConfig> {
@@ -78,13 +67,13 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const sqlResult = await searchConfiguredSql(params, decryptSecret)
+    const sqlResult = await searchConfiguredSql(params, decryptProspectionSecret)
     if (sqlResult) {
       return NextResponse.json(sqlResult, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
     }
 
     const config = await getConfig()
-    const result = await searchRestApi({ config, params, decryptSecret })
+    const result = await searchRestApi({ config, params, decryptSecret: decryptProspectionSecret })
     return NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
   } catch (error) {
     console.error('[prospection] search failed:', error)
