@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { KeyRound, Pencil, ShieldCheck, Trash2, UserPlus, X, Check, LockKeyhole, Search, Users, Shield, RefreshCw } from 'lucide-react'
-import { ADMIN_ROLE_ID, SUPER_ADMIN_EMAIL, type User, type Role } from '@/lib/storage'
+import { ADMIN_ROLE_ID, type User, type Role } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
 import { formatDate } from './shared'
 import { filterAdminUsers, countAdminUsers } from '@/lib/admin/users-view-utils'
@@ -20,6 +20,7 @@ type ModulePermission = {
 
 type AdminUser = Pick<User, 'id' | 'prenom' | 'nom' | 'email' | 'telephone' | 'address' | 'role_id' | 'date_creation'> & {
   permissions: string[]
+  is_root?: boolean
 }
 
 const MODULE_PERMISSIONS: ModulePermission[] = [
@@ -312,7 +313,7 @@ export function AdminUsersView({ currentUser, onChange }: AdminUsersViewProps) {
         ) : users.length === 0 ? (
           <div className="workspace-empty">
             <p>{search || roleFilter !== 'all' ? 'Aucun utilisateur ne correspond à ces filtres.' : 'Aucun utilisateur trouvé.'}</p>
-            <p className="campagne-table-desc">La connexion à l’API fonctionne, mais aucun profil n’est retourné par Supabase.</p>
+            <p className="campagne-table-desc">Aucun compte utilisateur n’est retourné par PostgreSQL.</p>
           </div>
         ) : (
           <div className="campagne-table-wrap">
@@ -322,7 +323,7 @@ export function AdminUsersView({ currentUser, onChange }: AdminUsersViewProps) {
               </thead>
               <tbody>
                 {filteredUsers.map((user) => {
-                  const isRoot = user.email.toLowerCase() === SUPER_ADMIN_EMAIL
+                  const isRoot = Boolean(user.is_root)
                   const isAdmin = user.role_id === ADMIN_ROLE_ID
                   return (
                     <tr key={user.id}>
@@ -446,7 +447,7 @@ export function AdminUsersView({ currentUser, onChange }: AdminUsersViewProps) {
                   <input type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
                 </label>
                 <label><span>Rôle</span>
-                  <select value={form.role_id} disabled={!!editing && editing.email === SUPER_ADMIN_EMAIL} onChange={(e) => setForm({ ...form, role_id: Number(e.target.value) })}>
+                  <select value={form.role_id} disabled={!!editing && Boolean(editing.is_root)} onChange={(e) => setForm({ ...form, role_id: Number(e.target.value) })}>
                     {nonAdminRoles.map((role) => <option key={role.id} value={role.id}>{role.nom}</option>)}
                   </select>
                 </label>
