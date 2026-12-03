@@ -24,6 +24,10 @@ export async function ensureDefaultCampaignTypes(): Promise<void> {
       DEFAULT_CAMPAIGN_TYPES.map(([, , , icon]) => icon),
     ],
   )
+  const active = await db.query('SELECT 1 FROM type_campagnes WHERE actif=true LIMIT 1')
+  if (!active.rowCount) {
+    await db.query("UPDATE type_campagnes SET actif=true WHERE code='general'")
+  }
 }
 
 export async function resolveCampaignTypeId(value: unknown): Promise<number> {
@@ -40,11 +44,6 @@ export async function resolveCampaignTypeId(value: unknown): Promise<number> {
     'SELECT id FROM type_campagnes WHERE actif=true ORDER BY id ASC LIMIT 1',
   )
   if (fallback.rows[0]) return Number(fallback.rows[0].id)
-
-  const reactivated = await db.query(
-    "UPDATE type_campagnes SET actif=true WHERE code='general' RETURNING id",
-  )
-  if (reactivated.rows[0]) return Number(reactivated.rows[0].id)
 
   await ensureDefaultCampaignTypes()
   fallback = await db.query(
