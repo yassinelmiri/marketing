@@ -27,6 +27,8 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
   const [deviceId,setDeviceId]=useState('')
   const [busy,setBusy]=useState(false)
   const [connectionBusy,setConnectionBusy]=useState(false)
+  const [diagnosticBusy,setDiagnosticBusy]=useState(false)
+  const [diagnostics,setDiagnostics]=useState<{total:number;valid_e164:number;local_moroccan_format:number;consent_active:number;suppressed:number;eligible:number}|null>(null)
   const [connectionResult,setConnectionResult]=useState<{ok:boolean;message:string;deviceName?:string;lastSeenAt?:string|null;appVersion?:string|null}|null>(null)
   const [consentContactId,setConsentContactId]=useState('')
   const [consentSource,setConsentSource]=useState('')
@@ -62,6 +64,18 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
     if(!response.ok)throw new Error(data.error||'Opération impossible.')
     return data
   }
+  async function diagnoseList(){
+    if(!listId){toast.error('Liste requise','Sélectionne une liste pour analyser ses contacts.');return}
+    setDiagnosticBusy(true);setDiagnostics(null)
+    try{
+      const response=await fetch('/api/sms/list-diagnostics?listId='+encodeURIComponent(listId),{cache:'no-store'})
+      const data=await response.json().catch(()=>({}))
+      if(!response.ok)throw new Error(data.error||'Analyse impossible.')
+      setDiagnostics(data.diagnostics)
+    }catch(e){toast.error('Analyse impossible',e instanceof Error?e.message:'Erreur inconnue.')}
+    finally{setDiagnosticBusy(false)}
+  }
+
   async function testConnection(){
     setConnectionBusy(true)
     setConnectionResult(null)
@@ -159,6 +173,16 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
           <label className="form-grid-full"><span>Liste de contacts</span><select value={listId} onChange={e=>setListId(e.target.value)}><option value="">— Sélectionner une liste —</option>{listes.map(l=><option key={l.id} value={l.id}>{l.nom} ({contactListCounts[l.id]??0})</option>)}</select></label>
           <label className="form-grid-full"><span>Message SMS</span><textarea rows={5} maxLength={1000} value={message} onChange={e=>setMessage(e.target.value)} placeholder="Écris ton message…"/></label>
         </div>
+        <div className="workspace-import-actions"><button type="button" onClick={()=>void diagnoseList()} disabled={!listId||diagnosticBusy}><Activity size={16}/> {diagnosticBusy?'Analyse…':'Analyser la liste'}</button></div>
+        {diagnostics&&<div className="workspace-note" role="status">
+          <strong>Diagnostic des destinataires</strong>
+          <p>Contacts dans la liste : {diagnostics.total}</p>
+          <p>Numéros au format international (+…) : {diagnostics.valid_e164}</p>
+          <p>Numéros marocains au format local (06/07/05…) : {diagnostics.local_moroccan_format}</p>
+          <p>Consentements SMS actifs : {diagnostics.consent_active}</p>
+          <p>Numéros bloqués / STOP : {diagnostics.suppressed}</p>
+          <p><strong>Destinataires éligibles : {diagnostics.eligible}</strong></p>
+        </div>}
         <div className="workspace-import-actions"><button type="button" className="workspace-primary" onClick={()=>void createCampaign()} disabled={busy||!listId||!message.trim()}><Play size={16}/> {busy?'Envoi en cours…':'Envoyer SMS'}</button></div>
         <p className="workspace-muted">Seuls les contacts ayant un consentement SMS actif et n’ayant pas demandé STOP seront contactés.</p>
       </div>
