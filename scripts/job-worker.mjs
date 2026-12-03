@@ -75,8 +75,8 @@ async function claimJob() {
 
 async function updateProgress(job, processed, total, logs = null) {
   await pool.query(
-    `UPDATE background_jobs SET processed_items=$2,total_items=COALESCE($3,total_items),
-     progress=CASE WHEN COALESCE($3,total_items)>0 THEN LEAST(99,FLOOR($2::numeric/COALESCE($3,total_items)*100))::int ELSE progress END,
+    `UPDATE background_jobs SET processed_items=$2::integer,total_items=COALESCE($3::integer,total_items),
+     progress=CASE WHEN COALESCE($3::integer,total_items)>0 THEN LEAST(99,FLOOR(($2::integer)::numeric/COALESCE($3::integer,total_items)*100))::int ELSE progress END,
      logs=CASE WHEN $4::jsonb IS NULL THEN logs ELSE logs || $4::jsonb END,locked_at=now(),updated_at=now()
      WHERE id=$1 AND status='processing'`,
     [job.id, processed, total, logs ? JSON.stringify(logs) : null],
