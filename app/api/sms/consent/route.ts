@@ -24,7 +24,7 @@ export async function GET(request:NextRequest){
   if(!list.rowCount)return bad('Liste introuvable ou accès refusé.',404)
   const contacts=await db.query(
     `SELECT c.id,c.nom,c.prenom,coalesce(nullif(trim(c.mobile),''),nullif(trim(c.telephone),''),'') AS phone,
-            coalesce(sc.status,'missing') AS consent_status,sc.consented_at,sc.source,
+            coalesce(sc.status,'missing') AS consent_status,sc.consented_at,sc.source,sc.proof,
             EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=coalesce(nullif(trim(c.mobile),''),nullif(trim(c.telephone),''),'')) AS suppressed
        FROM contacts c JOIN liste_contacts lc ON lc.contact_id=c.id
        LEFT JOIN sms_contact_consents sc ON sc.contact_id=c.id
