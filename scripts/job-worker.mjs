@@ -10,14 +10,27 @@ const pool = new Pool({
   ...(process.env.PGPASSWORD ? { password: process.env.PGPASSWORD } : {}),
   max: Math.max(2, Number(process.env.JOB_WORKER_CONCURRENCY) || 3),
 })
-const appUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, '')
+const configuredPort = Number(process.env.PORT)
+const localAppUrl = Number.isInteger(configuredPort) && configuredPort > 0 && configuredPort <= 65535
+  ? `http://127.0.0.1:${configuredPort}`
+  : ''
+// Workers run beside the Next.js process on this deployment. Prefer the internal
+// loopback URL to avoid depending on the public reverse-proxy/TLS endpoint.
+// WORKER_APP_URL can explicitly override this when the worker runs elsewhere.
+const appUrl = (
+  process.env.WORKER_APP_URL ||
+  localAppUrl ||
+  process.env.APP_URL ||
+  process.env.NEXT_PUBLIC_APP_URL ||
+  ''
+).replace(/\/+$/, '')
 const cronSecret = process.env.CRON_SECRET
 const workerId = process.env.JOB_WORKER_ID || 'job-worker-' + process.pid
 const pollMs = Math.max(1000, Number(process.env.JOB_WORKER_POLL_MS) || 3000)
 const concurrency = Math.max(1, Number(process.env.JOB_WORKER_CONCURRENCY) || 3)
 
 if (!appUrl || !cronSecret || (!process.env.DATABASE_URL && !process.env.PGHOST)) {
-  console.error('[job-worker] Required: PostgreSQL configuration, APP_URL and CRON_SECRET')
+  console.error('[job-worker] Required: PostgreSQL configuration, WORKER_APP_URL or APP_URL/PORT, and CRON_SECRET')
   process.exit(1)
 }
 
