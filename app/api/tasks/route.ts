@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 import { getNextRecurringDueDate } from '@/lib/tasks/recurrence'
 import { cleanTaskText, isTaskDate, normalizeTaskAssigneeIds, normalizeTaskRecurrenceInterval } from '@/lib/tasks/validation'
 
@@ -15,12 +16,10 @@ type RecurrenceFrequency = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 const validStatus = (v: unknown): v is TaskStatus => ['todo','in_progress','waiting','done'].includes(String(v))
 const validPriority = (v: unknown): v is TaskPriority => ['low','medium','high','urgent'].includes(String(v))
 const validRecurrence = (v: unknown): v is RecurrenceFrequency => ['none','daily','weekly','monthly','yearly'].includes(String(v))
-const isAdmin = (user: {role_id:number}) => Number(user.role_id) === 1
-
 async function currentAccess() {
   const user = await getCurrentUser()
   if (!user) return null
-  return { user, admin: isAdmin(user) }
+  return { user, admin: await hasFullWorkspaceAccess(user.role_id) }
 }
 function bad(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status })
