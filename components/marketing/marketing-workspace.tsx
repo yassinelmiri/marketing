@@ -404,14 +404,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
       <div className="workspace-root">
         <aside className="workspace-sidebar">
           <div className="workspace-brand">
-            <span className="workspace-brand-mark">
-              <span />
-              <span />
-            </span>
-
-            <span className="workspace-brand-name">
-              anntel<span>marketing</span>
-            </span>
+            <img className="workspace-brand-logo" src="/g-marketing.svg" alt="G-Marketing" />
           </div>
         </aside>
 
@@ -486,14 +479,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
         className={`workspace-sidebar${mobileNavOpen ? ' is-open' : ''}`}
       >
         <div className="workspace-brand">
-          <span className="workspace-brand-mark">
-            <span />
-            <span />
-          </span>
-
-          <span className="workspace-brand-name">
-            anntel<span>marketing</span>
-          </span>
+          <img className="workspace-brand-logo" src="/g-marketing.svg" alt="G-Marketing" />
           <button
             type="button"
             className="workspace-sidebar-close"
