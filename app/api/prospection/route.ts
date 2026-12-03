@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { db } from '@/lib/db'
+import { getCurrentUser } from '@/lib/auth'
 import { createDecipheriv, createHash } from 'node:crypto'
 import { searchConfiguredSql } from '@/lib/prospection/sql-search'
 
@@ -11,11 +11,8 @@ type FieldFilter = { field: string; operator: string; value: string }
 type ApiConfig = { base_url: string; auth_type: 'none' | 'bearer' | 'api_key'; auth_header: string; encrypted_secret: string | null }
 
 async function authorize() {
-  const supabase = await createClient()
-  const { data: auth, error } = await supabase.auth.getUser()
-  if (error || !auth.user) return { response: NextResponse.json({ error: 'Authentification requise.' }, { status: 401 }) }
-  const { data: profile, error: profileError } = await supabase.from('user_profiles').select('id,prenom,nom').eq('auth_user_id', auth.user.id).maybeSingle()
-  if (profileError || !profile) return { response: NextResponse.json({ error: 'Profil utilisateur introuvable.' }, { status: 403 }) }
+  const profile = await getCurrentUser()
+  if (!profile) return { response: NextResponse.json({ error: 'Authentification requise.' }, { status: 401 }) }
   return { profile } as const
 }
 
@@ -32,9 +29,8 @@ function decryptSecret(value: string) {
 }
 
 async function getConfig(): Promise<ApiConfig> {
-  const admin = createAdminClient()
-  const { data, error } = await admin.from('prospection_api_config').select('base_url,auth_type,auth_header,encrypted_secret').eq('id', true).maybeSingle()
-  if (error) throw new Error('Configuration API inaccessible. Vérifiez la migration Prospection.')
+  const result = await db.query('SELECT base_url,auth_type,auth_header,encrypted_secret FROM prospection_api_config WHERE id=true')
+  const data = result.rows[0]
   if (!data?.base_url) throw new Error('Configurez une URL API dans Paramètres → Connexion API — Prospection.')
   return data as ApiConfig
 }
@@ -120,32 +116,30 @@ export async function GET(request: NextRequest) {
   if (!internal) { const auth = await authorize(); if ('response' in auth) return auth.response; userId=Number(auth.profile.id) }
   const latestSearch=request.nextUrl.searchParams.get('latestSearch')
   if(latestSearch==='1'&&!internal&&userId){
-    const admin=createAdminClient()
-    const {data:latest,error}=await admin.from('background_jobs')
-      .select('id,status,progress,processed_items,total_items,error_message,created_at')
-      .eq('created_by',userId).eq('job_type','prospection.search')
-      .in('status',['completed','processing','queued']).order('created_at',{ascending:false}).limit(1).maybeSingle()
-    if(error)return NextResponse.json({error:'Chargement de la dernière recherche impossible.'},{status:503})
-    if(!latest||latest.status!=='completed')return NextResponse.json({job:latest??null},{headers:{'Cache-Control':'private, no-store'}})
-    const {data:completed,error:resultError}=await admin.from('background_jobs').select('result').eq('id',latest.id).single()
-    if(resultError)return NextResponse.json({error:'Chargement des résultats impossible.'},{status:503})
-    return NextResponse.json({job:{...latest,result:completed?.result??null}},{headers:{'Cache-Control':'private, no-store'}})
+    const latestResult=await db.query(
+      `SELECT id,status,progress,processed_items,total_items,error_message,created_at,result
+       FROM background_jobs WHERE created_by=$1 AND job_type='prospection.search'
+       AND status IN ('completed','processing','queued') ORDER BY created_at DESC LIMIT 1`,
+      [userId],
+    )
+    const latest=latestResult.rows[0]??null
+    if(!latest||latest.status!=='completed'){
+      if(latest)delete latest.result
+      return NextResponse.json({job:latest},{headers:{'Cache-Control':'private, no-store'}})
+    }
+    return NextResponse.json({job:latest},{headers:{'Cache-Control':'private, no-store'}})
   }
   const jobId=request.nextUrl.searchParams.get('jobId')
   if(jobId&&!internal&&userId){
-    const admin=createAdminClient()
-    // Keep polling responses small: the potentially large 5,000-record payload is
-    // fetched only once, after the worker marks the job completed.
-    const {data:status,error}=await admin.from('background_jobs')
-      .select('id,status,progress,processed_items,total_items,error_message')
-      .eq('id',jobId).eq('created_by',userId).maybeSingle()
-    if(error)return NextResponse.json({error:'Suivi de la recherche indisponible.'},{status:503})
+    const result=await db.query(
+      `SELECT id,status,progress,processed_items,total_items,error_message,result
+       FROM background_jobs WHERE id=$1 AND created_by=$2 LIMIT 1`,
+      [jobId,userId],
+    )
+    const status=result.rows[0]
     if(!status)return NextResponse.json({error:'Tâche introuvable.'},{status:404})
-    if(status.status!=='completed')return NextResponse.json({job:status},{headers:{'Cache-Control':'private, no-store'}})
-    const {data:completed,error:resultError}=await admin.from('background_jobs')
-      .select('result').eq('id',jobId).eq('created_by',userId).single()
-    if(resultError)return NextResponse.json({error:'Chargement des résultats impossible.'},{status:503})
-    return NextResponse.json({job:{...status,result:completed?.result??null}},{headers:{'Cache-Control':'private, no-store'}})
+    if(status.status!=='completed')delete status.result
+    return NextResponse.json({job:status},{headers:{'Cache-Control':'private, no-store'}})
   }
   try {
     const sqlResult = await searchConfiguredSql(request.nextUrl.searchParams, decryptSecret)
@@ -247,23 +241,26 @@ export async function POST(request: NextRequest) {
   if ('response' in auth) return auth.response
   try {
     const body = await request.json()
-    const admin=createAdminClient()
     if(body?.action==='search-all'){
       const filters=Array.isArray(body.filters)?body.filters:[]
       if(filters.length>30||filters.some((f:any)=>!f||typeof f.field!=='string'||typeof f.value!=='string'))return NextResponse.json({error:'Critères de recherche invalides.'},{status:400})
       const requestId=typeof body.requestId==='string'&&/^[a-zA-Z0-9-]{16,80}$/.test(body.requestId)?body.requestId:null
       if(requestId){
-        const {data:existing,error:existingError}=await admin.from('background_jobs').select('id,status')
-          .eq('job_type','prospection.search').eq('created_by',Number(auth.profile.id))
-          .eq('payload->>request_id',requestId).in('status',['queued','processing','completed'])
-          .order('created_at',{ascending:false}).limit(1).maybeSingle()
-        if(existingError)throw existingError
-        if(existing)return NextResponse.json({success:true,jobId:existing.id,status:existing.status,reused:true})
+        const existing=await db.query(
+          `SELECT id,status FROM background_jobs WHERE job_type='prospection.search' AND created_by=$1
+           AND payload->>'request_id'=$2 AND status IN ('queued','processing','completed')
+           ORDER BY created_at DESC LIMIT 1`,
+          [Number(auth.profile.id),requestId],
+        )
+        if(existing.rows[0])return NextResponse.json({success:true,jobId:existing.rows[0].id,status:existing.rows[0].status,reused:true})
       }
       const payload={filters,paginationMode:['page','pageSize','offset'].includes(body.paginationMode)?body.paginationMode:'page',filterMode:['query','filter','filters','none'].includes(body.filterMode)?body.filterMode:'query',request_id:requestId,created_by:Number(auth.profile.id),max_records:50000,max_pages:500}
-      const {data,error}=await admin.from('background_jobs').insert({module:'prospection',job_type:'prospection.search',title:'Recherche Prospection — '+filters.length+' filtre(s)',payload,created_by:Number(auth.profile.id),priority:0,total_items:50000}).select('id').single()
-      if(error)throw error
-      return NextResponse.json({success:true,jobId:data.id,status:'queued'},{status:201})
+      const inserted=await db.query(
+        `INSERT INTO background_jobs (module,job_type,title,payload,created_by,priority,total_items)
+         VALUES ('prospection','prospection.search',$1,$2::jsonb,$3,0,50000) RETURNING id`,
+        ['Recherche Prospection — '+filters.length+' filtre(s)',JSON.stringify(payload),Number(auth.profile.id)],
+      )
+      return NextResponse.json({success:true,jobId:inserted.rows[0].id,status:'queued'},{status:201})
     }
     if (body?.action !== 'save-list' || typeof body.name !== 'string' || !body.name.trim() || !Array.isArray(body.records) || body.records.length === 0 || body.records.length > 50000) {
       return NextResponse.json({ error: 'Nom de liste ou résultats invalides (maximum 50 000 contacts par sauvegarde).' }, { status: 400 })
@@ -289,16 +286,26 @@ export async function POST(request: NextRequest) {
     }).filter((row:any)=>row.email||row.telephone||row.nom)
     if(!rows.length)return NextResponse.json({error:'Aucun contact exploitable dans les résultats.'},{status:400})
     const dedupeToken=createHash('sha256').update(JSON.stringify({user_id:Number(auth.profile.id),name:body.name.trim().slice(0,120),rows})).digest('hex')
-    const {data:activeJob,error:activeError}=await admin.from('background_jobs').select('id,status').eq('job_type','prospection.list.import').eq('payload->>dedupe_token',dedupeToken).in('status',['queued','processing']).order('created_at',{ascending:false}).limit(1).maybeSingle()
-    if(activeError)throw activeError
-    if(activeJob)return NextResponse.json({error:'Cet import est déjà en attente ou en cours.',jobId:activeJob.id,status:activeJob.status},{status:409})
-    const {data,error}=await admin.from('background_jobs').insert({
-      module:'prospection',job_type:'prospection.list.import',title:'Prospection — '+body.name.trim().slice(0,120),
-      payload:{dedupe_token:dedupeToken,name:body.name.trim().slice(0,120),description:typeof body.description==='string'?body.description.slice(0,500):'Liste générée depuis Prospection API',target:typeof body.target==='string'?body.target.slice(0,240):'Prospection API',note:typeof body.note==='string'?body.note.slice(0,1000):null,author:[auth.profile.prenom,auth.profile.nom].filter(Boolean).join(' '),created_by:Number(auth.profile.id),rows},
-      created_by:Number(auth.profile.id),priority:0,total_items:rows.length
-    }).select('id').single()
-    if(error)throw error
-    return NextResponse.json({success:true,jobId:data.id,status:'queued',total:rows.length},{status:201})
+    const active=await db.query(
+      `SELECT id,status FROM background_jobs WHERE job_type='prospection.list.import'
+       AND payload->>'dedupe_token'=$1 AND status IN ('queued','processing')
+       ORDER BY created_at DESC LIMIT 1`,[dedupeToken],
+    )
+    if(active.rows[0])return NextResponse.json({error:'Cet import est déjà en attente ou en cours.',jobId:active.rows[0].id,status:active.rows[0].status},{status:409})
+    const payload={
+      dedupe_token:dedupeToken,name:body.name.trim().slice(0,120),
+      description:typeof body.description==='string'?body.description.slice(0,500):'Liste générée depuis Prospection API',
+      target:typeof body.target==='string'?body.target.slice(0,240):'Prospection API',
+      note:typeof body.note==='string'?body.note.slice(0,1000):null,
+      author:[auth.profile.prenom,auth.profile.nom].filter(Boolean).join(' '),
+      created_by:Number(auth.profile.id),rows,
+    }
+    const inserted=await db.query(
+      `INSERT INTO background_jobs (module,job_type,title,payload,created_by,priority,total_items)
+       VALUES ('prospection','prospection.list.import',$1,$2::jsonb,$3,0,$4) RETURNING id`,
+      ['Prospection — '+body.name.trim().slice(0,120),JSON.stringify(payload),Number(auth.profile.id),rows.length],
+    )
+    return NextResponse.json({success:true,jobId:inserted.rows[0].id,status:'queued',total:rows.length},{status:201})
   } catch(error) {
     console.error('[prospection] queue import failed:',error)
     return NextResponse.json({error:error instanceof Error?error.message:'Impossible de lancer l’import.'},{status:500})
