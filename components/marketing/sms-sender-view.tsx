@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, CheckCircle2, Pause, Play, Plus, ShieldCheck, StopCircle, Users } from 'lucide-react'
+import { Activity, CheckCircle2, Pause, Play, Plus, ShieldCheck, StopCircle, Users, Wifi, WifiOff } from 'lucide-react'
 import type { ListeContact } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
 
@@ -26,6 +26,8 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
   const [listId,setListId]=useState('')
   const [deviceId,setDeviceId]=useState('')
   const [busy,setBusy]=useState(false)
+  const [connectionBusy,setConnectionBusy]=useState(false)
+  const [connectionResult,setConnectionResult]=useState<{ok:boolean;message:string;deviceName?:string;lastSeenAt?:string|null;appVersion?:string|null}|null>(null)
   const [consentContactId,setConsentContactId]=useState('')
   const [consentSource,setConsentSource]=useState('')
   const [consentProof,setConsentProof]=useState('')
@@ -60,6 +62,24 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
     if(!response.ok)throw new Error(data.error||'Opération impossible.')
     return data
   }
+  async function testConnection(){
+    setConnectionBusy(true)
+    setConnectionResult(null)
+    try{
+      const response=await fetch('/api/sms/connection-test',{cache:'no-store'})
+      const data=await response.json().catch(()=>({}))
+      if(!response.ok)throw new Error(data.error||'Test de connexion impossible.')
+      const result={ok:Boolean(data.connected),message:String(data.message||''),deviceName:data.deviceName as string|undefined,lastSeenAt:data.lastSeenAt as string|null|undefined,appVersion:data.appVersion as string|null|undefined}
+      setConnectionResult(result)
+      if(result.ok)toast.success('Connexion opérationnelle',result.message)
+      else toast.error('Application non connectée',result.message)
+    }catch(e){
+      const message=e instanceof Error?e.message:'Erreur inconnue.'
+      setConnectionResult({ok:false,message})
+      toast.error('Test impossible',message)
+    }finally{setConnectionBusy(false)}
+  }
+
   async function saveTemplate(){
     if(!templateName.trim()||!message.trim()){toast.error('Modèle incomplet','Saisis un nom et un message.');return}
     try{
@@ -96,6 +116,22 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
   }
 
   return <section className="workspace-section">
+    <div className="workspace-panel">
+      <div className="workspace-panel-header"><h2><Wifi aria-hidden="true"/> Connexion site ↔ application</h2></div>
+      <p className="workspace-muted">Vérifie que le site répond et que le téléphone Android partagé communique récemment avec le serveur. Aucun SMS ne sera envoyé pendant ce test.</p>
+      <div className="workspace-import-actions">
+        <button type="button" className="workspace-primary" onClick={()=>void testConnection()} disabled={connectionBusy}>
+          <Activity size={16}/> {connectionBusy?'Vérification…':'Tester la connexion'}
+        </button>
+      </div>
+      {connectionResult&&<div className="workspace-note" role="status">
+        <strong>{connectionResult.ok?<><CheckCircle2 size={16} aria-hidden="true"/> Site et application connectés</>:<><WifiOff size={16} aria-hidden="true"/> Connexion incomplète</>}</strong>
+        <p>{connectionResult.message}</p>
+        {connectionResult.deviceName&&<p>Téléphone : {connectionResult.deviceName}{connectionResult.appVersion?' · Version '+connectionResult.appVersion:''}</p>}
+        {connectionResult.lastSeenAt&&<p>Dernier signal : {new Date(connectionResult.lastSeenAt).toLocaleString('fr-FR')}</p>}
+      </div>}
+    </div>
+
 
     {isAdmin && (
     <div className="workspace-panel">
