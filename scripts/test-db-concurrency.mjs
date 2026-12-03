@@ -44,10 +44,11 @@ async function claim(workerId) {
 }
 
 try {
+  const probeValues = probeIds.map((_, index) =>
+    `(${index + 1},'ci','ci.concurrency.probe','CI concurrency probe','queued')`,
+  ).join(',')
   await pool.query(
-    `INSERT INTO background_jobs (id,module,job_type,title,status)
-     VALUES ($1,'ci','ci.concurrency.probe','CI concurrency probe','queued'),
-            ($2,'ci','ci.concurrency.probe','CI concurrency probe','queued')`,
+    `INSERT INTO background_jobs (id,module,job_type,title,status) VALUES ${probeValues}`,
     probeIds,
   )
 
