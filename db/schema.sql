@@ -392,6 +392,7 @@ CREATE TABLE whatsapp_connections (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE UNIQUE INDEX tasks_recurrence_occurrence_unique ON tasks(recurrence_series_id,due_date) WHERE recurrence_series_id IS NOT NULL AND due_date IS NOT NULL;
 CREATE INDEX contacts_email_idx ON contacts(email);
 CREATE INDEX contacts_created_by_idx ON contacts(created_by);
 CREATE INDEX liste_contacts_contact_id_idx ON liste_contacts(contact_id);
