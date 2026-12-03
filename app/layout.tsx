@@ -10,9 +10,9 @@ import { ReduxProvider } from '@/components/providers/redux-provider'
 import SecurityGuard from '@/components/SecurityGuard'
 
 export const metadata: Metadata = {
-  title: 'Anntel Marketing — Plateforme multicanal',
+  title: 'G-Marketing — Plateforme multicanal',
   description:
-    'Organisez vos campagnes e-mail, WhatsApp et SMS au même endroit, avec votre équipe.',
+    'Gérez vos campagnes e-mail, WhatsApp et SMS depuis votre espace G-Marketing.',
   icons: {
     icon: '/favicon.svg',
     shortcut: '/favicon.svg',
