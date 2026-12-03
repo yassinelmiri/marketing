@@ -28,7 +28,13 @@ export async function GET(request:NextRequest){
   try{
     const result=await db.query(
       `SELECT id,module,job_type,title,status,progress,processed_items,total_items,logs,
-              error_message,created_by,attempts,max_attempts,created_at,updated_at,started_at,finished_at
+              error_message,created_by,attempts,max_attempts,created_at,updated_at,started_at,finished_at,
+              CASE WHEN job_type='contacts.import'
+                   THEN jsonb_build_object('liste_id',payload->'liste_id')
+                   ELSE '{}'::jsonb END AS payload,
+              CASE WHEN result ? 'created'
+                   THEN jsonb_build_object('saved',result->'created')
+                   ELSE '{}'::jsonb END AS result
          FROM background_jobs ${filters.length?'WHERE '+filters.join(' AND '):''}
         ORDER BY created_at DESC LIMIT 100`,values,
     )
