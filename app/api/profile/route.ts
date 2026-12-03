@@ -1,12 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { db } from '@/lib/db'
+import { getCurrentUser, hashPassword } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-
-
 
 function clean(value: unknown, max: number) {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
@@ -16,16 +14,11 @@ export async function PATCH(request: NextRequest) {
   const originError = sameOriginError(request, { missing: 'En-tête Origin manquant.', forbidden: 'Origine non autorisée.' })
   if (originError) return originError
 
-  const session = await createClient()
-  const { data: authData, error: authError } = await session.auth.getUser()
-  if (authError || !authData.user) {
-    return NextResponse.json({ error: 'Session expirée. Reconnectez-vous.' }, { status: 401 })
-  }
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Session expirée. Reconnectez-vous.' }, { status: 401 })
 
   let body: Record<string, unknown>
-  try {
-    body = await request.json()
-  } catch {
+  try { body = await request.json() } catch {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
   }
 
@@ -42,55 +35,51 @@ export async function PATCH(request: NextRequest) {
   if (password && (password.length < 12 || password.length > 128)) {
     return NextResponse.json({ error: 'Le mot de passe doit contenir entre 12 et 128 caractères.' }, { status: 400 })
   }
-
-  const { data: profile, error: profileError } = await session
-    .from('user_profiles')
-    .select('id, auth_user_id, email')
-    .eq('auth_user_id', authData.user.id)
-    .maybeSingle()
-
-  if (profileError || !profile) {
-    return NextResponse.json({ error: 'Profil utilisateur introuvable.' }, { status: 404 })
-  }
-
-  let admin
-  try {
-    admin = createAdminClient()
-  } catch {
-    return NextResponse.json({ error: 'Configuration serveur manquante: SUPABASE_SERVICE_ROLE_KEY.' }, { status: 503 })
-  }
-
-  const emailChanged = email !== (profile.email ?? '').toLowerCase()
-  if (emailChanged && (profile.email ?? '').toLowerCase() === 'miriyassine123@gmail.com') {
+  if (process.env.ROOT_ADMIN_EMAIL?.trim().toLowerCase() === user.email.toLowerCase() && email !== user.email.toLowerCase()) {
     return NextResponse.json({ error: 'L’adresse e-mail de l’administrateur principal est protégée.' }, { status: 403 })
   }
-  if (emailChanged || password) {
-    const authUpdates: { email?: string; email_confirm?: boolean; password?: string } = {}
-    if (emailChanged) {
-      authUpdates.email = email
-      authUpdates.email_confirm = true
+
+  try {
+    if (password) {
+      const passwordHash = await hashPassword(password)
+      const client = await db.connect()
+      try {
+        await client.query('BEGIN')
+        await client.query(
+          `UPDATE user_profiles
+              SET prenom=$2, nom=$3, email=$4, telephone=$5, address=$6, password_hash=$7
+            WHERE id=$1`,
+          [user.id, prenom, nom, email, telephone || null, address || null, passwordHash],
+        )
+        // A password change revokes every existing session, including this one.
+        await client.query('DELETE FROM user_sessions WHERE user_id = $1', [user.id])
+        await client.query('COMMIT')
+      } catch (error) {
+        await client.query('ROLLBACK')
+        throw error
+      } finally {
+        client.release()
+      }
+    } else {
+      await db.query(
+        `UPDATE user_profiles
+            SET prenom=$2, nom=$3, email=$4, telephone=$5, address=$6
+          WHERE id=$1`,
+        [user.id, prenom, nom, email, telephone || null, address || null],
+      )
     }
-    if (password) authUpdates.password = password
-
-    const { error: authUpdateError } = await admin.auth.admin.updateUserById(authData.user.id, authUpdates)
-    if (authUpdateError) {
-      return NextResponse.json({ error: authUpdateError.message || 'Mise à jour du compte sécurisé impossible.' }, { status: 400 })
-    }
+    const response = NextResponse.json({
+      success: true,
+      message: password ? 'Profil et mot de passe mis à jour. Reconnectez-vous.' : 'Profil mis à jour avec succès.',
+      user: { prenom, nom, email, telephone, address },
+      requiresLogin: Boolean(password),
+    })
+    if (password) response.cookies.delete('marketing_session')
+    return response
+  } catch (error) {
+    const pgError = error as { code?: string }
+    if (pgError.code === '23505') return NextResponse.json({ error: 'Cette adresse e-mail est déjà utilisée.' }, { status: 409 })
+    console.error('[profile] update failed:', error)
+    return NextResponse.json({ error: 'Mise à jour du profil impossible.' }, { status: 500 })
   }
-
-  const { error: updateError } = await admin
-    .from('user_profiles')
-    .update({ prenom, nom, email, telephone: telephone || null, address: address || null })
-    .eq('id', Number(profile.id))
-
-  if (updateError) {
-    console.error('[profile] update failed:', updateError.message)
-    return NextResponse.json({ error: 'Le compte sécurisé a été mis à jour, mais le profil applicatif n’a pas pu être enregistré. Contactez un administrateur.' }, { status: 500 })
-  }
-
-  return NextResponse.json({
-    success: true,
-    message: 'Profil mis à jour avec succès.',
-    user: { prenom, nom, email, telephone, address },
-  })
 }
