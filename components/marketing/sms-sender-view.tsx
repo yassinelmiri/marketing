@@ -7,7 +7,7 @@ import { useToast } from '@/components/ui/toast'
 
 type Device = { id:string; name:string; phone_number:string|null; app_version:string|null; status:string; capacity_per_minute:number; last_seen_at:string|null; online:boolean }
 type SmsTemplate = { id:number; name:string; content:string }
-type ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null }
+type ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null; suppressed:boolean }
 type Campaign = { id:number; name:string; message:string; status:string; total_count:number; sent_count:number; failed_count:number; pending_count:number; device_name:string; device_status:string }
 
 interface SmsSenderViewProps { listes:ListeContact[]; contactListCounts:Record<number,number>; active?:boolean }
@@ -132,7 +132,7 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
       <p className="workspace-muted">Enregistre une preuve explicite. Un contact sans consentement valide ou ayant demandé STOP ne sera jamais ajouté à la campagne.</p>
       <div className="form-grid">
         <label><span>Liste de contacts</span><select value={listId} onChange={e=>setListId(e.target.value)}><option value="">— Sélectionner une liste —</option>{listes.map(l=><option key={l.id} value={l.id}>{l.nom}</option>)}</select></label>
-        <label><span>Contact</span><select value={consentContactId} onChange={e=>setConsentContactId(e.target.value)} disabled={!listId}><option value="">— Choisir un contact —</option>{consentContacts.map(c=><option key={c.id} value={c.id}>{[c.prenom,c.nom].filter(Boolean).join(' ')||'Contact #'+c.id} · {c.phone||'Sans numéro'} · {c.consent_status}</option>)}</select></label>
+        <label><span>Contact</span><select value={consentContactId} onChange={e=>setConsentContactId(e.target.value)} disabled={!listId}><option value="">— Choisir un contact —</option>{consentContacts.map(c=><option key={c.id} value={c.id}>{[c.prenom,c.nom].filter(Boolean).join(' ')||'Contact #'+c.id} · {c.phone||'Sans numéro'} · {c.consent_status}{c.suppressed?' · STOP / bloqué':''}</option>)}</select></label>
         <label><span>Action</span><select value={consentAction} onChange={e=>setConsentAction(e.target.value as 'grant'|'revoke')}><option value="grant">Enregistrer le consentement</option><option value="revoke">Désinscrire manuellement</option><option value="stop">STOP reçu</option></select></label>
         <label><span>Source</span><input value={consentSource} onChange={e=>setConsentSource(e.target.value)} placeholder="Formulaire, papier, appel…"/></label>
         <label className="form-grid-full"><span>Preuve du consentement / demande STOP</span><textarea rows={2} value={consentProof} onChange={e=>setConsentProof(e.target.value)} placeholder="Référence, URL, note ou preuve vérifiable…"/></label>
