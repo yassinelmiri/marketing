@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser, hashPassword } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -26,7 +27,7 @@ async function requireAdmin() {
   if (!user) {
     return { response: NextResponse.json({ error: 'Authentification requise. Reconnectez-vous.' }, { status: 401 }) } as const
   }
-  if (Number(user.role_id) !== ADMIN_ROLE_ID) {
+  if (!(await hasFullWorkspaceAccess(user.role_id))) {
     return { response: NextResponse.json({ error: 'Accès administrateur requis.' }, { status: 403 }) } as const
   }
   return { user } as const
@@ -61,9 +62,11 @@ export async function GET() {
     }
 
     const result = users.rows.map((user) => {
+      const roleName = String(roles.rows.find((role) => Number(role.id) === Number(user.role_id))?.nom ?? '').trim().toLocaleLowerCase('fr')
+      const manager = roleName === 'manager' || roleName === 'gestionnaire'
       const inherited = rolePermissions.get(Number(user.role_id))
       const own = overrides.get(Number(user.id))
-      const effective = MODULE_PERMISSION_CODES.filter((code) => {
+      const effective = manager ? [...MODULE_PERMISSION_CODES] : MODULE_PERMISSION_CODES.filter((code) => {
         const id = permissionIds.get(code)
         if (id === undefined) return false
         return own?.has(id) ? own.get(id) === true : inherited?.has(id) ?? false
