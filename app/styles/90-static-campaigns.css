@@ -1,0 +1,20 @@
+/* Final motion overrides for the requested static campaign areas. */
+html body .workspace-root .email-sender-page .email-campaign-form-panel,
+html body .workspace-root .email-sender-page .email-campaign-form-panel *,
+html body .workspace-root .wa-campaign,
+html body .workspace-root .wa-campaign * {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+html body .workspace-root .email-sender-page .email-campaign-form-panel *,
+html body .workspace-root .wa-campaign * {
+  transform: none !important;
+}
+
+html body .workspace-root .email-sender-page .email-campaign-form-panel:hover,
+html body .workspace-root .email-sender-page .email-campaign-form-panel *:hover,
+html body .workspace-root .wa-campaign *:hover {
+  transform: none !important;
+}
