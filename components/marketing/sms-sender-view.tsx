@@ -7,7 +7,7 @@ import { useToast } from '@/components/ui/toast'
 
 type Device = { id:string; name:string; phone_number:string|null; app_version:string|null; status:string; capacity_per_minute:number; last_seen_at:string|null; online:boolean }
 type SmsTemplate = { id:number; name:string; content:string }
-type ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null; suppressed:boolean }
+type ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null; proof:string|null; suppressed:boolean }
 type Campaign = { id:number; name:string; message:string; status:string; total_count:number; sent_count:number; failed_count:number; pending_count:number; device_name:string; device_status:string }
 
 interface SmsSenderViewProps { listes:ListeContact[]; contactListCounts:Record<number,number>; active?:boolean }
@@ -32,6 +32,7 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
   const [consentSource,setConsentSource]=useState('')
   const [consentProof,setConsentProof]=useState('')
   const [consentAction,setConsentAction]=useState<'grant'|'revoke'|'stop'>('grant')
+  const selectedConsentContact=consentContacts.find(c=>String(c.id)===consentContactId)
 
   const refresh=useCallback(async()=>{
     const [d,c,t]=await Promise.all([fetch('/api/sms/devices',{cache:'no-store'}),fetch('/api/sms/campaigns',{cache:'no-store'}),fetch('/api/sms/templates',{cache:'no-store'})])
