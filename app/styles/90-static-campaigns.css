@@ -18,3 +18,25 @@ html body .workspace-root .email-sender-page .email-campaign-form-panel *:hover,
 html body .workspace-root .wa-campaign *:hover {
   transform: none !important;
 }
+
+
+/* Sidebar navigation sections */
+.workspace-nav-group + .workspace-nav-group {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.workspace-nav-heading {
+  padding: 0 12px 7px;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.workspace-nav-group .workspace-nav-item {
+  width: 100%;
+}
