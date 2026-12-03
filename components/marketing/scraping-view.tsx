@@ -81,7 +81,7 @@ export function ScrapingView() {
         type: recordType,
       })
       const response = await fetch(AGENT + '/records?' + params.toString(), { cache: 'no-store' })
-      if (!response.ok) throw new Error('Impossible de charger les résultats locaux.')
+      if (!response.ok) throw new Error('Impossible de charger les résultats du serveur.')
       const data = await response.json()
       setRecords(Array.isArray(data.records) ? data.records : [])
       setRecordsTotal(Number(data.total) || 0)
@@ -132,7 +132,7 @@ export function ScrapingView() {
     while (true) {
       const params = new URLSearchParams({ limit: String(pageSize), offset: String(offset), q: filter.trim(), type: recordType })
       const response = await fetch(AGENT + '/records?' + params.toString(), { cache: 'no-store' })
-      if (!response.ok) throw new Error('Impossible de lire la base locale pour l’export.')
+      if (!response.ok) throw new Error('Impossible de lire la base du serveur pour l’export.')
       const data = await response.json()
       const page: ScrapingRecord[] = Array.isArray(data.records) ? data.records : []
       allRows.push(...page)
@@ -157,16 +157,16 @@ export function ScrapingView() {
       const sheet = XLSX.utils.json_to_sheet(rows)
       const book = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(book, sheet, 'Scraping')
-      if (format === 'xlsx') XLSX.writeFile(book, 'scraping-local.xlsx')
+      if (format === 'xlsx') XLSX.writeFile(book, 'scraping-serveur.xlsx')
       else {
         const csv = XLSX.utils.sheet_to_csv(sheet, { FS: ';' })
         const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
         const url = URL.createObjectURL(blob)
         const link = document.createElement('a')
-        link.href = url; link.download = 'scraping-local.csv'; link.click()
+        link.href = url; link.download = 'scraping-serveur.csv'; link.click()
         URL.revokeObjectURL(url)
       }
-      setNotice(rows.length.toLocaleString('fr-FR') + ' ligne(s) exportée(s) depuis la base locale.')
+      setNotice(rows.length.toLocaleString('fr-FR') + ' ligne(s) exportée(s) depuis la base du serveur.')
       setError('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur pendant l’export.')
@@ -187,7 +187,7 @@ export function ScrapingView() {
   return <section className="workspace-section scraping-page">
     <div className="scraping-hero">
       <div><span className="scraping-eyebrow">COLLECTE SERVEUR · TRAITEMENT ASYNCHRONE</span><h2>Centre de scraping</h2><p>Configurez vos recherches, lancez les collectes en arrière-plan et conservez les résultats dans la base SQLite du serveur.</p></div>
-      <span className={agentOnline ? 'scraping-agent online' : 'scraping-agent'}><i />{agentOnline ? 'Agent local connecté' : 'Agent local déconnecté'}</span>
+      <span className={agentOnline ? 'scraping-agent online' : 'scraping-agent'}><i />{agentOnline ? 'Agent serveur connecté' : 'Agent serveur déconnecté'}</span>
     </div>
 
     {agentOnline && <div className="scraping-database-location"><span><Building2 size={15}/> Base de données du serveur</span><code>{databasePath || 'scraping-agent/data/scraping.sqlite3'}</code><small>Les données restent enregistrées sur le serveur.</small></div>}
