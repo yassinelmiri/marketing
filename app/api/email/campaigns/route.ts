@@ -61,11 +61,11 @@ export async function POST(request:NextRequest) {
           subject,message,reply_to,template_id,tracking_opens,tracking_clicks,unsubscribe_enabled,batch_size,batch_delay_seconds,
           recipients,total_recipients,sent_count,failed_count,failed_recipients,recipient_offset,scheduled_at,next_batch_at,status,
           started_at,worker_locked_at,updated_at)
-         VALUES ($1,$2::jsonb,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'[]'::jsonb,$19,0,0,'[]'::jsonb,0,$20,$20,$21,NULL,NULL,now())
+         VALUES ($1,$2::jsonb,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20,0,0,'[]'::jsonb,0,$21,$21,$22,NULL,NULL,now())
          RETURNING id,status,subject,total_recipients,scheduled_at`,
         [primary.id,JSON.stringify(smtpIds),listeIds[0],JSON.stringify(listeIds),auth.profile.id,createdByName,primary.email,senderName,
          listResult.rows.map((row)=>row.nom).join(', '),subject,message,replyTo||null,templateId,body.tracking_opens!==false,
-         body.tracking_clicks!==false,body.unsubscribe_enabled!==false,batchSize,batchDelay,recipients.length,scheduledAt.toISOString(),status],
+         body.tracking_clicks!==false,body.unsubscribe_enabled!==false,batchSize,batchDelay,JSON.stringify(recipients),recipients.length,scheduledAt.toISOString(),status],
       )
       const campaignId=campaign.rows[0].id
       for(let offset=0;offset<recipients.length;offset+=500){
