@@ -5,7 +5,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { Client, RemoteAuth, type Store } from 'whatsapp-web.js'
 import qrcode from 'qrcode'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { db } from '@/lib/db'
 
 type WhatsAppDiagnostic = { at: string; level: 'info' | 'warn' | 'error'; message: string }
 type WhatsAppRuntime = {
@@ -21,8 +21,8 @@ const globalForWhatsApp = globalThis as typeof globalThis & {
   whatsappRuntimes?: Map<number, WhatsAppRuntime>
 }
 
-const SESSION_BUCKET = 'whatsapp-sessions'
 const SESSION_DATA_PATH = path.resolve(process.cwd(), '.wwebjs_auth')
+const SESSION_BACKUP_PATH = path.resolve(process.cwd(), '.wwebjs_remote')
 const BACKUP_INTERVAL_MS = 5 * 60 * 1000
 
 function runtimes() {
@@ -85,47 +85,43 @@ function sessionObjectPath(session: string) {
   return match[1] + '/session.enc'
 }
 
-class SupabaseWhatsAppSessionStore implements Store {
+class LocalWhatsAppSessionStore implements Store {
+  private backupPath(session: string) {
+    return path.join(SESSION_BACKUP_PATH, sessionObjectPath(session))
+  }
+
   async sessionExists({ session }: { session: string }) {
-    const objectPath = sessionObjectPath(session)
-    const { data, error } = await createAdminClient().storage.from(SESSION_BUCKET).list(path.dirname(objectPath), {
-      search: path.basename(objectPath),
-      limit: 1,
-    })
-    if (error) throw error
-    return Boolean(data?.some((item) => item.name === path.basename(objectPath)))
+    try {
+      await fs.access(this.backupPath(session))
+      return true
+    } catch {
+      return false
+    }
   }
 
   async save({ session }: { session: string }) {
-    const objectPath = sessionObjectPath(session)
     const archivePath = path.join(SESSION_DATA_PATH, session + '.zip')
     const archive = await fs.readFile(archivePath)
     const encrypted = encryptSession(archive)
-    const admin = createAdminClient()
-    const { error } = await admin.storage.from(SESSION_BUCKET).upload(objectPath, encrypted, {
-      contentType: 'application/octet-stream',
-      upsert: true,
-    })
-    if (error) throw error
+    const destination = this.backupPath(session)
+    await fs.mkdir(path.dirname(destination), { recursive: true, mode: 0o700 })
+    const temporary = destination + '.tmp'
+    await fs.writeFile(temporary, encrypted, { mode: 0o600 })
+    await fs.rename(temporary, destination)
   }
 
   async extract({ session, path: destination }: { session: string; path: string }) {
-    const objectPath = sessionObjectPath(session)
-    const { data, error } = await createAdminClient().storage.from(SESSION_BUCKET).download(objectPath)
-    if (error || !data) throw error || new Error('Session WhatsApp distante introuvable.')
-    const encrypted = Buffer.from(await data.arrayBuffer())
+    const encrypted = await fs.readFile(this.backupPath(session))
     const archive = decryptSession(encrypted)
-    await fs.mkdir(path.dirname(destination), { recursive: true })
-    await fs.writeFile(destination, archive)
+    await fs.mkdir(path.dirname(destination), { recursive: true, mode: 0o700 })
+    await fs.writeFile(destination, archive, { mode: 0o600 })
   }
 
   async delete({ session }: { session: string }) {
-    const { error } = await createAdminClient().storage.from(SESSION_BUCKET).remove([sessionObjectPath(session)])
-    if (error) throw error
+    await fs.rm(this.backupPath(session), { force: true })
   }
 }
-
-const sessionStore = new SupabaseWhatsAppSessionStore()
+const sessionStore = new LocalWhatsAppSessionStore()
 
 export function isWhatsAppServerless() {
   return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME)
@@ -142,12 +138,19 @@ export function getWhatsAppStatus(userId: number) {
 }
 
 async function saveConnectionState(userId: number, values: Record<string, unknown>) {
-  const { error } = await createAdminClient().from('whatsapp_connections').upsert({
-    user_id: userId,
-    ...values,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: 'user_id' })
-  if (error) throw error
+  const status = typeof values.status === 'string' ? values.status : 'disconnected'
+  const phone = typeof values.phone_number === 'string' ? values.phone_number : null
+  const connected = values.last_connected_at instanceof Date || typeof values.last_connected_at === 'string'
+    ? values.last_connected_at : null
+  const error = typeof values.last_error === 'string' ? values.last_error : null
+  await db.query(
+    `INSERT INTO whatsapp_connections (user_id,status,phone_number,last_connected_at,last_error,updated_at)
+     VALUES ($1,$2,$3,$4,$5,now())
+     ON CONFLICT (user_id) DO UPDATE SET status=EXCLUDED.status,phone_number=COALESCE(EXCLUDED.phone_number,whatsapp_connections.phone_number),
+       last_connected_at=COALESCE(EXCLUDED.last_connected_at,whatsapp_connections.last_connected_at),
+       last_error=EXCLUDED.last_error,updated_at=now()`,
+    [userId,status,phone,connected,error],
+  )
 }
 
 export async function getWhatsAppClient(userId: number): Promise<Client> {
@@ -226,7 +229,7 @@ export async function getWhatsAppClient(userId: number): Promise<Client> {
         .catch((error) => addLog(userId, 'error', 'État disconnected non sauvegardé: ' + String(error)))
     })
 
-    client.on('remote_session_saved', () => addLog(userId, 'info', 'Session chiffrée sauvegardée dans Supabase Storage.'))
+    client.on('remote_session_saved', () => addLog(userId, 'info', 'Session chiffrée sauvegardée sur le serveur local.'))
     client.on('error', (error) => {
       runtime.error = error instanceof Error ? error.message : String(error)
       addLog(userId, 'error', runtime.error)
