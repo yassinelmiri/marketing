@@ -137,7 +137,7 @@ export async function GET(request:NextRequest){
               html:'<div>'+html+'</div>'+(unsubscribeLink?'<p style="font-size:12px;color:#666;margin-top:24px"><a href="'+unsubscribeLink+'">Se désabonner</a></p>':'')+pixel,
               text:String(campaign.message).replace(/<[^>]*>/g,' ')+(unsubscribeLink?'\n\nSe désabonner : '+unsubscribeLink:''),
             })
-            return {id:Number(row.id),email,sent:true,error:null,smtpId}
+            return {id:Number(row.id),email,sent:true,error:null,smtpId:senderId}
           }catch(error){
             console.error('[email/worker] recipient failed:',campaignId,email,error)
             return {id:Number(row.id),email,sent:false,error:error instanceof Error?error.message.slice(0,500):'Erreur SMTP inconnue.',smtpId:null}
