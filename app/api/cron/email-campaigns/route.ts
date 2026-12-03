@@ -33,10 +33,6 @@ export async function GET(request:NextRequest){
     let batch:any[]=[]
     try{
       await claimClient.query('BEGIN')
-      await claimClient.query(
-        `UPDATE email_campaign_recipients SET status='pending',claimed_at=NULL
-          WHERE status='processing' AND claimed_at < now()-interval '5 minutes'`,
-      )
       const claimed=await claimClient.query(
         `UPDATE email_campaigns SET worker_locked_at=now(),status='sending',
            started_at=COALESCE(started_at,now()),updated_at=now()
@@ -53,6 +49,11 @@ export async function GET(request:NextRequest){
       )
       campaign=claimed.rows[0]
       if(!campaign){await claimClient.query('COMMIT');break}
+      await claimClient.query(
+        `UPDATE email_campaign_recipients SET status='pending',claimed_at=NULL
+          WHERE campaign_id=$1 AND status='processing' AND claimed_at < now()-interval '5 minutes'`,
+        [campaign.id],
+      )
       const rows=await claimClient.query(
         `SELECT id,email FROM email_campaign_recipients
           WHERE campaign_id=$1 AND status='pending'
