@@ -109,26 +109,42 @@ Les permissions sont contrôlées à partir des données de l'application. Les p
 - Notifications et retours visuels lors des actions.
 - Organisation des pages pour faciliter la recherche d'informations et le suivi de l'activité.
 
-## 5. Technologies utilisées
+## 5. Migration vers PostgreSQL local (en cours)
+
+La branche `chatgpt` contient le début de la migration vers PostgreSQL 14 local :
+- Schéma initial dans `db/schema.sql`, sans tables Team Chat ni objets Supabase Auth/RLS.
+- Authentification locale par mot de passe haché avec scrypt et cookie de session HttpOnly.
+- Création du premier compte Admin uniquement via le script de bootstrap.
+- Gestion Admin des utilisateurs et chargement initial du workspace via PostgreSQL.
+
+**Attention : la migration applicative n'est pas encore terminée.** Plusieurs modules, workers et routes API utilisent encore les clients Supabase historiques. Ne retirez pas encore les variables Supabase et ne considérez pas cette branche comme prête à remplacer l'environnement actuel.
+
+Préparation de la base locale :
+1. Configurer les variables PostgreSQL et les valeurs du premier Admin dans `.env.local` (ne jamais publier ce fichier).
+2. Exécuter `npm run db:setup` sur une base vide.
+3. Exécuter `npm run admin:create` une seule fois, puis retirer `ADMIN_PASSWORD` de `.env.local`.
+4. Tester la connexion et les modules après la migration complète avant tout basculement.
+
+## 6. Technologies utilisées
 
 | Domaine | Technologie |
 | --- | --- |
 | Framework web | Next.js 16 – App Router |
 | Interface | React 19 |
 | Langage | TypeScript |
-| Base de données | PostgreSQL via Supabase |
-| Authentification | Supabase Auth |
-| Sécurité des données | Row Level Security (RLS) |
+| Base de données | PostgreSQL 14 local (migration en cours) |
+| Authentification | Sessions locales PostgreSQL (migration en cours) |
+| Sécurité des données | Autorisations applicatives par rôle et permission (migration en cours) |
 | Temps réel | Supabase Realtime |
 | E-mails | Nodemailer et comptes SMTP |
 | Import / export | XLSX |
 | Icônes | Lucide React |
 
-## 6. Traitement de gros volumes
+## 7. Traitement de gros volumes
 
 La branche `chatgpt` inclut des traitements paginés et des imports en arrière-plan pour les volumes supérieurs à 10 000 enregistrements. Les capacités, limites et étapes de déploiement sont détaillées dans [`docs/scalability-10000.md`](docs/scalability-10000.md).
 
-## 7. Architecture du projet
+## 8. Architecture du projet
 
 ```text
 app/                       Pages Next.js et routes API
