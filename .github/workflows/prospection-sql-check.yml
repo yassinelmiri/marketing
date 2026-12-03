@@ -62,6 +62,8 @@ jobs:
         run: node scripts/apply-schema.mjs
       - name: Create bootstrap Admin
         run: node scripts/create-admin.mjs
+      - name: Prepare environment file for CLI scripts
+        run: touch .env.local
       - name: Validate database migrations
         run: npm run db:migrate
       - name: TypeScript validation
