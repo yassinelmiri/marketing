@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+  <title id="title">G-Marketing</title>
+  <desc id="desc">Logo G-Marketing orange and navy with growth arrow, analytics bars and megaphone.</desc>
+  <defs>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffad16"/>
+      <stop offset=".52" stop-color="#ff7900"/>
+      <stop offset="1" stop-color="#ed4d16"/>
+    </linearGradient>
+    <linearGradient id="navy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#142e55"/>
+      <stop offset="1" stop-color="#071a37"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 4)">
+    <path d="M790 72a222 222 0 1 0 72 292h-128a112 112 0 1 1-13-157l-78 75 112 3 160-154-4 117-53-50a222 222 0 0 0-68-126Z" fill="url(#orange)"/>
+    <path d="M328 352c112 8 241-9 373-61 100-40 178-93 236-151l-4 91 105-101-140-40 34 45c-75 69-154 116-250 151-125 46-241 61-354 66Z" fill="url(#orange)"/>
+    <rect x="560" y="226" width="54" height="112" rx="10" fill="url(#navy)"/>
+    <rect x="632" y="184" width="54" height="154" rx="10" fill="url(#navy)"/>
+    <rect x="704" y="140" width="54" height="198" rx="10" fill="url(#navy)"/>
+    <g transform="translate(220 255)">
+      <path d="M12 62 94 10q20-13 34 8l49 76q14 22-9 37l-80 52q-19 12-32-8L5 98q-12-20 7-36Z" fill="url(#navy)"/>
+      <path d="m94 52 54 43-52 34-27-39Z" fill="#ff9410"/>
+      <path d="m42 151 35 58q10 17-8 28l-16 10q-16 9-27-8L0 183Z" fill="#0a1e3e"/>
+      <path d="M16 14 2-9M-24 42l-29-7M-7-18l-4-29" stroke="url(#orange)" stroke-width="16" stroke-linecap="round"/>
+    </g>
+  </g>
+  <text x="600" y="540" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="142" font-weight="800" letter-spacing="-7" fill="url(#navy)"><tspan fill="url(#orange)">G-</tspan>Marketing</text>
+  <path d="M250 580Q600 620 950 580" fill="none" stroke="url(#orange)" stroke-width="12" stroke-linecap="round"/>
+</svg>
