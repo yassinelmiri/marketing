@@ -41,26 +41,14 @@ import { type ViewKey } from '@/lib/permissions'
 import { resolveWorkspacePermissions } from '@/lib/permissions/workspace'
 import { NAV_ITEMS, PAGE_TITLES } from './workspace-config'
 
-import { createClient } from '@/lib/supabase/client'
 import { loadWorkspaceTeamData } from '@/lib/supabase/workspace-team-data'
 import { useToast } from '@/components/ui/toast'
 import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 
-type WorkspaceProfile = {
-  id: number | string
-  prenom: string | null
-  nom: string | null
-  email: string | null
-  telephone: string | null
-  address: string | null
-  role_id: number | string
-}
 
 export function MarketingWorkspace({ initialData = null }: { initialData?: Awaited<ReturnType<typeof import('@/lib/supabase/workspace-initial-data').loadWorkspaceInitialData>> | null }) {
   const router = useRouter()
   const toast = useToast()
-
-  const supabase = useMemo(() => createClient(), [])
 
   const [mounted, setMounted] = useState(false)
   const [currentTime, setCurrentTime] = useState<Date | null>(null)
@@ -98,162 +86,65 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   }, [])
 
   // ============================================================
-  // SUPABASE AUTH + USER PROFILE
+  // AUTHENTIFICATION LOCALE — POSTGRESQL
   // ============================================================
 
   useEffect(() => {
     let active = true
 
-    async function loadWorkspaceUser(
-      authUser: { id: string; email?: string },
-    ) {
+    async function initializeAuth() {
       try {
-        setAuthError(null)
-
-        // 1. Récupérer le profil lié à l'utilisateur Supabase.
-        const { data: profile, error: profileError } = await supabase
-          .from('user_profiles')
-          .select(
-            'id, prenom, nom, email, telephone, address, role_id',
-          )
-          .eq('auth_user_id', authUser.id)
-          .maybeSingle()
-
-        if (profileError) throw profileError
-
-        if (!profile) {
-          throw new Error(
-            'Profil utilisateur introuvable dans user_profiles.',
-          )
+        const response = await fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+        if (response.status === 401) {
+          if (active) {
+            setCurrentUser(null)
+            setAuthLoading(false)
+            router.replace('/login')
+          }
+          return
         }
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok || !data.user) throw new Error(data.error ?? 'Impossible de vérifier votre session.')
 
-        const typedProfile = profile as WorkspaceProfile
-        const roleId = Number(typedProfile.role_id)
-
-        // 2. Charger le rôle et les deux sources de permissions en parallèle.
-        const [roleResult, roleLinksResult, userLinksResult] = await Promise.all([
-          supabase.from('roles').select('nom').eq('id', roleId).maybeSingle(),
-          supabase.from('role_permissions').select('permission_id').eq('role_id', roleId),
-          supabase.from('user_permissions').select('permission_id, granted').eq('user_id', Number(typedProfile.id)),
-        ])
-
-        if (roleResult.error) throw roleResult.error
-        if (roleLinksResult.error) throw roleLinksResult.error
-        if (userLinksResult.error) throw userLinksResult.error
-
-        const role = roleResult.data
-        const roleLinks = roleLinksResult.data
-        const userLinks = userLinksResult.data
-
-        const permissionIds = Array.from(new Set([
-          ...(roleLinks ?? []).map((item) => Number(item.permission_id)),
-          ...(userLinks ?? []).map((item) => Number(item.permission_id)),
-        ]))
-
-        let permissions: { id: number; code: string }[] = []
-        if (permissionIds.length > 0) {
-          const { data, error } = await supabase
-            .from('permissions')
-            .select('id, code')
-            .in('id', permissionIds)
-          if (error) throw error
-          permissions = data ?? []
-        }
-
-        if (!active) return
-
+        const profile = data.user
+        const roleId = Number(profile.role_id)
         const resolvedPermissions = resolveWorkspacePermissions(
           roleId,
-          roleLinks ?? [],
-          userLinks ?? [],
-          permissions,
+          data.roleLinks ?? [],
+          data.userLinks ?? [],
+          data.permissions ?? [],
         )
-
-        // 5. Construire le User attendu par les composants existants.
-        // Le mot de passe n'est jamais récupéré depuis Supabase.
         const workspaceUser: User = {
-          id: Number(typedProfile.id),
-          prenom: typedProfile.prenom ?? '',
-          nom: typedProfile.nom ?? '',
-          email: authUser.email ?? typedProfile.email ?? '',
-          telephone: typedProfile.telephone ?? '',
-          address: typedProfile.address ?? '',
+          id: Number(profile.id),
+          prenom: profile.prenom ?? '',
+          nom: profile.nom ?? '',
+          email: profile.email ?? '',
+          telephone: profile.telephone ?? '',
+          address: profile.address ?? '',
           role_id: roleId,
-          date_creation: new Date().toISOString(),
-          date_dernier_login: null,
-          ip_address: null,
+          date_creation: profile.date_creation ?? new Date().toISOString(),
+          date_dernier_login: profile.date_dernier_login ?? null,
+          ip_address: profile.ip_address ?? null,
           permissions: resolvedPermissions,
         }
 
+        if (!active) return
         setCurrentUser(workspaceUser)
-        setRoleName(role?.nom ?? 'Membre')
+        setRoleName(data.roleName ?? 'Membre')
         setAuthError(null)
       } catch (error) {
-        console.error('[Workspace] Erreur Supabase:', error)
-
         if (!active) return
-
+        console.error('[Workspace] Local authentication failed:', error)
         setCurrentUser(null)
-        setAuthError(
-          error instanceof Error
-            ? error.message
-            : 'Impossible de charger votre profil.',
-        )
+        setAuthError(error instanceof Error ? error.message : 'Impossible de charger votre profil.')
       } finally {
         if (active) setAuthLoading(false)
       }
     }
 
-    async function initializeAuth() {
-      const { data, error } = await supabase.auth.getUser()
-
-      if (!active) return
-
-      if (error || !data.user) {
-        setCurrentUser(null)
-        setAuthLoading(false)
-        router.replace('/login')
-        return
-      }
-
-      await loadWorkspaceUser({
-        id: data.user.id,
-        email: data.user.email,
-      })
-    }
-
     void initializeAuth()
-
-    // Garder le Workspace synchronisé avec les changements de session.
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!active) return
-
-      if (event === 'SIGNED_OUT' || !session?.user) {
-        setCurrentUser(null)
-        setAuthLoading(false)
-        router.replace('/login')
-        return
-      }
-
-      // Un rafraîchissement du token ne change ni le profil ni les permissions.
-      // Recharger le Workspace ici faisait réapparaître l'écran de chargement
-      // pendant la navigation, alors que la session était toujours valide.
-      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
-        // Garder l'espace visible pendant une simple actualisation du profil.
-        void loadWorkspaceUser({
-          id: session.user.id,
-          email: session.user.email,
-        })
-      }
-    })
-
-    return () => {
-      active = false
-      subscription.unsubscribe()
-    }
-  }, [supabase, router])
+    return () => { active = false }
+  }, [router])
 
   // ============================================================
   // DONNÉES MÉTIER — SUPABASE UNIQUEMENT
@@ -287,7 +178,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
       const [marketingData, countData, teamData] = await Promise.all([
         marketingPromise,
         contactsCountPromise,
-        loadWorkspaceTeamData(supabase, currentUser),
+        loadWorkspaceTeamData(currentUser),
       ])
 
       if (marketingData) {
@@ -467,32 +358,24 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   }
 
   // ============================================================
-  // DÉCONNEXION SUPABASE
+  // DÉCONNEXION LOCALE
   // ============================================================
 
   async function handleLogout() {
     await logWorkspaceActivity('logout', 'Déconnexion de l’espace marketing')
-    const { error } = await supabase.auth.signOut()
-
-    if (error) {
-      console.error('[Workspace] Erreur déconnexion:', error)
-
-      toast.error(
-        'Déconnexion impossible',
-        error.message,
-      )
-
-      return
+    try {
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error ?? 'Déconnexion impossible.')
+      setCurrentUser(null)
+      toast.info('Déconnexion', 'Vous êtes déconnecté.')
+      router.replace('/login')
+    } catch (error) {
+      toast.error('Déconnexion impossible', error instanceof Error ? error.message : 'Erreur serveur.')
     }
-
-    setCurrentUser(null)
-
-    toast.info(
-      'Déconnexion',
-      'Vous êtes déconnecté.',
-    )
-
-    router.replace('/login')
   }
 
   // ============================================================
@@ -797,4 +680,3 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     </div>
   )
 }
-
