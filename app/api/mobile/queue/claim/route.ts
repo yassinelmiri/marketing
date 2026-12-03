@@ -77,7 +77,7 @@ export async function POST(request:NextRequest){
          JOIN sms_campaigns c ON c.id=r.campaign_id
          JOIN contacts ct ON ct.id=r.contact_id
          LEFT JOIN sms_contact_consents consent ON consent.contact_id=ct.id
-        WHERE c.device_id=$1 AND c.user_id=$2 AND c.status='sending'
+        WHERE c.device_id=$1 AND c.status='sending'
           AND r.status='pending'
           AND consent.status='granted' AND consent.consented_at IS NOT NULL AND consent.revoked_at IS NULL
           AND NOT EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=r.phone_e164)
