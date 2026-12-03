@@ -29,43 +29,12 @@ const WHATSAPP_DATA_ROOT = path.resolve(
 )
 const SESSION_DATA_PATH = path.join(WHATSAPP_DATA_ROOT, 'auth')
 const SESSION_BACKUP_PATH = path.join(WHATSAPP_DATA_ROOT, 'remote')
-const LEGACY_SESSION_DATA_PATH = path.resolve(process.cwd(), '.wwebjs_auth')
-const LEGACY_SESSION_BACKUP_PATH = path.resolve(process.cwd(), '.wwebjs_remote')
 const BACKUP_INTERVAL_MS = 5 * 60 * 1000
 
-let dataPathsReady: Promise<void> | undefined
-
 async function ensureWhatsAppDataPaths() {
-  if (!dataPathsReady) {
-    dataPathsReady = (async () => {
-      await fs.mkdir(WHATSAPP_DATA_ROOT, { recursive: true, mode: 0o700 })
-      // One-time, non-destructive migration: preserve existing user sessions and
-      // encrypted backups when moving them out of the repository.
-      for (const [legacyPath, targetPath] of [
-        [LEGACY_SESSION_DATA_PATH, SESSION_DATA_PATH],
-        [LEGACY_SESSION_BACKUP_PATH, SESSION_BACKUP_PATH],
-      ]) {
-        try {
-          await fs.access(targetPath)
-          continue
-        } catch {
-          // Target does not exist yet; check whether a legacy directory exists.
-        }
-        try {
-          await fs.access(legacyPath)
-          await fs.cp(legacyPath, targetPath, { recursive: true, errorOnExist: false, force: false })
-          await fs.chmod(targetPath, 0o700)
-        } catch (error) {
-          const code = (error as NodeJS.ErrnoException).code
-          if (code !== 'ENOENT') throw error
-        }
-      }
-    })().catch((error) => {
-      dataPathsReady = undefined
-      throw error
-    })
-  }
-  await dataPathsReady
+  await fs.mkdir(SESSION_DATA_PATH, { recursive: true, mode: 0o700 })
+  await fs.mkdir(SESSION_BACKUP_PATH, { recursive: true, mode: 0o700 })
+  await fs.chmod(WHATSAPP_DATA_ROOT, 0o700)
 }
 
 function runtimes() {
