@@ -42,6 +42,33 @@ export async function POST(request:NextRequest){
         [row.campaign_id],
       )
     }
+    // Re-check consent and STOP at claim time, including contacts who opted out after campaign creation.
+    const suppressed=await client.query(
+      `UPDATE sms_campaign_recipients r
+          SET status='rejected',lease_until=NULL,error_message='Consent revoked or recipient suppressed'
+        WHERE r.status='pending'
+          AND EXISTS(SELECT 1 FROM sms_campaigns c WHERE c.id=r.campaign_id AND c.device_id=$1 AND c.user_id=$2 AND c.status='sending')
+          AND (
+            NOT EXISTS(SELECT 1 FROM sms_contact_consents sc WHERE sc.contact_id=r.contact_id
+              AND sc.status='granted' AND sc.consented_at IS NOT NULL AND sc.revoked_at IS NULL)
+            OR EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=r.phone_e164)
+          )
+        RETURNING campaign_id`,
+      [auth.device.id,auth.userId],
+    )
+    const changedCampaignIds=[...new Set(suppressed.rows.map(row=>Number(row.campaign_id)))]
+    for(const campaignId of changedCampaignIds){
+      await client.query(
+        `UPDATE sms_campaigns SET failed_count=(SELECT count(*) FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('failed','rejected')),updated_at=now() WHERE id=$1`,
+        [campaignId],
+      )
+      await client.query(
+        `UPDATE sms_campaigns SET status='completed',finished_at=now(),updated_at=now()
+          WHERE id=$1 AND status='sending'
+            AND NOT EXISTS(SELECT 1 FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('pending','processing'))`,
+        [campaignId],
+      )
+    }
     const claimed=await client.query(
       `SELECT r.id,r.phone_e164,c.message,r.contact_id,coalesce(consent.status='granted' AND consent.consented_at IS NOT NULL AND consent.revoked_at IS NULL,false) AS opt_in
          FROM sms_campaign_recipients r
