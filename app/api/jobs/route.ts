@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -9,7 +10,7 @@ export const dynamic='force-dynamic'
 async function authorize(){
   const user=await getCurrentUser()
   if(!user)return {response:NextResponse.json({error:'Connexion requise.'},{status:401})} as const
-  if(Number(user.role_id)!==1)return {response:NextResponse.json({error:'Accès administrateur requis.'},{status:403})} as const
+  if(!(await hasFullWorkspaceAccess(user.role_id)))return {response:NextResponse.json({error:'Accès administrateur requis.'},{status:403})} as const
   return {user} as const
 }
 const bad=(message:string,status=400)=>NextResponse.json({error:message},{status})
