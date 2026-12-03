@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
 import { encryptProspectionSecret } from '@/lib/prospection/secrets'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -10,7 +11,7 @@ export const dynamic='force-dynamic'
 async function authorizeAdmin(){
   const profile=await getCurrentUser()
   if(!profile)return {response:NextResponse.json({error:'Authentification requise.'},{status:401})} as const
-  if(Number(profile.role_id)!==1)return {response:NextResponse.json({error:'Réservé à l’administrateur.'},{status:403})} as const
+  if(!(await hasFullWorkspaceAccess(profile.role_id)))return {response:NextResponse.json({error:'Réservé à l’administrateur.'},{status:403})} as const
   return {profile} as const
 }
 const bad=(message:string,status=400)=>NextResponse.json({error:message},{status})
