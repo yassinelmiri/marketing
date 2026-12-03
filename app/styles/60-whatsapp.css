@@ -179,6 +179,33 @@
   outline: 3px solid rgba(22, 160, 93, .22);
   outline-offset: 2px;
 }
+
+/* Keep the email campaign preparation form visually fixed in place. */
+.email-sender-page .email-campaign-form-panel,
+.email-sender-page .email-campaign-form-panel * {
+  animation: none !important;
+  transition: none !important;
+}
+.email-sender-page .email-campaign-form-panel,
+.email-sender-page .email-campaign-form-panel:hover,
+.email-sender-page .email-campaign-form-panel *:hover {
+  transform: none !important;
+}
+
+/* WhatsApp cards and upload panel stay still on hover. */
+.wa-campaign .wa-panel,
+.wa-campaign .wa-panel *,
+.wa-campaign .wa-hero {
+  animation: none !important;
+  transition: none !important;
+}
+.wa-campaign .wa-panel:hover,
+.wa-campaign .wa-panel *:hover,
+.wa-campaign .wa-upload-zone:hover,
+.wa-campaign .wa-hero:hover {
+  transform: none !important;
+}
+
 @media (max-width: 700px) {
   .wa-campaign .wa-hero { align-items: flex-start; flex-wrap: wrap; padding: 18px; }
   .wa-campaign .wa-mode-pill { margin-left: 0; }
