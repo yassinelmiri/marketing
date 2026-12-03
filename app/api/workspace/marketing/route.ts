@@ -23,6 +23,15 @@ async function authorize() {
   return { user, canReadAll } as const
 }
 
+async function canManageCampaign(user: Awaited<ReturnType<typeof getCurrentUser>> extends infer T ? Exclude<T, null> : never, campaignId: number): Promise<boolean> {
+  if (Number(user.role_id) === 1) return true
+  const result = await db.query(
+    'SELECT EXISTS(SELECT 1 FROM campagnes WHERE id=$1 AND user_id=$2) AS allowed',
+    [campaignId, user.id],
+  )
+  return Boolean(result.rows[0]?.allowed)
+}
+
 function validId(value: unknown) {
   const id = Number(value)
   return Number.isSafeInteger(id) && id > 0 ? id : null
