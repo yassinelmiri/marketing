@@ -1,6 +1,7 @@
 import pg from 'pg'
 
 const { Pool } = pg
+const concurrency = Math.min(4, Math.max(1, Number(process.env.JOB_WORKER_CONCURRENCY) || 3))
 const pool = new Pool({
   ...(process.env.DATABASE_URL ? { connectionString: process.env.DATABASE_URL } : {}),
   ...(process.env.PGHOST ? { host: process.env.PGHOST } : {}),
@@ -8,7 +9,12 @@ const pool = new Pool({
   ...(process.env.PGDATABASE ? { database: process.env.PGDATABASE } : {}),
   ...(process.env.PGUSER ? { user: process.env.PGUSER } : {}),
   ...(process.env.PGPASSWORD ? { password: process.env.PGPASSWORD } : {}),
-  max: Math.max(2, Number(process.env.JOB_WORKER_CONCURRENCY) || 3),
+  max: Math.min(8, concurrency + 2),
+  min: 0,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
+  keepAlive: true,
+  application_name: 'g-marketing-job-worker',
 })
 const configuredPort = Number(process.env.PORT)
 const localAppUrl = Number.isInteger(configuredPort) && configuredPort > 0 && configuredPort <= 65535
@@ -27,7 +33,6 @@ const appUrl = (
 const cronSecret = process.env.CRON_SECRET
 const workerId = process.env.JOB_WORKER_ID || 'job-worker-' + process.pid
 const pollMs = Math.max(1000, Number(process.env.JOB_WORKER_POLL_MS) || 3000)
-const concurrency = Math.max(1, Number(process.env.JOB_WORKER_CONCURRENCY) || 3)
 
 if (!appUrl || !cronSecret || (!process.env.DATABASE_URL && !process.env.PGHOST)) {
   console.error('[job-worker] Required: PostgreSQL configuration, WORKER_APP_URL or APP_URL/PORT, and CRON_SECRET')
