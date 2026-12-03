@@ -9,13 +9,13 @@ const pool = new Pool({
   ...(process.env.PGDATABASE ? { database: process.env.PGDATABASE } : {}),
   ...(process.env.PGUSER ? { user: process.env.PGUSER } : {}),
   ...(process.env.PGPASSWORD ? { password: process.env.PGPASSWORD } : {}),
-  max: 4,
+  max: 8,
   min: 0,
   connectionTimeoutMillis: 5000,
   application_name: 'g-marketing-db-concurrency-test',
 })
 
-const probeIds = [randomUUID(), randomUUID()]
+const probeIds = Array.from({ length: 5 }, () => randomUUID())
 
 async function claim(workerId) {
   const client = await pool.connect()
@@ -51,9 +51,9 @@ try {
     probeIds,
   )
 
-  const claimed = await Promise.all([claim('ci-worker-a'), claim('ci-worker-b')])
-  if (claimed.some((id) => !id) || new Set(claimed).size !== 2) {
-    throw new Error('SKIP LOCKED concurrency check failed: workers did not claim two distinct jobs.')
+  const claimed = await Promise.all(probeIds.map((_, index) => claim('ci-worker-' + (index + 1))))
+  if (claimed.some((id) => !id) || new Set(claimed).size !== 5) {
+    throw new Error('SKIP LOCKED concurrency check failed: five concurrent workers did not claim five distinct jobs.')
   }
 
   const indexes = await pool.query(
@@ -78,7 +78,7 @@ try {
     throw new Error('Expected 12 performance indexes; found ' + indexes.rowCount + '.')
   }
 
-  console.log('[db-test] SKIP LOCKED claimed two distinct jobs; performance indexes verified.')
+  console.log('[db-test] Five concurrent workers claimed five distinct jobs; performance indexes verified.')
 } finally {
   await pool.query('DELETE FROM background_jobs WHERE id=ANY($1::uuid[])', [probeIds]).catch(() => {})
   await pool.end()
