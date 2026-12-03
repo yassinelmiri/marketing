@@ -31,7 +31,7 @@ import {
   setContactListes,
   setCampagneListes,
   setListeCampagnes,
-} from '@/lib/supabase/marketing-data'
+} from '@/lib/data/marketing-data'
 import { useToast } from '@/components/ui/toast'
 import { formatDate } from './shared'
 import { IMPORT_FIELD_OPTIONS, buildImportMapping } from '@/lib/contacts/import-mapping'
