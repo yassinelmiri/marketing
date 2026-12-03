@@ -5,14 +5,16 @@ import { KeyRound, Mail, MapPin, Phone, Save, ShieldCheck, UserRound } from 'luc
 import type { User } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
 import { ProspectionSqlSettings } from '@/components/marketing/prospection-sql-settings'
+import { SmsDevicesSettings } from '@/components/marketing/sms-devices-settings'
 
 interface SettingsViewProps {
   user: User
   onSaved: () => void
   isAdmin?: boolean
+  active?: boolean
 }
 
-export function SettingsView({ user, onSaved, isAdmin = false }: SettingsViewProps) {
+export function SettingsView({ user, onSaved, isAdmin = false, active = true }: SettingsViewProps) {
   const toast = useToast()
   const [form, setForm] = useState({
     prenom: user.prenom,
@@ -140,6 +142,7 @@ export function SettingsView({ user, onSaved, isAdmin = false }: SettingsViewPro
           </button>
         </div>
       </form>
+      {isAdmin && <SmsDevicesSettings active={active} />}
       {isAdmin && <ProspectionSqlSettings />}
 
     </section>
