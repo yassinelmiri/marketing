@@ -171,14 +171,13 @@ async function runProspectionSearch(job) {
   const pageSize = 100
   const maxPages = Math.max(1, Math.min(500, Number(job.payload?.max_pages) || 500))
   const maxRecords = Math.max(1, Math.min(50000, Number(job.payload?.max_records) || 50000))
+  // Keep upstream traffic bounded; increase only after measuring the API's rate limits.
+  const pageConcurrency = Math.max(1, Math.min(8, Number(process.env.PROSPECTION_PAGE_CONCURRENCY) || 4))
 
-  for (let page = 1; page <= maxPages && records.length < maxRecords; page++) {
-    if (stopping) throw new Error('Arrêt du worker demandé.')
-    const current = await pool.query('SELECT status FROM background_jobs WHERE id=$1',[job.id])
-    if (current.rows[0]?.status !== 'processing') return { cancelled: true, records, total, rawCount: records.length }
+  async function fetchPage(page, requestedSize) {
     const params = new URLSearchParams({
       page: String(page),
-      pageSize: String(Math.min(pageSize, maxRecords - records.length)),
+      pageSize: String(requestedSize),
       pagination,
       filterMode,
       filters: JSON.stringify(filters),
@@ -190,13 +189,41 @@ async function runProspectionSearch(job) {
     })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(data.error || 'Recherche Prospection impossible.')
-    const pageRecords = Array.isArray(data.records) ? data.records : []
-    records.push(...pageRecords.slice(0, maxRecords - records.length))
-    if (Number.isFinite(Number(data.total)) && data.total > 0) total = Number(data.total)
-    if (Number.isFinite(Number(data.totalPages)) && data.totalPages > 0) totalPages = Number(data.totalPages)
-    await updateProgress(job, records.length, total || maxRecords)
-    if (!pageRecords.length || pageRecords.length < pageSize || (totalPages && page >= totalPages)) break
+    return {
+      records: Array.isArray(data.records) ? data.records : [],
+      total: Number.isFinite(Number(data.total)) && Number(data.total) > 0 ? Number(data.total) : null,
+      totalPages: Number.isFinite(Number(data.totalPages)) && Number(data.totalPages) > 0 ? Number(data.totalPages) : null,
+    }
   }
+
+  let nextPage = 1
+  while (nextPage <= maxPages && records.length < maxRecords) {
+    if (stopping) throw new Error('Arrêt du worker demandé.')
+    const current = await pool.query('SELECT status FROM background_jobs WHERE id=$1', [job.id])
+    if (current.rows[0]?.status !== 'processing') return { cancelled: true, records, total, rawCount: records.length }
+
+    // Fetch a small batch concurrently, while preserving page order in the final result.
+    const batch = Array.from({ length: Math.min(pageConcurrency, maxPages - nextPage + 1) }, (_, index) => {
+      const page = nextPage + index
+      const requestedSize = Math.min(pageSize, maxRecords - records.length - index * pageSize)
+      return { page, requestedSize }
+    }).filter(item => item.requestedSize > 0)
+
+    const pages = await Promise.all(batch.map(item => fetchPage(item.page, item.requestedSize)))
+    let stopAfterBatch = false
+    for (let index = 0; index < pages.length; index++) {
+      const pageResult = pages[index]
+      records.push(...pageResult.records.slice(0, maxRecords - records.length))
+      if (pageResult.total !== null) total = pageResult.total
+      if (pageResult.totalPages !== null) totalPages = pageResult.totalPages
+      if (!pageResult.records.length || pageResult.records.length < batch[index].requestedSize) stopAfterBatch = true
+    }
+
+    nextPage += pages.length
+    await updateProgress(job, records.length, total || maxRecords)
+    if (stopAfterBatch || (totalPages !== null && nextPage > totalPages)) break
+  }
+
   const fields = [...new Set(records.flatMap((record) => Object.keys(record || {})))].slice(0, 150)
   return { records, fields, total, rawCount: records.length, truncated: Boolean(total && total > records.length) }
 }
