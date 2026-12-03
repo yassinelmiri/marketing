@@ -25,9 +25,13 @@ export async function POST() {
        SELECT CASE
          WHEN $3::bigint = 1 OR (SELECT role_name FROM current_role) IN ('manager', 'gestionnaire')
          THEN COALESCE(
-           (SELECT array_agg(user_id ORDER BY user_id)
-              FROM workspace_presence
-             WHERE last_seen_at >= now() - interval '90 seconds'),
+           (SELECT array_agg(active.user_id ORDER BY active.user_id)
+              FROM (
+                SELECT user_id FROM workspace_presence
+                 WHERE last_seen_at >= now() - interval '90 seconds'
+                UNION
+                SELECT user_id FROM refreshed
+              ) active),
            ARRAY[]::bigint[]
          )
          ELSE ARRAY[$1::bigint]
