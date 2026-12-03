@@ -6,7 +6,7 @@ import type { ListeContact } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
 
 type Device = { id:string; name:string; phone_number:string|null; app_version:string|null; status:string; capacity_per_minute:number; last_seen_at:string|null; online:boolean }
-type ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null }
+type SmsTemplate = { id:number; name:string; content:string }\ntype ConsentContact = { id:number; nom:string|null; prenom:string|null; phone:string; consent_status:string; consented_at:string|null; source:string|null }
 type Campaign = { id:number; name:string; message:string; status:string; total_count:number; sent_count:number; failed_count:number; pending_count:number; device_name:string; device_status:string }
 
 interface SmsSenderViewProps { listes:ListeContact[]; contactListCounts:Record<number,number>; active?:boolean }
@@ -16,7 +16,7 @@ const statusLabel:Record<string,string>={draft:'Brouillon',queued:'En attente',s
 export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderViewProps){
   const toast=useToast()
   const [devices,setDevices]=useState<Device[]>([])
-  const [campaigns,setCampaigns]=useState<Campaign[]>([])
+  const [campaigns,setCampaigns]=useState<Campaign[]>([])\n  const [templates,setTemplates]=useState<SmsTemplate[]>([])\n  const [templateName,setTemplateName]=useState('')
   const [consentContacts,setConsentContacts]=useState<ConsentContact[]>([])
   const [pairingCode,setPairingCode]=useState('')
   const [pairingExpiry,setPairingExpiry]=useState('')
@@ -73,6 +73,15 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
       if(!response.ok)throw new Error(data.error||'Révocation impossible.')
       await refresh();toast.success('Appareil révoqué','Son jeton a été invalidé.')
     }catch(e){toast.error('Erreur',e instanceof Error?e.message:'Erreur inconnue.')}
+  }
+  async function saveTemplate(){
+    if(!templateName.trim()||!message.trim()){toast.error('Modèle incomplet','Saisis un nom et un message.');return}
+    try{
+      await api('/api/sms/templates',{name:templateName,content:message})
+      setTemplateName('')
+      await refresh()
+      toast.success('Modèle enregistré','Tu peux le réutiliser dans une prochaine campagne.')
+    }catch(e){toast.error('Enregistrement impossible',e instanceof Error?e.message:'Erreur inconnue.')}
   }
   async function createCampaign(){
     if(!name.trim()||!message.trim()||!listId||!deviceId){toast.error('Champs requis','Renseigne le nom, le message, la liste et le téléphone.');return}
@@ -132,7 +141,10 @@ export function SmsSenderView({listes,contactListCounts,active=true}:SmsSenderVi
         <label className="form-grid-full"><span>Nom de la campagne</span><input value={name} onChange={e=>setName(e.target.value)} maxLength={160} placeholder="Ex. Offre décembre"/></label>
         <label><span>Liste de contacts</span><select value={listId} onChange={e=>setListId(e.target.value)}><option value="">— Sélectionner —</option>{listes.map(l=><option key={l.id} value={l.id}>{l.nom} ({contactListCounts[l.id]??0})</option>)}</select></label>
         <label><span>Téléphone expéditeur</span><select value={deviceId} onChange={e=>setDeviceId(e.target.value)}><option value="">— Choisir un appareil —</option>{devices.filter(d=>d.status==='active').map(d=><option key={d.id} value={d.id}>{d.name}{d.online?' · Connecté':' · Déconnecté'}</option>)}</select></label>
+        <label className="form-grid-full"><span>Modèle SMS</span><select defaultValue="" onChange={e=>{const selected=templates.find(t=>String(t.id)===e.target.value);if(selected)setMessage(selected.content)}}><option value="">— Aucun modèle —</option>{templates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         <label className="form-grid-full"><span>Message SMS</span><textarea rows={4} maxLength={1000} value={message} onChange={e=>setMessage(e.target.value)} placeholder="Rédige ton message…"/></label>
+        <label><span>Enregistrer le message comme modèle</span><input value={templateName} onChange={e=>setTemplateName(e.target.value)} maxLength={120} placeholder="Nom du modèle"/></label>
+        <div className="workspace-import-actions"><button type="button" onClick={()=>void saveTemplate()} disabled={busy}>Enregistrer le modèle</button></div>
       </div>
       <div className="workspace-import-actions"><button type="button" className="workspace-primary" onClick={()=>void createCampaign()} disabled={busy}><Plus size={16}/> Créer la campagne</button></div>
       <p className="workspace-muted">La création ne démarre pas l’envoi. Le serveur ne sélectionne que les contacts avec consentement actif et hors liste STOP.</p>
