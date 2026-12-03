@@ -4,6 +4,7 @@ import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { getCasablancaDayStart } from '@/lib/dates/casablanca'
 import { sameOriginError } from '@/lib/api/request-security'
 import { getWhatsAppClient } from '@/lib/whatsapp/client'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -18,7 +19,7 @@ const bad=(message:string,status=400)=>NextResponse.json({error:message},{status
 async function authorize(){
   const user=await getCurrentUser()
   if(!user)return {response:bad('Connexion requise.',401)} as const
-  const isAdmin=Number(user.role_id)===1
+  const isAdmin=await hasFullWorkspaceAccess(user.role_id)
   if(!isAdmin&&!(await hasPermission(user,'whatsapp.access')))return {response:bad('Accès WhatsApp refusé.',403)} as const
   return {user,userId:Number(user.id),isAdmin} as const
 }
