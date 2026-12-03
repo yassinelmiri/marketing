@@ -1,6 +1,7 @@
 import {
   extractProspectionRecords,
   flattenProspectionRecord,
+  isProspectionFilter,
   matchesProspectionFilter,
   type ProspectionFilter,
 } from '@/lib/prospection/records'
@@ -77,7 +78,7 @@ export async function searchRestApi({ config, params, decryptSecret }: SearchRes
   let filters: ProspectionFilter[]
   try {
     const parsed = JSON.parse(params.get('filters') || '[]')
-    if (!Array.isArray(parsed) || parsed.length > 30 || parsed.some(filter => !isValidFilter(filter))) {
+    if (!Array.isArray(parsed) || parsed.length > 30 || parsed.some(filter => !isProspectionFilter(filter))) {
       throw new Error('Critères de recherche invalides.')
     }
     filters = parsed.map(filter => ({ ...filter, operator: filter.operator || 'contains' }))
@@ -164,11 +165,3 @@ export async function searchRestApi({ config, params, decryptSecret }: SearchRes
   }
 }
 
-function isValidFilter(value: unknown): value is ProspectionFilter {
-  if (!value || typeof value !== 'object') return false
-  const filter = value as Record<string, unknown>
-  return typeof filter.field === 'string'
-    && /^[\w.$-]{1,120}$/.test(filter.field)
-    && typeof filter.value === 'string'
-    && ['contains', 'eq', 'starts_with', 'gt', 'gte', 'lt', 'lte'].includes(String(filter.operator || 'contains'))
-}
