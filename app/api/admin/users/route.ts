@@ -1,14 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { db } from '@/lib/db'
+import { getCurrentUser, hashPassword } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const ADMIN_ROLE_ID = 1
-const ROOT_EMAIL = 'miriyassine123@gmail.com'
-
+const ROOT_EMAIL = process.env.ROOT_ADMIN_EMAIL?.trim().toLowerCase() ?? ''
 const MODULE_PERMISSION_CODES = [
   'campagne.read',
   'equipe.read',
@@ -18,142 +17,62 @@ const MODULE_PERMISSION_CODES = [
   'listes.read',
 ] as const
 
-type AdminAccess = {
-  session: Awaited<ReturnType<typeof createClient>>
-  profile: { id: number; role_id: number; email: string | null }
-}
-
-async function requireAdmin(): Promise<
-  | { access: AdminAccess }
-  | { response: NextResponse }
-> {
-  const session = await createClient()
-  const { data: authData, error: authError } = await session.auth.getUser()
-
-  if (authError || !authData.user) {
-    return { response: NextResponse.json({ error: 'Authentification requise. Reconnectez-vous.' }, { status: 401 }) }
-  }
-
-  const { data: profile, error } = await session
-    .from('user_profiles')
-    .select('id, role_id, email')
-    .eq('auth_user_id', authData.user.id)
-    .maybeSingle()
-
-  if (error) {
-    console.error('[admin/users] profile check failed:', error.message)
-    return { response: NextResponse.json({ error: 'Impossible de vérifier votre rôle administrateur.' }, { status: 500 }) }
-  }
-
-  if (!profile || Number(profile.role_id) !== ADMIN_ROLE_ID) {
-    return { response: NextResponse.json({ error: 'Accès administrateur requis.' }, { status: 403 }) }
-  }
-
-  return {
-    access: {
-      session,
-      profile: {
-        id: Number(profile.id),
-        role_id: Number(profile.role_id),
-        email: profile.email ?? null,
-      },
-    },
-  }
-}
-
-function getAdminClientOrNull() {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return null
-
-  try {
-    return createAdminClient()
-  } catch (error) {
-    console.error('[admin/users] admin client configuration failed:', error)
-    return null
-  }
-}
-
-
-
 function text(value: unknown, max: number) {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
 }
 
-function serviceRoleRequired() {
-  return NextResponse.json(
-    { error: 'Configuration serveur manquante: ajoutez SUPABASE_SERVICE_ROLE_KEY dans les variables d’environnement du serveur, puis redémarrez/redéployez.' },
-    { status: 503 },
-  )
+async function requireAdmin() {
+  const user = await getCurrentUser()
+  if (!user) {
+    return { response: NextResponse.json({ error: 'Authentification requise. Reconnectez-vous.' }, { status: 401 }) } as const
+  }
+  if (Number(user.role_id) !== ADMIN_ROLE_ID) {
+    return { response: NextResponse.json({ error: 'Accès administrateur requis.' }, { status: 403 }) } as const
+  }
+  return { user } as const
 }
 
 export async function GET() {
   try {
-    const result = await requireAdmin()
-    if ('response' in result) return result.response
+    const access = await requireAdmin()
+    if ('response' in access) return access.response
 
-    // La liste complète des comptes nécessite le client serveur privilégié.
-    // Ne jamais renvoyer silencieusement uniquement le profil courant.
-    const admin = getAdminClientOrNull()
-    if (!admin) return serviceRoleRequired()
-
-    const [
-      { data: users, error: usersError },
-      { data: roles, error: rolesError },
-      { data: permissions, error: permissionsError },
-      { data: roleLinks, error: roleLinksError },
-      { data: userLinks, error: userLinksError },
-    ] = await Promise.all([
-      admin.from('user_profiles')
-        .select('id, prenom, nom, email, telephone, address, role_id, date_creation')
-        .order('date_creation', { ascending: false }),
-      admin.from('roles').select('id, nom, description').order('id'),
-      admin.from('permissions').select('id, code'),
-      admin.from('role_permissions').select('role_id, permission_id'),
-      admin.from('user_permissions').select('user_id, permission_id, granted'),
+    const [users, roles, permissions, roleLinks, userLinks] = await Promise.all([
+      db.query(`SELECT id, prenom, nom, email, telephone, address, role_id, date_creation
+                  FROM user_profiles ORDER BY date_creation DESC`),
+      db.query('SELECT id, nom, description FROM roles ORDER BY id'),
+      db.query('SELECT id, code FROM permissions WHERE code = ANY($1::text[])', [[...MODULE_PERMISSION_CODES]]),
+      db.query('SELECT role_id, permission_id FROM role_permissions'),
+      db.query('SELECT user_id, permission_id, granted FROM user_permissions'),
     ])
 
-    if (usersError || rolesError || permissionsError || roleLinksError || userLinksError) {
-      console.error('[admin/users] list query failed:', usersError?.message, rolesError?.message, permissionsError?.message, roleLinksError?.message, userLinksError?.message)
-      return NextResponse.json(
-        { error: 'Impossible de charger les utilisateurs et leurs autorisations. Vérifiez la migration user_permissions.' },
-        { status: 500 },
-      )
+    const permissionIds = new Map(permissions.rows.map((p) => [p.code, Number(p.id)]))
+    const rolePermissions = new Map<number, Set<number>>()
+    for (const link of roleLinks.rows) {
+      const set = rolePermissions.get(Number(link.role_id)) ?? new Set<number>()
+      set.add(Number(link.permission_id))
+      rolePermissions.set(Number(link.role_id), set)
+    }
+    const overrides = new Map<number, Map<number, boolean>>()
+    for (const link of userLinks.rows) {
+      const set = overrides.get(Number(link.user_id)) ?? new Map<number, boolean>()
+      set.set(Number(link.permission_id), Boolean(link.granted))
+      overrides.set(Number(link.user_id), set)
     }
 
-    const permissionIdsByCode = new Map(
-      (permissions ?? []).map((permission) => [permission.code, Number(permission.id)]),
-    )
-    const rolePermissionIdsByRole = new Map<number, Set<number>>()
-    for (const link of roleLinks ?? []) {
-      const roleId = Number(link.role_id)
-      const permissionId = Number(link.permission_id)
-      const rolePermissionIds = rolePermissionIdsByRole.get(roleId) ?? new Set<number>()
-      rolePermissionIds.add(permissionId)
-      rolePermissionIdsByRole.set(roleId, rolePermissionIds)
-    }
-
-    const userPermissionOverrides = new Map<number, Map<number, boolean>>()
-    for (const link of userLinks ?? []) {
-      const userId = Number(link.user_id)
-      const permissionId = Number(link.permission_id)
-      const overrides = userPermissionOverrides.get(userId) ?? new Map<number, boolean>()
-      overrides.set(permissionId, Boolean(link.granted))
-      userPermissionOverrides.set(userId, overrides)
-    }
-
-    const usersWithPermissions = (users ?? []).map((user) => {
-      const inheritedIds = rolePermissionIdsByRole.get(Number(user.role_id))
-      const overrides = userPermissionOverrides.get(Number(user.id))
-      const effectivePermissions = MODULE_PERMISSION_CODES.filter((code) => {
-        const permissionId = permissionIdsByCode.get(code)
-        if (permissionId === undefined) return false
-        if (overrides?.has(permissionId)) return overrides.get(permissionId) === true
-        return inheritedIds?.has(permissionId) ?? false
+    const result = users.rows.map((user) => {
+      const inherited = rolePermissions.get(Number(user.role_id))
+      const own = overrides.get(Number(user.id))
+      const effective = MODULE_PERMISSION_CODES.filter((code) => {
+        const id = permissionIds.get(code)
+        if (id === undefined) return false
+        return own?.has(id) ? own.get(id) === true : inherited?.has(id) ?? false
       })
-      return { ...user, permissions: effectivePermissions }
+      return { ...user, permissions: effective }
     })
 
     return NextResponse.json(
-      { users: usersWithPermissions, roles: roles ?? [], permission_codes: MODULE_PERMISSION_CODES },
+      { users: result, roles: roles.rows, permission_codes: MODULE_PERMISSION_CODES },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } },
     )
   } catch (error) {
@@ -165,17 +84,11 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const originError = sameOriginError(request, { missing: 'En-tête Origin manquant.', forbidden: 'Origine non autorisée.' })
   if (originError) return originError
-
-  const result = await requireAdmin()
-  if ('response' in result) return result.response
-
-  const admin = getAdminClientOrNull()
-  if (!admin) return serviceRoleRequired()
+  const access = await requireAdmin()
+  if ('response' in access) return access.response
 
   let body: Record<string, unknown>
-  try {
-    body = await request.json()
-  } catch {
+  try { body = await request.json() } catch {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
   }
 
@@ -197,87 +110,43 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Rôle non autorisé.' }, { status: 400 })
   }
 
-  const { data: role, error: roleError } = await admin
-    .from('roles')
-    .select('id')
-    .eq('id', roleId)
-    .maybeSingle()
-
-  if (roleError || !role) {
-    return NextResponse.json({ error: 'Rôle inconnu ou inaccessible.' }, { status: 400 })
-  }
-
-  const { data: authResult, error: authError } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { full_name: `${prenom} ${nom}` },
-  })
-
-  if (authError || !authResult.user) {
-    return NextResponse.json({ error: authError?.message ?? 'Création du compte Auth impossible.' }, { status: 400 })
-  }
-
-  // Upsert explicite: ne dépend pas du trigger handle_new_user.
-  // Si le trigger a déjà créé le profil, la ligne existante est mise à jour.
-  const { data: profile, error: profileError } = await admin
-    .from('user_profiles')
-    .upsert({
-      auth_user_id: authResult.user.id,
-      prenom,
-      nom,
-      email,
-      telephone: telephone || null,
-      address: address || null,
-      role_id: roleId,
-    }, { onConflict: 'auth_user_id' })
-    .select('id, prenom, nom, email, telephone, address, role_id, date_creation')
-    .single()
-
-  if (profileError || !profile) {
-    console.error('[admin/users] profile upsert failed:', profileError?.message)
-    await admin.auth.admin.deleteUser(authResult.user.id)
-    return NextResponse.json(
-      { error: 'Le compte Auth a été annulé car son profil applicatif n’a pas pu être créé. Vérifiez auth_user_id et le trigger Supabase.' },
-      { status: 500 },
+  try {
+    const role = await db.query('SELECT id FROM roles WHERE id = $1', [roleId])
+    if (!role.rowCount) return NextResponse.json({ error: 'Rôle inconnu.' }, { status: 400 })
+    const passwordHash = await hashPassword(password)
+    const created = await db.query(
+      `INSERT INTO user_profiles (prenom, nom, email, password_hash, telephone, address, role_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, prenom, nom, email, telephone, address, role_id, date_creation`,
+      [prenom, nom, email, passwordHash, telephone || null, address || null, roleId],
     )
+    return NextResponse.json({ user: created.rows[0] }, { status: 201 })
+  } catch (error) {
+    const pgError = error as { code?: string }
+    if (pgError.code === '23505') return NextResponse.json({ error: 'Cette adresse e-mail existe déjà.' }, { status: 409 })
+    console.error('[admin/users] POST failed:', error)
+    return NextResponse.json({ error: 'Création de l’utilisateur impossible.' }, { status: 500 })
   }
-
-  return NextResponse.json({ user: profile }, { status: 201 })
 }
 
 export async function PATCH(request: NextRequest) {
   const originError = sameOriginError(request, { missing: 'En-tête Origin manquant.', forbidden: 'Origine non autorisée.' })
   if (originError) return originError
-
-  const result = await requireAdmin()
-  if ('response' in result) return result.response
-
-  const admin = getAdminClientOrNull()
-  if (!admin) return serviceRoleRequired()
+  const access = await requireAdmin()
+  if ('response' in access) return access.response
 
   let body: Record<string, unknown>
-  try {
-    body = await request.json()
-  } catch {
+  try { body = await request.json() } catch {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
   }
 
   const id = Number(body.id)
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return NextResponse.json({ error: 'Identifiant utilisateur invalide.' }, { status: 400 })
-  }
+  if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 })
 
-  const { data: target, error: targetError } = await admin
-    .from('user_profiles')
-    .select('id, auth_user_id, email, role_id')
-    .eq('id', id)
-    .maybeSingle()
-
-  if (targetError || !target?.auth_user_id) {
-    return NextResponse.json({ error: 'Utilisateur introuvable.' }, { status: 404 })
-  }
-  if (target.email?.toLowerCase() === ROOT_EMAIL) {
+  const targetResult = await db.query('SELECT id, email, role_id FROM user_profiles WHERE id = $1', [id])
+  const target = targetResult.rows[0]
+  if (!target) return NextResponse.json({ error: 'Utilisateur introuvable.' }, { status: 404 })
+  if (ROOT_EMAIL && String(target.email).toLowerCase() === ROOT_EMAIL) {
     return NextResponse.json({ error: 'Administrateur principal protégé.' }, { status: 403 })
   }
 
@@ -296,117 +165,83 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Mot de passe: 12 à 128 caractères requis.' }, { status: 400 })
   }
 
-  const { data: role, error: roleError } = await admin.from('roles').select('id').eq('id', roleId).maybeSingle()
-  if (roleError || !role) {
-    return NextResponse.json({ error: 'Rôle inconnu ou inaccessible.' }, { status: 400 })
-  }
+  const role = await db.query('SELECT id FROM roles WHERE id = $1', [roleId])
+  if (!role.rowCount) return NextResponse.json({ error: 'Rôle inconnu.' }, { status: 400 })
 
-  const emailChanged = email !== (target.email ?? '').toLowerCase()
-  if (emailChanged) {
-    const { error: emailError } = await admin.auth.admin.updateUserById(target.auth_user_id, {
-      email,
-      email_confirm: true,
-    })
-    if (emailError) {
-      return NextResponse.json({ error: emailError.message || 'Modification de l’e-mail impossible.' }, { status: 400 })
+  const client = await db.connect()
+  try {
+    await client.query('BEGIN')
+    if (password) {
+      const passwordHash = await hashPassword(password)
+      await client.query(
+        `UPDATE user_profiles
+            SET prenom=$2, nom=$3, email=$4, telephone=$5, address=$6, role_id=$7, password_hash=$8
+          WHERE id=$1`,
+        [id, prenom, nom, email, telephone || null, address || null, roleId, passwordHash],
+      )
+      await client.query('DELETE FROM user_sessions WHERE user_id = $1', [id])
+    } else {
+      await client.query(
+        `UPDATE user_profiles
+            SET prenom=$2, nom=$3, email=$4, telephone=$5, address=$6, role_id=$7
+          WHERE id=$1`,
+        [id, prenom, nom, email, telephone || null, address || null, roleId],
+      )
     }
-  }
 
-  const { error: profileError } = await admin
-    .from('user_profiles')
-    .update({ prenom, nom, email, telephone: telephone || null, address: address || null, role_id: roleId })
-    .eq('id', id)
-
-  if (profileError) {
-    console.error('[admin/users] profile update failed:', profileError.message)
-    if (emailChanged && target.email) {
-      await admin.auth.admin.updateUserById(target.auth_user_id, { email: target.email, email_confirm: true })
+    if (Array.isArray(body.permission_codes)) {
+      const requested = body.permission_codes.filter((code): code is string =>
+        typeof code === 'string' && MODULE_PERMISSION_CODES.includes(code as typeof MODULE_PERMISSION_CODES[number]),
+      )
+      if (requested.length !== body.permission_codes.length) throw new Error('PERMISSION_CODES_INVALID')
+      const catalog = await client.query('SELECT id, code FROM permissions WHERE code = ANY($1::text[])', [[...MODULE_PERMISSION_CODES]])
+      if (catalog.rowCount !== MODULE_PERMISSION_CODES.length) throw new Error('PERMISSION_CATALOG_INCOMPLETE')
+      const selected = new Set(requested)
+      for (const permission of catalog.rows) {
+        await client.query(
+          `INSERT INTO user_permissions (user_id, permission_id, granted)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (user_id, permission_id)
+           DO UPDATE SET granted = EXCLUDED.granted, updated_at = now()`,
+          [id, permission.id, selected.has(permission.code)],
+        )
+      }
     }
-    return NextResponse.json({ error: 'Modification du profil impossible.' }, { status: 500 })
-  }
-
-  if (password) {
-    const { error: passwordError } = await admin.auth.admin.updateUserById(target.auth_user_id, { password })
-    if (passwordError) {
-      return NextResponse.json({ error: 'Profil modifié, mais le mot de passe n’a pas pu être changé.' }, { status: 400 })
-    }
-  }
-
-  if (Array.isArray(body.permission_codes)) {
-    const requestedCodes = body.permission_codes.filter((code): code is string =>
-      typeof code === 'string' && MODULE_PERMISSION_CODES.includes(code as typeof MODULE_PERMISSION_CODES[number]),
-    )
-    if (requestedCodes.length !== body.permission_codes.length) {
+    await client.query('COMMIT')
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    await client.query('ROLLBACK')
+    if (error instanceof Error && error.message === 'PERMISSION_CODES_INVALID') {
       return NextResponse.json({ error: 'Une ou plusieurs autorisations sont invalides.' }, { status: 400 })
     }
-    const { data: modulePermissions, error: modulePermissionsError } = await admin
-      .from('permissions')
-      .select('id, code')
-      .in('code', [...MODULE_PERMISSION_CODES])
-    if (modulePermissionsError || (modulePermissions ?? []).length !== MODULE_PERMISSION_CODES.length) {
-      return NextResponse.json({ error: 'Le catalogue des autorisations est incomplet. Appliquez la migration SQL.' }, { status: 500 })
-    }
-    const selected = new Set(requestedCodes)
-    const rows = (modulePermissions ?? []).map((permission) => ({
-      user_id: id,
-      permission_id: Number(permission.id),
-      granted: selected.has(permission.code),
-    }))
-    const { error: permissionSaveError } = await admin
-      .from('user_permissions')
-      .upsert(rows, { onConflict: 'user_id,permission_id' })
-    if (permissionSaveError) {
-      console.error('[admin/users] permission update failed:', permissionSaveError.message)
-      return NextResponse.json({ error: 'Impossible d’enregistrer les autorisations.' }, { status: 500 })
-    }
+    console.error('[admin/users] PATCH failed:', error)
+    const pgError = error as { code?: string }
+    if (pgError.code === '23505') return NextResponse.json({ error: 'Cette adresse e-mail existe déjà.' }, { status: 409 })
+    return NextResponse.json({ error: 'Modification impossible.' }, { status: 500 })
+  } finally {
+    client.release()
   }
-
-  return NextResponse.json({ success: true })
 }
 
 export async function DELETE(request: NextRequest) {
   const originError = sameOriginError(request, { missing: 'En-tête Origin manquant.', forbidden: 'Origine non autorisée.' })
   if (originError) return originError
+  const access = await requireAdmin()
+  if ('response' in access) return access.response
 
-  const result = await requireAdmin()
-  if ('response' in result) return result.response
-
-  const admin = getAdminClientOrNull()
-  if (!admin) return serviceRoleRequired()
-
-  let body: { id?: number }
-  try {
-    body = await request.json()
-  } catch {
+  let body: { id?: unknown }
+  try { body = await request.json() } catch {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
   }
-
   const id = Number(body.id)
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return NextResponse.json({ error: 'Identifiant utilisateur invalide.' }, { status: 400 })
-  }
-  if (id === result.access.profile.id) {
-    return NextResponse.json({ error: 'Impossible de supprimer votre propre compte.' }, { status: 403 })
-  }
+  if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 })
+  if (id === Number(access.user.id)) return NextResponse.json({ error: 'Impossible de supprimer votre propre compte.' }, { status: 403 })
 
-  const { data: target, error: targetError } = await admin
-    .from('user_profiles')
-    .select('auth_user_id, email')
-    .eq('id', id)
-    .maybeSingle()
-
-  if (targetError || !target?.auth_user_id) {
-    return NextResponse.json({ error: 'Utilisateur introuvable.' }, { status: 404 })
-  }
-  if (target.email?.toLowerCase() === ROOT_EMAIL) {
+  const target = await db.query('SELECT email FROM user_profiles WHERE id = $1', [id])
+  if (!target.rowCount) return NextResponse.json({ error: 'Utilisateur introuvable.' }, { status: 404 })
+  if (ROOT_EMAIL && String(target.rows[0].email).toLowerCase() === ROOT_EMAIL) {
     return NextResponse.json({ error: 'Administrateur principal protégé.' }, { status: 403 })
   }
-
-  const { error } = await admin.auth.admin.deleteUser(target.auth_user_id)
-  if (error) {
-    console.error('[admin/users] auth delete failed:', error.message)
-    return NextResponse.json({ error: 'Suppression impossible.' }, { status: 500 })
-  }
-
+  await db.query('DELETE FROM user_profiles WHERE id = $1', [id])
   return NextResponse.json({ success: true })
 }
