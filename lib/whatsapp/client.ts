@@ -2,6 +2,7 @@ import 'server-only'
 
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import os from 'node:os'
 import crypto from 'node:crypto'
 import { Client, RemoteAuth, type Store } from 'whatsapp-web.js'
 import qrcode from 'qrcode'
@@ -21,9 +22,51 @@ const globalForWhatsApp = globalThis as typeof globalThis & {
   whatsappRuntimes?: Map<number, WhatsAppRuntime>
 }
 
-const SESSION_DATA_PATH = path.resolve(process.cwd(), '.wwebjs_auth')
-const SESSION_BACKUP_PATH = path.resolve(process.cwd(), '.wwebjs_remote')
+// Keep browser profiles and encrypted backups outside the Next.js project tree.
+// Turbopack must never treat live Chromium profile files as build-time assets.
+const WHATSAPP_DATA_ROOT = path.resolve(
+  process.env.WHATSAPP_DATA_DIR || path.join(os.homedir(), '.local', 'share', 'marketflow', 'whatsapp'),
+)
+const SESSION_DATA_PATH = path.join(WHATSAPP_DATA_ROOT, 'auth')
+const SESSION_BACKUP_PATH = path.join(WHATSAPP_DATA_ROOT, 'remote')
+const LEGACY_SESSION_DATA_PATH = path.resolve(process.cwd(), '.wwebjs_auth')
+const LEGACY_SESSION_BACKUP_PATH = path.resolve(process.cwd(), '.wwebjs_remote')
 const BACKUP_INTERVAL_MS = 5 * 60 * 1000
+
+let dataPathsReady: Promise<void> | undefined
+
+async function ensureWhatsAppDataPaths() {
+  if (!dataPathsReady) {
+    dataPathsReady = (async () => {
+      await fs.mkdir(WHATSAPP_DATA_ROOT, { recursive: true, mode: 0o700 })
+      // One-time, non-destructive migration: preserve existing user sessions and
+      // encrypted backups when moving them out of the repository.
+      for (const [legacyPath, targetPath] of [
+        [LEGACY_SESSION_DATA_PATH, SESSION_DATA_PATH],
+        [LEGACY_SESSION_BACKUP_PATH, SESSION_BACKUP_PATH],
+      ]) {
+        try {
+          await fs.access(targetPath)
+          continue
+        } catch {
+          // Target does not exist yet; check whether a legacy directory exists.
+        }
+        try {
+          await fs.access(legacyPath)
+          await fs.cp(legacyPath, targetPath, { recursive: true, errorOnExist: false, force: false })
+          await fs.chmod(targetPath, 0o700)
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code
+          if (code !== 'ENOENT') throw error
+        }
+      }
+    })().catch((error) => {
+      dataPathsReady = undefined
+      throw error
+    })
+  }
+  await dataPathsReady
+}
 
 function runtimes() {
   globalForWhatsApp.whatsappRuntimes ??= new Map<number, WhatsAppRuntime>()
@@ -162,6 +205,7 @@ export async function getWhatsAppClient(userId: number): Promise<Client> {
 
   // Fail before launching Chromium if the encryption key is missing or malformed.
   getEncryptionKey()
+  await ensureWhatsAppDataPaths()
 
   const runtime = runtimeFor(userId)
   // Reuse a client while its QR is pending; status polling must never spawn another browser.
