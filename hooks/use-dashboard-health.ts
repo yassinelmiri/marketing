@@ -106,7 +106,9 @@ export function useDashboardHealth(isAdmin: boolean, userId: number | string) {
       }
     }
 
-    if (!readSessionCache<CachedHealth>(cacheKey)) void loadHealth()
+    // Always fetch a fresh server measurement on mount; session cache is only a
+    // temporary placeholder and must never prevent the database size from updating.
+    void loadHealth()
     const interval = window.setInterval(() => void loadHealth(), CACHE_TTL)
     return () => {
       active = false
