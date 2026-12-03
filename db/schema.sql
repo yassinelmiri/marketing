@@ -432,3 +432,12 @@ SELECT 1, id FROM permissions
 ON CONFLICT (role_id, permission_id) DO NOTHING;
 
 SELECT setval(pg_get_serial_sequence('roles', 'id'), GREATEST((SELECT COALESCE(MAX(id), 1) FROM roles), 1));
+
+
+-- Suivi de présence des membres dans l'espace de travail.
+CREATE TABLE IF NOT EXISTS workspace_presence (
+  user_id INTEGER PRIMARY KEY REFERENCES user_profiles(id) ON DELETE CASCADE,
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS workspace_presence_last_seen_idx
+  ON workspace_presence (last_seen_at DESC);
