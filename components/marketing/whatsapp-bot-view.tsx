@@ -40,7 +40,7 @@ export function WhatsAppBotView() {
   const [advanceCountdown, setAdvanceCountdown] = useState(false)
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const [waStatus, setWaStatus] = useState<{ ready: boolean; qr: string | null; error?: string | null; logs?: { at: string; level: 'info' | 'warn' | 'error'; message: string }[]; platform?: string; qrSupported?: boolean }>({ ready: false, qr: null, logs: [] })
+  const [waStatus, setWaStatus] = useState<{ ready: boolean; connecting?: boolean; qr: string | null; error?: string | null; logs?: { at: string; level: 'info' | 'warn' | 'error'; message: string }[]; platform?: string; qrSupported?: boolean }>({ ready: false, connecting: false, qr: null, logs: [] })
   const [showQrModal, setShowQrModal] = useState(false)
   const [startingWhatsApp, setStartingWhatsApp] = useState(false)
   const [sending, setSending] = useState(false)
@@ -562,16 +562,18 @@ export function WhatsAppBotView() {
                   ? '❌ ' + waStatus.error
                   : waStatus.qr
                     ? '⚠️ En attente du scan du QR code.'
-                    : 'Non connecté — cliquez sur « Afficher le QR code » pour démarrer.'}
+                    : waStatus.connecting
+                      ? '⏳ Démarrage de Chrome et préparation de votre session personnelle…'
+                      : 'Non connecté — cliquez sur « Afficher le QR code » pour démarrer.'}
             </span>
           </div>
           <button
             type="button"
             className="workspace-primary wa-action-button"
             onClick={() => void startWhatsAppConnection()}
-            disabled={waStatus.ready || startingWhatsApp}
+            disabled={waStatus.ready || waStatus.connecting || startingWhatsApp}
           >
-            {waStatus.ready ? 'Connecté' : startingWhatsApp ? 'Démarrage…' : 'Afficher le QR code'}
+            {waStatus.ready ? 'Connecté' : waStatus.connecting || startingWhatsApp ? 'Ouverture de WhatsApp…' : 'Afficher le QR code'}
           </button>
         </div>
       </div>
@@ -605,7 +607,7 @@ export function WhatsAppBotView() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={waStatus.qr} alt="WhatsApp QR Code" width={300} height={300} />
             ) : (
-              <p>{waStatus.error ? '❌ ' + waStatus.error : '⏳ En attente de la génération du QR code…'}</p>
+              <p>{waStatus.error ? '❌ ' + waStatus.error : waStatus.connecting || startingWhatsApp ? '⏳ Ouverture de Chrome et connexion à WhatsApp… Cette étape peut prendre quelques instants.' : '⏳ En attente de la génération du QR code…'}</p>
             )}
             <button type="button" className="wa-secondary-button" onClick={() => setShowQrModal(false)}>Fermer</button>
           </div>
