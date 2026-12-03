@@ -33,12 +33,22 @@ export async function POST(request:NextRequest){
   const name=typeof body.name==='string'?body.name.trim().slice(0,160):''
   const message=typeof body.message==='string'?body.message.trim().slice(0,1000):''
   const listId=Number(body.listId),deviceId=String(body.deviceId??'')
-  if(!name||!message||!Number.isSafeInteger(listId)||listId<1||!/^[0-9a-f-]{36}$/i.test(deviceId))return bad('Nom, message, liste et appareil sont obligatoires.')
+  if((auth.isAdmin&&(!name||!/^[0-9a-f-]{36}$/i.test(deviceId)))||!message||!Number.isSafeInteger(listId)||listId<1)return bad('Message et liste obligatoires. L’administrateur doit aussi renseigner le nom et le téléphone.')
   const client=await db.connect()
   try{
     await client.query('BEGIN')
-    const device=await client.query(`SELECT id FROM sms_devices WHERE id=$1 AND user_id=$2 AND status='active' AND token_expires_at>now()`,[deviceId,auth.user.id])
-    if(!device.rowCount)throw new Error('Appareil actif introuvable.')
+    const device=auth.isAdmin
+      ? await client.query(`SELECT id FROM sms_devices WHERE id=$1 AND user_id=$2 AND status='active' AND token_expires_at>now()`,[deviceId,auth.user.id])
+      : await client.query(
+          `SELECT d.id FROM sms_devices d
+             JOIN user_profiles owner ON owner.id=d.user_id
+             LEFT JOIN roles role ON role.id=owner.role_id
+            WHERE d.status='active' AND d.token_expires_at>now()
+              AND (owner.role_id=1 OR lower(trim(coalesce(role.nom,''))) IN ('manager','gestionnaire'))
+            ORDER BY d.last_seen_at DESC NULLS LAST,d.created_at DESC LIMIT 1`,
+        )
+    if(!device.rowCount)throw new Error('Aucun téléphone Android actif associé par un administrateur.')
+    const sharedDeviceId=String(device.rows[0].id)
     const list=await client.query(
       `SELECT l.id FROM listes l WHERE l.id=$1 AND (
         $2::boolean OR l.created_by=$3 OR EXISTS(
@@ -48,8 +58,8 @@ export async function POST(request:NextRequest){
     )
     if(!list.rowCount)throw new Error('Liste introuvable ou accès refusé.')
     const campaign=await client.query(
-      `INSERT INTO sms_campaigns(user_id,device_id,name,message,status)
-       VALUES($1,$2,$3,$4,'draft') RETURNING id`,[auth.user.id,deviceId,name,message],
+      `INSERT INTO sms_campaigns(user_id,device_id,name,message,status,started_at)
+       VALUES($1,$2,$3,$4,$5,CASE WHEN $5='sending' THEN now() ELSE NULL END) RETURNING id`,[auth.user.id,sharedDeviceId,name||`Envoi SMS ${new Date().toISOString()}`,message,auth.isAdmin?'draft':'sending'],
     )
     const inserted=await client.query(
       `INSERT INTO sms_campaign_recipients(campaign_id,contact_id,phone_e164)
@@ -75,8 +85,8 @@ export async function POST(request:NextRequest){
     )
     await client.query('UPDATE sms_campaigns SET total_count=$2,updated_at=now() WHERE id=$1',[campaign.rows[0].id,inserted.rowCount??0])
     await client.query('COMMIT')
-    return NextResponse.json({success:true,campaignId:Number(campaign.rows[0].id),eligible:inserted.rowCount??0,excludedWithoutConsent:Number(skipped.rows[0]?.count??0)},{status:201})
-  }catch(error){await client.query('ROLLBACK');const message=error instanceof Error?error.message:'';const safe=['Appareil actif introuvable.','Liste introuvable ou accès refusé.','Aucun destinataire avec numéro E.164 et consentement SMS actif.'];console.error('[sms/campaigns] create failed:',error);return bad(safe.includes(message)?message:'Création de la campagne impossible.',safe.includes(message)?400:500)}
+    return NextResponse.json({success:true,campaignId:Number(campaign.rows[0].id),status:auth.isAdmin?'draft':'sending',eligible:inserted.rowCount??0,excludedWithoutConsent:Number(skipped.rows[0]?.count??0)},{status:201})
+  }catch(error){await client.query('ROLLBACK');const message=error instanceof Error?error.message:'';const safe=['Aucun téléphone Android actif associé par un administrateur.','Liste introuvable ou accès refusé.','Aucun destinataire avec numéro E.164 et consentement SMS actif.'];console.error('[sms/campaigns] create failed:',error);return bad(safe.includes(message)?message:'Création de la campagne impossible.',safe.includes(message)?400:500)}
   finally{client.release()}
 }
 export async function PATCH(request:NextRequest){
