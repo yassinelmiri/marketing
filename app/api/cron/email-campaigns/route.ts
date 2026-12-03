@@ -99,6 +99,10 @@ export async function GET(request:NextRequest){
       const senderById=new Map(smtp.rows.map((row)=>[Number(row.id),row]))
       const concurrency=Math.min(10,Math.max(1,Number(process.env.EMAIL_WORKER_CONCURRENCY)||5))
       for(let offset=0;offset<batch.length;offset+=concurrency){
+        // Pause takes effect between small send chunks. Messages already in flight
+        // may finish, but the worker must not start another chunk after a pause.
+        const liveCampaign=await db.query('SELECT status FROM email_campaigns WHERE id=$1',[campaignId])
+        if(liveCampaign.rows[0]?.status!=='sending')break
         const chunk=batch.slice(offset,offset+concurrency)
         const results=await Promise.all(chunk.map(async(row,chunkIndex)=>{
           const email=String(row.email??'').trim().toLowerCase()
@@ -153,6 +157,16 @@ export async function GET(request:NextRequest){
           )
         }
         await db.query("UPDATE email_campaigns SET worker_locked_at=now(),updated_at=now() WHERE id=$1 AND status='sending'",[campaignId])
+      }
+      // If the campaign was paused while a chunk was in flight, release every
+      // recipient not actually sent so Resume can safely pick them up again.
+      const liveStatus=await db.query('SELECT status FROM email_campaigns WHERE id=$1',[campaignId])
+      if(liveStatus.rows[0]?.status==='paused'){
+        await db.query(
+          `UPDATE email_campaign_recipients SET status='pending',claimed_at=NULL
+            WHERE campaign_id=$1 AND status='processing'`,
+          [campaignId],
+        )
       }
       const aggregate=await db.query(
         `SELECT count(*) FILTER(WHERE status='sent')::int AS sent,
