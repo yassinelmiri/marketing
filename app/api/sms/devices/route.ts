@@ -33,6 +33,7 @@ export async function GET(){
 export async function POST(request:NextRequest){
   const origin=sameOriginError(request);if(origin)return origin
   const auth=await authorize();if('response'in auth)return auth.response
+  if(!auth.isAdmin)return bad('La gestion des appareils SMS est réservée aux administrateurs.',403)
   let body:Record<string,unknown>;try{body=await request.json()}catch{return bad('Requête invalide.')}
   if(body.action!=='pairing-code')return bad('Action inconnue.')
   const code=randomBytes(24).toString('base64url')
@@ -45,6 +46,7 @@ export async function POST(request:NextRequest){
 export async function PATCH(request:NextRequest){
   const origin=sameOriginError(request);if(origin)return origin
   const auth=await authorize();if('response'in auth)return auth.response
+  if(!auth.isAdmin)return bad('La gestion des appareils SMS est réservée aux administrateurs.',403)
   let body:Record<string,unknown>;try{body=await request.json()}catch{return bad('Requête invalide.')}
   const id=String(body.deviceId??'')
   if(!/^[0-9a-f-]{36}$/i.test(id))return bad('Identifiant appareil invalide.')
