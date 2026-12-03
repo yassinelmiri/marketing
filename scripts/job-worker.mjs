@@ -219,7 +219,12 @@ async function runProspectionSearch(job) {
       if (pageResult.total !== null) total = pageResult.total
       if (pageResult.totalPages !== null) totalPages = pageResult.totalPages
       // Stop only when the upstream page itself is short. Local filters can reduce records.
-      if (pageResult.rawCount < batch[index].requestedSize || (pagination === 'none' && !pageResult.paginationSupported)) {
+      const knownTotalPages = pageResult.totalPages
+        ?? (pageResult.total !== null ? Math.ceil(pageResult.total / pageSize) : null)
+      const isLastKnownPage = knownTotalPages !== null && batch[index].page >= knownTotalPages
+      if (pageResult.rawCount === 0
+        || (pageResult.rawCount < batch[index].requestedSize && isLastKnownPage)
+        || (pagination === 'none' && !pageResult.paginationSupported)) {
         stopAfterBatch = true
       }
     }
