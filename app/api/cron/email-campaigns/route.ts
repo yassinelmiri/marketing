@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import nodemailer from 'nodemailer'
 import { db } from '@/lib/db'
-import { decryptSmtpPassword } from '@/lib/supabase/smtp-crypto'
+import { decryptSmtpPassword } from '@/lib/email/smtp-crypto'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
