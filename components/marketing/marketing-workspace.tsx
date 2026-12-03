@@ -251,6 +251,21 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     })
   }, [currentUser, isAdmin])
 
+  const visibleNavGroups = useMemo(() => {
+    const groups: { section: string; items: typeof visibleNav }[] = []
+
+    for (const item of visibleNav) {
+      let group = groups.find((entry) => entry.section === item.section)
+      if (!group) {
+        group = { section: item.section, items: [] }
+        groups.push(group)
+      }
+      group.items.push(item)
+    }
+
+    return groups
+  }, [visibleNav])
+
   // Si l'utilisateur n'a plus accès à une page, revenir au dashboard.
   useEffect(() => {
     if (!currentUser) return
@@ -504,27 +519,32 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
           className="workspace-nav"
           aria-label="Navigation principale"
         >
-          {visibleNav.map((item) => {
-            const Icon = item.icon
-            const active = activeView === item.key
+          {visibleNavGroups.map((group) => (
+            <div className="workspace-nav-group" key={group.section}>
+              <div className="workspace-nav-heading">{group.section}</div>
+              {group.items.map((item) => {
+                const Icon = item.icon
+                const active = activeView === item.key
 
-            return (
-              <button
-                key={item.key}
-                type="button"
-                className={`workspace-nav-item${active ? ' is-active' : ''}`}
-                onClick={() => {
-                  setActiveView(item.key)
-                  setVisitedViews((current) => current.includes(item.key) ? current : [...current, item.key])
-                  setMobileNavOpen(false)
-                }}
-                aria-current={active ? 'page' : undefined}
-              >
-                <Icon aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            )
-          })}
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`workspace-nav-item${active ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setActiveView(item.key)
+                      setVisitedViews((current) => current.includes(item.key) ? current : [...current, item.key])
+                      setMobileNavOpen(false)
+                    }}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    <Icon aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="workspace-sidebar-footer">
