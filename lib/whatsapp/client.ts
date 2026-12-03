@@ -16,6 +16,7 @@ type WhatsAppRuntime = {
   error: string | null
   logs: WhatsAppDiagnostic[]
   initialization?: Promise<Client>
+  cancelled?: boolean
 }
 
 const globalForWhatsApp = globalThis as typeof globalThis & {
@@ -139,6 +140,27 @@ export function isWhatsAppServerless() {
   return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME)
 }
 
+export async function stopWhatsAppClient(userId: number) {
+  const runtime = runtimeFor(userId)
+  runtime.cancelled = true
+  const client = runtime.client
+  runtime.client = undefined
+  runtime.ready = false
+  runtime.qrDataUrl = null
+  runtime.error = null
+
+  if (client) {
+    await client.destroy().catch((error) => {
+      addLog(userId, 'warn', 'Arrêt du navigateur WhatsApp: ' + String(error))
+    })
+  }
+
+  runtime.initialization = undefined
+  await saveConnectionState(userId, { status: 'disconnected', last_error: null })
+  addLog(userId, 'info', 'Connexion WhatsApp arrêtée à la demande de l’utilisateur.')
+  return getWhatsAppStatus(userId)
+}
+
 export function getWhatsAppStatus(userId: number) {
   const runtime = runtimeFor(userId)
   return {
@@ -181,6 +203,7 @@ export async function getWhatsAppClient(userId: number): Promise<Client> {
   if (runtime.client) return runtime.client
   if (runtime.initialization) return runtime.initialization
 
+  runtime.cancelled = false
   runtime.initialization = (async () => {
     addLog(userId, 'info', 'Initialisation de la session WhatsApp personnelle.')
     runtime.error = null
@@ -251,6 +274,10 @@ export async function getWhatsAppClient(userId: number): Promise<Client> {
 
     try {
       await client.initialize()
+      if (runtime.cancelled) {
+        await client.destroy().catch(() => undefined)
+        if (runtime.client === client) runtime.client = undefined
+      }
       return client
     } catch (error) {
       runtime.client = undefined
