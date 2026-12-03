@@ -390,22 +390,35 @@ export function DashboardView({
             <p className="kpi-system-note">{healthLoading ? 'Vérification en cours…' : 'Historique conservé pendant cette session du Dashboard (30 dernières mesures). La mesure correspond au temps de réponse serveur, pas aux Core Web Vitals.'}</p>
           </article>
           <article className="kpi-system-card kpi-system-database">
-            <div className="kpi-panel-title"><div><strong>Base de données</strong><span>Occupation réelle de l’espace PostgreSQL</span></div><UsersRound /></div>
-            <div className="kpi-db-gauge-row">
-              <div className="kpi-db-gauge" style={{ '--db-usage': `${systemHealth.database?.usagePercent ?? 0}%` } as CSSProperties}>
-                <div className="kpi-db-gauge-inner">
-                  <strong>{systemHealth.database?.usagePercent != null ? `${systemHealth.database.usagePercent}%` : '—'}</strong>
-                  <span>utilisé</span>
+            <div className="kpi-panel-title"><div><strong>Stockage du serveur & base de données</strong><span>Mesures réelles du disque et de PostgreSQL</span></div><UsersRound /></div>
+            {systemHealth.database?.serverDisk ? <>
+              <div className="kpi-db-gauge-row">
+                <div className="kpi-db-gauge" style={{ '--db-usage': `${systemHealth.database.serverDisk.usagePercent ?? 0}%` } as CSSProperties}>
+                  <div className="kpi-db-gauge-inner">
+                    <strong>{systemHealth.database.serverDisk.usagePercent ?? '—'}{systemHealth.database.serverDisk.usagePercent != null ? '%' : ''}</strong>
+                    <span>disque utilisé</span>
+                  </div>
+                </div>
+                <div className="kpi-db-size">
+                  <strong>{(systemHealth.database.serverDisk.availableBytes / 1024 ** 3).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} <small>GB</small></strong>
+                  <span>disponibles sur {(systemHealth.database.serverDisk.totalBytes / 1024 ** 3).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} GB</span>
                 </div>
               </div>
-              <div className="kpi-db-size">
-                <strong>{systemHealth.database?.sizeBytes != null ? (systemHealth.database.sizeBytes / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—'} <small>MB</small></strong>
-                <span>sur {systemHealth.database?.limitBytes != null ? (systemHealth.database.limitBytes / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' MB' : 'capacité non configurée'}</span>
+              <div className="kpi-db-progress"><i style={{ width: `${systemHealth.database.serverDisk.usagePercent ?? 0}%` }} /></div>
+              <div className="kpi-db-capacity-labels">
+                <span>Utilisé : {(systemHealth.database.serverDisk.usedBytes / 1024 ** 3).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} GB</span>
+                <span>Libre : {(systemHealth.database.serverDisk.availableBytes / 1024 ** 3).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} GB</span>
               </div>
+            </> : <p className="kpi-system-note">Mesure du stockage serveur indisponible.</p>}
+            <div className="kpi-db-capacity-labels" style={{ marginTop: 16 }}>
+              <strong>Base connectée : {systemHealth.database?.name ?? '—'}</strong>
+              <strong>{systemHealth.database?.sizeBytes != null ? (systemHealth.database.sizeBytes / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' MB' : '—'}</strong>
             </div>
-            <div className="kpi-db-progress"><i style={{ width: `${systemHealth.database?.usagePercent ?? 0}%` }} /></div>
-            <div className="kpi-db-capacity-labels"><span>{systemHealth.database?.usagePercent == null ? 'Taille réelle' : '0%'}</span><span>{systemHealth.database?.usagePercent == null ? 'Limite non configurée' : '100% — base pleine'}</span></div>
-            <p className="kpi-system-note">{systemHealth.database?.usagePercent == null ? `${(systemHealth.database?.sizeBytes ?? 0) > 0 ? (systemHealth.database!.sizeBytes! / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' MB réellement utilisés. Configurez DATABASE_SIZE_LIMIT_MB (ou SUPABASE_DB_SIZE_LIMIT_MB) pour afficher le pourcentage.' : 'Mesure de la taille PostgreSQL en cours…'}` : `${systemHealth.database.totalRows.toLocaleString('fr-FR')} lignes au total dans les tables surveillées.`}</p>
+            <p className="kpi-system-note">Taille réelle de chaque base PostgreSQL :</p>
+            <div className="kpi-db-capacity-labels" style={{ display: 'grid', gap: 6 }}>
+              {(systemHealth.database?.databases ?? []).map((database) => <span key={database.name}>{database.name} — {(database.sizeBytes / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} MB</span>)}
+            </div>
+            <p className="kpi-system-note">{healthLoading ? 'Actualisation des mesures…' : systemHealth.database?.checkedAt ? `Dernière vérification : ${new Date(systemHealth.database.checkedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}. Espace libre calculé sur le système de fichiers /.` : 'En attente des mesures du serveur.'}</p>
           </article>
         </section>}
     </section>
