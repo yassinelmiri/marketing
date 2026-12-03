@@ -8,8 +8,8 @@
       <stop offset="1" stop-color="#ed4d16"/>
     </linearGradient>
     <linearGradient id="navy" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#142e55"/>
-      <stop offset="1" stop-color="#071a37"/>
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffffff"/>
     </linearGradient>
   </defs>
   <g transform="translate(0 4)">
@@ -21,7 +21,7 @@
     <g transform="translate(220 255)">
       <path d="M12 62 94 10q20-13 34 8l49 76q14 22-9 37l-80 52q-19 12-32-8L5 98q-12-20 7-36Z" fill="url(#navy)"/>
       <path d="m94 52 54 43-52 34-27-39Z" fill="#ff9410"/>
-      <path d="m42 151 35 58q10 17-8 28l-16 10q-16 9-27-8L0 183Z" fill="#0a1e3e"/>
+      <path d="m42 151 35 58q10 17-8 28l-16 10q-16 9-27-8L0 183Z" fill="#ffffff"/>
       <path d="M16 14 2-9M-24 42l-29-7M-7-18l-4-29" stroke="url(#orange)" stroke-width="16" stroke-linecap="round"/>
     </g>
   </g>
