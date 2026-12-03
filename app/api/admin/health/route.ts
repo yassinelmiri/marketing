@@ -7,7 +7,6 @@ import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const ADMIN_ROLE_ID = 1
 const TABLES = [
   'user_profiles', 'user_sessions', 'roles', 'permissions', 'role_permissions', 'user_permissions',
   'contacts', 'listes', 'liste_contacts', 'campagnes', 'campagne_listes', 'campagne_membres', 'commentaires', 'type_campagnes',
