@@ -24,9 +24,11 @@ export async function GET(){
       ?await db.query('SELECT id,nom,description,cible,note,ajoute_par_nom,date_creation,date_modification,created_by FROM listes ORDER BY date_creation DESC,id DESC')
       :await db.query(
         `SELECT DISTINCT l.id,l.nom,l.description,l.cible,l.note,l.ajoute_par_nom,l.date_creation,l.date_modification,l.created_by
-         FROM listes l JOIN campagne_listes cl ON cl.liste_id=l.id
-         JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
-         WHERE cm.user_id=$1 ORDER BY l.date_creation DESC,l.id DESC`,[auth.user.id],
+         FROM listes l
+         JOIN campagne_listes cl ON cl.liste_id=l.id
+         JOIN campagnes c ON c.id=cl.campagne_id
+         LEFT JOIN campagne_membres cm ON cm.campagne_id=c.id AND cm.user_id=$1
+         WHERE c.user_id=$1 OR cm.user_id=$1 ORDER BY l.date_creation DESC,l.id DESC`,[auth.user.id],
       )
     return NextResponse.json({listes:result.rows},{headers:{'Cache-Control':'no-store'}})
   }catch(error){console.error('[lists] GET failed:',error);return bad('Impossible de charger les listes.',500)}
