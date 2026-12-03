@@ -282,6 +282,10 @@ export async function getWhatsAppClient(userId: number): Promise<Client> {
     } catch (error) {
       runtime.client = undefined
       runtime.ready = false
+      if (runtime.cancelled) {
+        addLog(userId, 'info', 'Initialisation annulée à la demande de l’utilisateur.')
+        return client
+      }
       runtime.error = error instanceof Error ? error.message : String(error)
       addLog(userId, 'error', 'Initialisation WhatsApp échouée: ' + runtime.error)
       await saveConnectionState(userId, { status: 'error', last_error: runtime.error }).catch(() => undefined)
