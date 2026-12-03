@@ -1,0 +1,144 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { db } from '@/lib/db'
+import { getCurrentUser, hasPermission } from '@/lib/auth'
+import { sameOriginError } from '@/lib/api/request-security'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+async function authorize() {
+  const user = await getCurrentUser()
+  if (!user) return { response: NextResponse.json({ error: 'Connexion requise.' }, { status: 401 }) } as const
+  if (!(await hasPermission(user, 'campagne.read'))) {
+    return { response: NextResponse.json({ error: 'Accès aux campagnes refusé.' }, { status: 403 }) } as const
+  }
+  return { user } as const
+}
+
+function validId(value: unknown) {
+  const id = Number(value)
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
+export async function GET() {
+  const access = await authorize()
+  if ('response' in access) return access.response
+  try {
+    const [campaigns, comments, lists, campaignLists, types, campaignMembers] = await Promise.all([
+      db.query('SELECT id,type_campagne_id,user_id,titre,cible,note,status,date_creation,date_modification FROM campagnes ORDER BY date_modification DESC,id DESC'),
+      db.query('SELECT id,campagne_id,user_id,contenu,date_creation FROM commentaires ORDER BY date_creation,id'),
+      db.query('SELECT id,nom,description,cible,note,ajoute_par_nom,date_creation,date_modification,created_by FROM listes ORDER BY date_creation DESC,id DESC'),
+      db.query('SELECT id,campagne_id,liste_id,date_ajout FROM campagne_listes ORDER BY id'),
+      db.query('SELECT id,nom,code,description,icone,actif,date_creation,created_by FROM type_campagnes WHERE actif=true ORDER BY nom,id'),
+      db.query('SELECT id,campagne_id,user_id FROM campagne_membres ORDER BY id'),
+    ])
+    return NextResponse.json({
+      campagnes: campaigns.rows,
+      commentaires: comments.rows,
+      listes: lists.rows,
+      campagneListes: campaignLists.rows,
+      typesCampagnes: types.rows,
+      campagneMembres: campaignMembers.rows,
+    }, { headers: { 'Cache-Control': 'no-store' } })
+  } catch (error) {
+    console.error('[workspace/marketing] GET failed:', error)
+    return NextResponse.json({ error: 'Impossible de charger les données marketing.' }, { status: 500 })
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const originError = sameOriginError(request, { missing: 'En-tête Origin manquant.', forbidden: 'Origine non autorisée.' })
+  if (originError) return originError
+  const access = await authorize()
+  if ('response' in access) return access.response
+
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch {
+    return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
+  }
+  const action = typeof body.action === 'string' ? body.action : ''
+
+  try {
+    if (action === 'create') {
+      const titre = typeof body.titre === 'string' ? body.titre.trim().slice(0, 200) : ''
+      if (!titre) return NextResponse.json({ error: 'Le titre est obligatoire.' }, { status: 400 })
+      const typeId = validId(body.type_campagne_id)
+      const result = await db.query(
+        `INSERT INTO campagnes (type_campagne_id,user_id,titre,cible,note,status)
+         VALUES ($1,$2,$3,$4,$5,$6)
+         RETURNING id,type_campagne_id,user_id,titre,cible,note,status,date_creation,date_modification`,
+        [typeId, access.user.id, titre, typeof body.cible === 'string' ? body.cible : '', typeof body.note === 'string' ? body.note : '', typeof body.status === 'string' ? body.status : 'brouillon'],
+      )
+      return NextResponse.json({ campagne: result.rows[0] }, { status: 201 })
+    }
+
+    if (action === 'update') {
+      const id = validId(body.id)
+      if (!id) return NextResponse.json({ error: 'Identifiant de campagne invalide.' }, { status: 400 })
+      const titre = typeof body.titre === 'string' ? body.titre.trim().slice(0, 200) : ''
+      if (!titre) return NextResponse.json({ error: 'Le titre est obligatoire.' }, { status: 400 })
+      const result = await db.query(
+        `UPDATE campagnes SET type_campagne_id=$2,titre=$3,cible=$4,note=$5,status=$6,date_modification=now()
+          WHERE id=$1 RETURNING id`,
+        [id, validId(body.type_campagne_id), titre, typeof body.cible === 'string' ? body.cible : '', typeof body.note === 'string' ? body.note : '', typeof body.status === 'string' ? body.status : 'brouillon'],
+      )
+      if (!result.rowCount) return NextResponse.json({ error: 'Campagne introuvable.' }, { status: 404 })
+      return NextResponse.json({ success: true })
+    }
+
+    if (action === 'delete') {
+      const id = validId(body.id)
+      if (!id) return NextResponse.json({ error: 'Identifiant de campagne invalide.' }, { status: 400 })
+      const result = await db.query('DELETE FROM campagnes WHERE id=$1', [id])
+      if (!result.rowCount) return NextResponse.json({ error: 'Campagne introuvable.' }, { status: 404 })
+      return NextResponse.json({ success: true })
+    }
+
+    if (action === 'set-campaign-lists' || action === 'set-list-campaigns' || action === 'set-campaign-members') {
+      const campaignId = validId(body.campagneId)
+      const listId = validId(body.listeId)
+      if (action !== 'set-list-campaigns' && !campaignId) return NextResponse.json({ error: 'Identifiant de campagne invalide.' }, { status: 400 })
+      if (action === 'set-list-campaigns' && !listId) return NextResponse.json({ error: 'Identifiant de liste invalide.' }, { status: 400 })
+      const raw = action === 'set-list-campaigns' ? body.campagneIds : action === 'set-campaign-members' ? body.userIds : body.listeIds
+      if (!Array.isArray(raw)) return NextResponse.json({ error: 'Liste d’identifiants invalide.' }, { status: 400 })
+      const ids = [...new Set(raw.map(validId).filter((value): value is number => value !== null))]
+      const client = await db.connect()
+      try {
+        await client.query('BEGIN')
+        if (action === 'set-campaign-members') {
+          await client.query('DELETE FROM campagne_membres WHERE campagne_id=$1', [campaignId])
+          for (const userId of ids) await client.query('INSERT INTO campagne_membres (campagne_id,user_id) VALUES ($1,$2)', [campaignId,userId])
+        } else if (action === 'set-list-campaigns') {
+          await client.query('DELETE FROM campagne_listes WHERE liste_id=$1', [listId])
+          for (const id of ids) await client.query('INSERT INTO campagne_listes (campagne_id,liste_id) VALUES ($1,$2)', [id,listId])
+        } else {
+          await client.query('DELETE FROM campagne_listes WHERE campagne_id=$1', [campaignId])
+          for (const id of ids) await client.query('INSERT INTO campagne_listes (campagne_id,liste_id) VALUES ($1,$2)', [campaignId,id])
+        }
+        await client.query('COMMIT')
+      } catch (error) {
+        await client.query('ROLLBACK')
+        throw error
+      } finally {
+        client.release()
+      }
+      return NextResponse.json({ success: true })
+    }
+
+    if (action === 'add-comment') {
+      const campagneId = validId(body.campagneId)
+      const contenu = typeof body.contenu === 'string' ? body.contenu.trim().slice(0, 10000) : ''
+      if (!campagneId || !contenu) return NextResponse.json({ error: 'Campagne et commentaire obligatoires.' }, { status: 400 })
+      const result = await db.query(
+        'INSERT INTO commentaires (campagne_id,user_id,contenu) VALUES ($1,$2,$3) RETURNING id,campagne_id,user_id,contenu,date_creation',
+        [campagneId, access.user.id, contenu],
+      )
+      return NextResponse.json({ commentaire: result.rows[0] }, { status: 201 })
+    }
+
+    return NextResponse.json({ error: 'Action inconnue.' }, { status: 400 })
+  } catch (error) {
+    console.error('[workspace/marketing] POST failed:', error)
+    return NextResponse.json({ error: 'Opération impossible. Vérifiez les données et les autorisations.' }, { status: 500 })
+  }
+}
