@@ -2,64 +2,126 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 
-export const runtime='nodejs'
-export const dynamic='force-dynamic'
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
-const ADMIN_ROLE_ID=1
-const TABLES=[
-  'user_profiles','user_sessions','roles','permissions','role_permissions','user_permissions',
-  'contacts','listes','liste_contacts','campagnes','campagne_listes','campagne_membres','commentaires','type_campagnes',
-  'tasks','task_assignments','notifications','activity_logs','background_jobs',
-  'smtp_accounts','email_templates','email_campaigns','email_campaign_recipients','email_campaign_events',
-  'email_unsubscribe_tokens','email_unsubscribes','prospection_api_config','prospection_leads',
-  'whatsapp_campaigns','whatsapp_campaign_recipients','whatsapp_connections',
+const ADMIN_ROLE_ID = 1
+const TABLES = [
+  'user_profiles', 'user_sessions', 'roles', 'permissions', 'role_permissions', 'user_permissions',
+  'contacts', 'listes', 'liste_contacts', 'campagnes', 'campagne_listes', 'campagne_membres', 'commentaires', 'type_campagnes',
+  'tasks', 'task_assignments', 'notifications', 'activity_logs', 'background_jobs',
+  'smtp_accounts', 'email_templates', 'email_campaigns', 'email_campaign_recipients', 'email_campaign_events',
+  'email_unsubscribe_tokens', 'email_unsubscribes', 'prospection_api_config', 'prospection_leads',
+  'whatsapp_campaigns', 'whatsapp_campaign_recipients', 'whatsapp_connections',
 ] as const
-type Alert={level:'warning'|'error';title:string;detail:string}
 
-async function saveAlerts(userId:number,alerts:Alert[]){
-  if(!alerts.length)return
-  const since=new Date(Date.now()-6*60*60*1000)
-  for(const alert of alerts){
-    const existing=await db.query(
-      "SELECT 1 FROM notifications WHERE user_id=$1 AND type='system_alert' AND title=$2 AND created_at >= $3 LIMIT 1",
-      [userId,alert.title,since],
-    )
-    if(!existing.rowCount)await db.query(
-      "INSERT INTO notifications (user_id,type,title,body) VALUES ($1,'system_alert',$2,$3)",
-      [userId,alert.title,alert.detail],
-    )
+type Alert = { level: 'warning' | 'error'; title: string; detail: string }
+
+async function saveAlerts(userId: number, alerts: Alert[]) {
+  if (!alerts.length) return
+  const since = new Date(Date.now() - 6 * 60 * 60 * 1000)
+  for (const alert of alerts) {
+    try {
+      const existing = await db.query(
+        "SELECT 1 FROM notifications WHERE user_id=$1 AND type='system_alert' AND title=$2 AND created_at >= $3 LIMIT 1",
+        [userId, alert.title, since],
+      )
+      if (!existing.rowCount) {
+        await db.query(
+          "INSERT INTO notifications (user_id,type,title,body) VALUES ($1,'system_alert',$2,$3)",
+          [userId, alert.title, alert.detail],
+        )
+      }
+    } catch (error) {
+      // Monitoring must remain available even if the optional notification table is absent.
+      console.warn('[admin/health] Could not persist a system alert:', error)
+      return
+    }
   }
 }
 
-export async function GET(){
-  const user=await getCurrentUser()
-  if(!user)return NextResponse.json({error:'Connexion requise.'},{status:401})
-  if(Number(user.role_id)!==ADMIN_ROLE_ID)return NextResponse.json({error:'Accès administrateur requis.'},{status:403})
-  try{
-    const tables=await Promise.all(TABLES.map(async(name)=>{
-      const result=await db.query(
-        'SELECT count(*)::bigint AS rows FROM public.'+name,
-      )
-      return {name,rows:Number(result.rows[0]?.rows??0),available:true}
+export async function GET() {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
+  if (Number(user.role_id) !== ADMIN_ROLE_ID) {
+    return NextResponse.json({ error: 'Accès administrateur requis.' }, { status: 403 })
+  }
+
+  try {
+    // The database size query is independent from table-by-table diagnostics.
+    const sizeResult = await db.query(
+      'SELECT pg_database_size(current_database())::bigint AS bytes, current_database() AS name',
+    )
+    const sizeBytes = Number(sizeResult.rows[0]?.bytes ?? 0)
+    const databaseName = String(sizeResult.rows[0]?.name ?? '')
+    const configuredLimitMb = Number(
+      process.env.DATABASE_SIZE_LIMIT_MB || process.env.SUPABASE_DB_SIZE_LIMIT_MB || 0,
+    )
+    const limitBytes = Number.isFinite(configuredLimitMb) && configuredLimitMb > 0
+      ? configuredLimitMb * 1024 * 1024
+      : null
+    const usagePercent = limitBytes
+      ? Math.min(100, Math.max(0, Math.round((sizeBytes / limitBytes) * 100)))
+      : null
+
+    // A missing optional table should not hide the real database size.
+    const tables = await Promise.all(TABLES.map(async (name) => {
+      try {
+        const result = await db.query('SELECT count(*)::bigint AS rows FROM public.' + name)
+        return { name, rows: Number(result.rows[0]?.rows ?? 0), available: true }
+      } catch (error) {
+        console.warn('[admin/health] Table diagnostic unavailable:', name, error)
+        return { name, rows: null, available: false }
+      }
     }))
-    const totalRows=tables.reduce((sum,item)=>sum+item.rows,0)
-    const size=await db.query('SELECT pg_database_size(current_database())::bigint AS bytes')
-    const sizeBytes=Number(size.rows[0]?.bytes??0)
-    const configuredLimitMb=Number(process.env.DATABASE_SIZE_LIMIT_MB||0)
-    const limitBytes=configuredLimitMb>0?configuredLimitMb*1024*1024:null
-    const usagePercent=limitBytes?Math.min(100,Math.max(0,Math.round(sizeBytes/limitBytes*100))):null
-    const alerts:Alert[]=[]
-    const critical=['contacts','campagnes','user_profiles','notifications']
-    const missing=critical.filter((name)=>!tables.some((table)=>table.name===name&&table.available))
-    if(missing.length)alerts.push({level:'error',title:'Tables principales indisponibles',detail:'Tables PostgreSQL manquantes : '+missing.join(', ')})
-    if(limitBytes&&usagePercent!==null&&usagePercent>=85)alerts.push({level:'warning',title:'Espace de base de données élevé',detail:'Utilisation actuelle : '+usagePercent+'% de la limite configurée.'})
-    await saveAlerts(user.id,alerts)
+    const totalRows = tables.reduce((sum, item) => sum + (item.rows ?? 0), 0)
+    const unavailableTables = tables.filter((table) => !table.available).map((table) => table.name)
+    const alerts: Alert[] = []
+
+    const critical = ['contacts', 'campagnes', 'user_profiles', 'notifications']
+    const missingCritical = critical.filter((name) =>
+      tables.some((table) => table.name === name && !table.available),
+    )
+    if (missingCritical.length) {
+      alerts.push({
+        level: 'error',
+        title: 'Tables principales indisponibles',
+        detail: 'Tables PostgreSQL manquantes ou inaccessibles : ' + missingCritical.join(', '),
+      })
+    }
+    if (unavailableTables.length) {
+      alerts.push({
+        level: 'warning',
+        title: 'Diagnostic partiel des tables',
+        detail: unavailableTables.length + ' table(s) non disponibles pour le comptage.',
+      })
+    }
+    if (limitBytes && usagePercent !== null && usagePercent >= 85) {
+      alerts.push({
+        level: 'warning',
+        title: 'Espace de base de données élevé',
+        detail: 'Utilisation actuelle : ' + usagePercent + '% de la limite configurée.',
+      })
+    }
+
+    await saveAlerts(Number(user.id), alerts)
     return NextResponse.json({
-      database:{totalRows,sizeBytes,limitBytes,usagePercent,tables,checkedAt:new Date().toISOString()},
-      website:null,alerts,
-    },{headers:{'Cache-Control':'private, no-store, max-age=0'}})
-  }catch(error){
-    console.error('[admin/health] PostgreSQL check failed:',error)
-    return NextResponse.json({error:'Impossible de vérifier la base PostgreSQL locale.'},{status:503})
+      database: {
+        name: databaseName,
+        totalRows,
+        sizeBytes,
+        limitBytes,
+        usagePercent,
+        tables,
+        checkedAt: new Date().toISOString(),
+      },
+      website: null,
+      alerts,
+    }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
+  } catch (error) {
+    console.error('[admin/health] PostgreSQL check failed:', error)
+    return NextResponse.json({
+      error: 'Impossible de vérifier la taille de la base PostgreSQL locale.',
+    }, { status: 503 })
   }
 }
