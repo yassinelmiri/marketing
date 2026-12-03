@@ -73,6 +73,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   const [campagneMembres, setCampagneMembresState] = useState<{ id: number; campagne_id: number; user_id: number }[]>(initialData?.campagneMembres ?? [])
   const [teamRoles, setTeamRoles] = useState<Role[]>([])
   const [teamUsers, setTeamUsers] = useState<User[]>([])
+  const [onlineUserIds, setOnlineUserIds] = useState<number[]>([])
 
   // ============================================================
   // INITIALISATION
@@ -146,6 +147,26 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     void initializeAuth()
     return () => { active = false }
   }, [router])
+
+  // Présence en ligne : heartbeat toutes les 30 secondes, expiration après 90 secondes.
+  useEffect(() => {
+    if (!currentUser) return
+    let active = true
+    const sendHeartbeat = async () => {
+      try {
+        const response = await fetch('/api/workspace/presence', { method: 'POST', cache: 'no-store', credentials: 'same-origin' })
+        const data = await response.json().catch(() => ({}))
+        if (active && response.ok && Array.isArray(data.onlineUserIds)) {
+          setOnlineUserIds(data.onlineUserIds.map((id: unknown) => Number(id)).filter((id: number) => Number.isSafeInteger(id) && id > 0))
+        }
+      } catch (error) {
+        console.warn('[Workspace] Présence indisponible:', error)
+      }
+    }
+    void sendHeartbeat()
+    const interval = window.setInterval(() => { void sendHeartbeat() }, 30_000)
+    return () => { active = false; window.clearInterval(interval) }
+  }, [currentUser?.id])
 
   // ============================================================
   // DONNÉES MÉTIER — POSTGRESQL LOCAL
@@ -593,6 +614,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
               typesCampagnes={typesCampagnes}
               teamUsers={teamUsers}
               teamRoles={teamRoles}
+              onlineUserIds={onlineUserIds}
               stats={stats}
               campagnes={campagnes}
               campagneMembres={campagneMembres}
