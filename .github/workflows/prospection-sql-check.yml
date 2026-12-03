@@ -53,10 +53,17 @@ jobs:
           cache: npm
       - name: Install dependencies and reconcile lockfile
         run: npm install --ignore-scripts
+      - name: Validate worker JavaScript syntax
+        run: |
+          for file in scripts/*.mjs; do
+            node --check "$file"
+          done
       - name: Apply PostgreSQL 14 schema
         run: node scripts/apply-schema.mjs
       - name: Create bootstrap Admin
         run: node scripts/create-admin.mjs
+      - name: Validate database migrations
+        run: npm run db:migrate
       - name: TypeScript validation
         run: npm run typecheck
       - name: Production build
