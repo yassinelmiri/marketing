@@ -1,9 +1,84 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { db } from '@/lib/db'
 import { sameOriginError } from '@/lib/api/request-security'
 import { authorizeEmailAccess } from '@/lib/api/email-auth'
-export const runtime='nodejs'
-export async function GET(){const a=await authorizeEmailAccess();if('response'in a)return a.response;const {data,error}=await createAdminClient().from('email_templates').select('id,name,subject,html_content,created_at').order('created_at',{ascending:false});if(error){console.error('[email/templates] select failed:',error.message,error.code,error.details,error.hint);return NextResponse.json({error:'Chargement des templates impossible.',details:process.env.NODE_ENV==='development'?error.message:undefined},{status:500});}return NextResponse.json({templates:data??[]})}
-export async function POST(req:NextRequest){const origin=sameOriginError(req);if(origin)return origin;const a=await authorizeEmailAccess();if('response'in a)return a.response;if(!a.isAdmin)return NextResponse.json({error:'Seul un administrateur peut gérer les templates.'},{status:403});let b:any;try{b=await req.json()}catch{return NextResponse.json({error:'Requête invalide.'},{status:400})}const name=String(b.name??'').trim().slice(0,120),subject=String(b.subject??'').slice(0,250),html_content=String(b.html_content??'').slice(0,50000);if(!name)return NextResponse.json({error:'Le nom du template est obligatoire.'},{status:400});const {data,error}=await createAdminClient().from('email_templates').insert({name,subject,html_content,created_by:a.profile.id}).select('id,name,subject,html_content,created_at').single();if(error){console.error('[email/templates] insert failed:',error.message,error.code,error.details,error.hint);return NextResponse.json({error:'Création du template impossible.',details:process.env.NODE_ENV==='development'?error.message:undefined},{status:500});}return NextResponse.json({template:data},{status:201})}
-export async function PUT(req:NextRequest){const origin=sameOriginError(req);if(origin)return origin;const a=await authorizeEmailAccess();if('response'in a)return a.response;if(!a.isAdmin)return NextResponse.json({error:'Seul un administrateur peut gérer les templates.'},{status:403});try{const b=await req.json();const id=Number(b.id);const name=String(b.name??'').trim().slice(0,120),subject=String(b.subject??'').slice(0,250),html_content=String(b.html_content??'').slice(0,50000);if(!Number.isSafeInteger(id)||id<1||!name)return NextResponse.json({error:'Identifiant ou nom du template invalide.'},{status:400});const {data,error}=await createAdminClient().from('email_templates').update({name,subject,html_content}).eq('id',id).select('id,name,subject,html_content,created_at').maybeSingle();if(error){console.error('[email/templates] update failed:',error.message,error.code);return NextResponse.json({error:'Modification du template impossible.'},{status:500});}if(!data)return NextResponse.json({error:'Template introuvable.'},{status:404});return NextResponse.json({template:data});}catch{return NextResponse.json({error:'Requête invalide.'},{status:400})}}
-export async function DELETE(req:NextRequest){const origin=sameOriginError(req);if(origin)return origin;const a=await authorizeEmailAccess();if('response'in a)return a.response;if(!a.isAdmin)return NextResponse.json({error:'Seul un administrateur peut gérer les templates.'},{status:403});let b:any;try{b=await req.json()}catch{return NextResponse.json({error:'Requête invalide.'},{status:400})}const id=Number(b.id);if(!Number.isInteger(id)||id<1)return NextResponse.json({error:'Identifiant invalide.'},{status:400});const {error}=await createAdminClient().from('email_templates').delete().eq('id',id);if(error)return NextResponse.json({error:'Suppression impossible.'},{status:500});return NextResponse.json({success:true})}
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+export async function GET() {
+  const auth = await authorizeEmailAccess()
+  if ('response' in auth) return auth.response
+  try {
+    const result = await db.query('SELECT id,name,subject,html_content,created_at FROM email_templates ORDER BY created_at DESC,id DESC')
+    return NextResponse.json({ templates: result.rows }, { headers: { 'Cache-Control': 'no-store' } })
+  } catch (error) {
+    console.error('[email/templates] GET failed:', error)
+    return NextResponse.json({ error: 'Chargement des templates impossible.' }, { status: 500 })
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const origin = sameOriginError(request)
+  if (origin) return origin
+  const auth = await authorizeEmailAccess()
+  if ('response' in auth) return auth.response
+  if (!auth.isAdmin) return NextResponse.json({ error: 'Seul un administrateur peut gérer les templates.' }, { status: 403 })
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0,120) : ''
+  const subject = typeof body.subject === 'string' ? body.subject.slice(0,250) : ''
+  const html = typeof body.html_content === 'string' ? body.html_content.slice(0,50000) : ''
+  if (!name) return NextResponse.json({ error: 'Le nom du template est obligatoire.' }, { status: 400 })
+  try {
+    const result = await db.query(
+      'INSERT INTO email_templates (name,subject,html_content,content,created_by) VALUES ($1,$2,$3,$3,$4) RETURNING id,name,subject,html_content,created_at',
+      [name,subject,html,auth.profile.id],
+    )
+    return NextResponse.json({ template: result.rows[0] }, { status: 201 })
+  } catch (error) {
+    console.error('[email/templates] POST failed:', error)
+    return NextResponse.json({ error: 'Création du template impossible.' }, { status: 500 })
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  const origin = sameOriginError(request)
+  if (origin) return origin
+  const auth = await authorizeEmailAccess()
+  if ('response' in auth) return auth.response
+  if (!auth.isAdmin) return NextResponse.json({ error: 'Seul un administrateur peut gérer les templates.' }, { status: 403 })
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
+  const id = Number(body.id)
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0,120) : ''
+  const subject = typeof body.subject === 'string' ? body.subject.slice(0,250) : ''
+  const html = typeof body.html_content === 'string' ? body.html_content.slice(0,50000) : ''
+  if (!Number.isSafeInteger(id) || id < 1 || !name) return NextResponse.json({ error: 'Identifiant ou nom du template invalide.' }, { status: 400 })
+  try {
+    const result = await db.query(
+      'UPDATE email_templates SET name=$2,subject=$3,html_content=$4,content=$4,updated_at=now() WHERE id=$1 RETURNING id,name,subject,html_content,created_at',
+      [id,name,subject,html],
+    )
+    if (!result.rowCount) return NextResponse.json({ error: 'Template introuvable.' }, { status: 404 })
+    return NextResponse.json({ template: result.rows[0] })
+  } catch (error) {
+    console.error('[email/templates] PUT failed:', error)
+    return NextResponse.json({ error: 'Modification du template impossible.' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const origin = sameOriginError(request)
+  if (origin) return origin
+  const auth = await authorizeEmailAccess()
+  if ('response' in auth) return auth.response
+  if (!auth.isAdmin) return NextResponse.json({ error: 'Seul un administrateur peut gérer les templates.' }, { status: 403 })
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
+  const id = Number(body.id)
+  if (!Number.isSafeInteger(id) || id < 1) return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 })
+  const result = await db.query('DELETE FROM email_templates WHERE id=$1',[id])
+  if (!result.rowCount) return NextResponse.json({ error: 'Template introuvable.' }, { status: 404 })
+  return NextResponse.json({ success: true })
+}
