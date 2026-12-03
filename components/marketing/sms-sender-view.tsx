@@ -28,7 +28,7 @@ export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
   const [consentContactId,setConsentContactId]=useState('')
   const [consentSource,setConsentSource]=useState('')
   const [consentProof,setConsentProof]=useState('')
-  const [consentAction,setConsentAction]=useState<'grant'|'revoke'>('grant')
+  const [consentAction,setConsentAction]=useState<'grant'|'revoke'|'stop'>('grant')
 
   const refresh=useCallback(async()=>{
     const [d,c]=await Promise.all([fetch('/api/sms/devices',{cache:'no-store'}),fetch('/api/sms/campaigns',{cache:'no-store'})])
@@ -94,7 +94,7 @@ export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
     try{
       await api('/api/sms/consent',{contactId:Number(consentContactId),action:consentAction,source:consentSource,proof:consentProof})
       if(listId){const response=await fetch('/api/sms/consent?listId='+encodeURIComponent(listId),{cache:'no-store'});const data=await response.json().catch(()=>({}));if(response.ok)setConsentContacts(Array.isArray(data.contacts)?data.contacts:[])}
-      toast.success('Consentement mis à jour',consentAction==='grant'?'Le consentement est enregistré.':'Le contact est désinscrit et ajouté à la liste de suppression.')
+      toast.success('Consentement mis à jour',consentAction==='grant'?'Le consentement est enregistré.':consentAction==='stop'?'La demande STOP est enregistrée et le numéro est bloqué.':'Le contact est désinscrit et ajouté à la liste de suppression.')
       setConsentProof('')
     }catch(e){toast.error('Consentement refusé',e instanceof Error?e.message:'Erreur inconnue.')}
   }
@@ -119,7 +119,7 @@ export function SmsSenderView({listes,contactListCounts}:SmsSenderViewProps){
       <div className="form-grid">
         <label><span>Liste de contacts</span><select value={listId} onChange={e=>setListId(e.target.value)}><option value="">— Sélectionner une liste —</option>{listes.map(l=><option key={l.id} value={l.id}>{l.nom}</option>)}</select></label>
         <label><span>Contact</span><select value={consentContactId} onChange={e=>setConsentContactId(e.target.value)} disabled={!listId}><option value="">— Choisir un contact —</option>{consentContacts.map(c=><option key={c.id} value={c.id}>{[c.prenom,c.nom].filter(Boolean).join(' ')||'Contact #'+c.id} · {c.phone||'Sans numéro'} · {c.consent_status}</option>)}</select></label>
-        <label><span>Action</span><select value={consentAction} onChange={e=>setConsentAction(e.target.value as 'grant'|'revoke')}><option value="grant">Enregistrer le consentement</option><option value="revoke">Désinscrire / STOP</option></select></label>
+        <label><span>Action</span><select value={consentAction} onChange={e=>setConsentAction(e.target.value as 'grant'|'revoke')}><option value="grant">Enregistrer le consentement</option><option value="revoke">Désinscrire manuellement</option><option value="stop">STOP reçu</option></select></label>
         <label><span>Source</span><input value={consentSource} onChange={e=>setConsentSource(e.target.value)} placeholder="Formulaire, papier, appel…"/></label>
         <label className="form-grid-full"><span>Preuve du consentement / demande STOP</span><textarea rows={2} value={consentProof} onChange={e=>setConsentProof(e.target.value)} placeholder="Référence, URL, note ou preuve vérifiable…"/></label>
       </div>
