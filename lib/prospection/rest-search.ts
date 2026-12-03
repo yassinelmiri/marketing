@@ -157,6 +157,8 @@ export async function searchRestApi({ config, params, decryptSecret }: SearchRes
     pageSize,
     total,
     totalPages,
+    paginationSupported: paginationMode !== 'none',
+    source: 'rest',
     sample: first,
     paginationNote: totalPages ? null : 'Pagination fournie par défaut à l’API si elle la prend en charge.',
   }
