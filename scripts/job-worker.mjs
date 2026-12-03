@@ -195,6 +195,7 @@ async function importProspectionList(job) {
   const client = await pool.connect()
   let listId
   let created = 0
+  const createdIds = []
   try {
     await client.query('BEGIN')
     const list = await client.query(
@@ -212,7 +213,11 @@ async function importProspectionList(job) {
 
   for (let offset = 0; offset < rows.length; offset += 100) {
     const current = await pool.query('SELECT status FROM background_jobs WHERE id=$1',[job.id])
-    if (current.rows[0]?.status !== 'processing') return { cancelled: true, liste_id: listId, created }
+    if (current.rows[0]?.status !== 'processing') {
+      if (createdIds.length) await pool.query('DELETE FROM contacts WHERE id=ANY($1::bigint[])',[createdIds])
+      await pool.query('DELETE FROM listes WHERE id=$1',[listId])
+      return { cancelled: true, liste_id: listId, created: 0 }
+    }
     const chunk = rows.slice(offset, offset + 100)
     const transaction = await pool.connect()
     try {
@@ -226,6 +231,7 @@ async function importProspectionList(job) {
            Number.isInteger(row.age) ? row.age : null, row.commentaire || null, Number(payload.created_by || job.created_by) || null],
         )
         await transaction.query('INSERT INTO liste_contacts (liste_id,contact_id) VALUES ($1,$2)', [listId, inserted.rows[0].id])
+        createdIds.push(Number(inserted.rows[0].id))
         created++
       }
       await transaction.query('COMMIT')
