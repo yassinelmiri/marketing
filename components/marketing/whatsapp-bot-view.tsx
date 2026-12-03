@@ -412,7 +412,7 @@ export function WhatsAppBotView() {
 
   async function closeWhatsAppConnection() {
     setShowQrModal(false)
-    if (waStatus.ready || (!waStatus.connecting && !waStatus.qr)) return
+    if (waStatus.ready || (!startingWhatsApp && !waStatus.connecting && !waStatus.qr)) return
 
     try {
       const response = await fetch('/api/whatsapp/status', { method: 'DELETE', cache: 'no-store' })
