@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Bell, CheckCheck, ClipboardList, X } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import { playUiSound } from '@/lib/ui-sounds'
 
 type NotificationItem = {
@@ -16,7 +15,6 @@ type NotificationItem = {
 }
 
 export function NotificationBell({ userId, onNavigate }: { userId: number; onNavigate: (view: string) => void }) {
-  const supabase = useMemo(() => createClient(), [])
   const [items, setItems] = useState<NotificationItem[]>([])
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -44,18 +42,9 @@ export function NotificationBell({ userId, onNavigate }: { userId: number; onNav
 
   useEffect(() => {
     void load()
-    const channel = supabase
-      .channel('global-notifications-' + userId)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notifications',
-        filter: 'user_id=eq.' + userId,
-      }, () => { void load() })
-      .subscribe()
-
-    return () => { void supabase.removeChannel(channel) }
-  }, [supabase, userId])
+    const interval = window.setInterval(() => { void load() }, 30000)
+    return () => window.clearInterval(interval)
+  }, [userId])
 
   function getNotificationView(item: NotificationItem) {
     const type = String(item.type || '').toLowerCase()
