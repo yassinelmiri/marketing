@@ -10,9 +10,12 @@ export async function GET() {
   if (!currentUser) return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
 
   try {
+    const roleResult = await db.query('SELECT nom FROM roles WHERE id=$1 LIMIT 1', [currentUser.role_id])
+    const roleName = String(roleResult.rows[0]?.nom ?? '').trim().toLocaleLowerCase('fr')
+    const canReadTeam = Number(currentUser.role_id) === 1 || roleName === 'manager' || roleName === 'gestionnaire'
     const [roles, members] = await Promise.all([
       db.query('SELECT id, nom, description FROM roles ORDER BY id'),
-      Number(currentUser.role_id) === 1
+      canReadTeam
         ? db.query('SELECT id,prenom,nom,email,telephone,address,role_id,date_creation,date_dernier_login,ip_address FROM user_profiles ORDER BY date_creation DESC')
         : db.query('SELECT id,prenom,nom,email,telephone,address,role_id,date_creation,date_dernier_login,ip_address FROM user_profiles WHERE id=$1', [currentUser.id]),
     ])
