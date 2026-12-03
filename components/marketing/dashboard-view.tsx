@@ -68,6 +68,7 @@ interface DashboardViewProps {
   typesCampagnes: TypeCampagne[]
   teamUsers: User[]
   teamRoles: Role[]
+  onlineUserIds: number[]
   onAddComment: (campagneId: number, contenu: string) => void
   onNavigate: (view: string) => void
 }
@@ -81,6 +82,7 @@ export function DashboardView({
   typesCampagnes,
   teamUsers,
   teamRoles,
+  onlineUserIds,
   onAddComment,
   onNavigate,
 }: DashboardViewProps) {
@@ -218,7 +220,7 @@ export function DashboardView({
         <p className="kpi-footnote">* Le suivi détaillé des statuts destinataires WhatsApp n’est pas encore exposé par le tableau de bord global. SMS : envoi actuellement simulé, donc aucun volume réel n’est comptabilisé.</p>
         <section className="workspace-panel dashboard-team-overview">
           <div className="workspace-panel-header"><h2>Performance des membres et des équipes</h2><span>{teamUsers.length} membre(s)</span></div>
-          {teamUsers.length === 0 ? <p className="kpi-no-data">Aucun membre disponible.</p> : <div className="dashboard-team-table-wrap"><table className="dashboard-team-table"><thead><tr><th>Membre</th><th>Équipe / rôle</th><th>Campagnes créées</th><th>Campagnes affectées</th><th>En cours</th><th>Terminées</th></tr></thead><tbody>{teamUsers.map((member) => { const performance = teamPerformance.get(member.id); return <tr key={member.id}><td><strong>{`${member.prenom} ${member.nom}`.trim() || member.email}</strong></td><td>{teamRoleNameById.get(member.role_id) ?? '—'}</td><td>{performance?.owned ?? 0}</td><td>{performance?.assigned ?? 0}</td><td>{performance?.inProgress ?? 0}</td><td>{performance?.completed ?? 0}</td></tr> })}</tbody></table></div>}
+          {teamUsers.length === 0 ? <p className="kpi-no-data">Aucun membre disponible.</p> : <div className="dashboard-team-table-wrap"><table className="dashboard-team-table"><thead><tr><th>Membre</th><th>Présence</th><th>Équipe / rôle</th><th>Campagnes créées</th><th>Campagnes affectées</th><th>En cours</th><th>Terminées</th></tr></thead><tbody>{teamUsers.map((member) => { const performance = teamPerformance.get(member.id); return <tr key={member.id}><td><strong>{`${member.prenom} ${member.nom}`.trim() || member.email}</strong></td><td><span className={`dashboard-presence ${onlineUserIds.includes(member.id) ? 'is-online' : 'is-offline'}`}><i aria-hidden="true" />{onlineUserIds.includes(member.id) ? 'En ligne' : 'Hors ligne'}</span></td><td>{teamRoleNameById.get(member.role_id) ?? '—'}</td><td>{performance?.owned ?? 0}</td><td>{performance?.assigned ?? 0}</td><td>{performance?.inProgress ?? 0}</td><td>{performance?.completed ?? 0}</td></tr> })}</tbody></table></div>}
         </section>
       </section> : <section className="dashboard-member-overview">
         <div className="dashboard-member-card"><span>Mes campagnes</span><strong><AnimatedDashboardValue value={dashboardCampaigns.length}/></strong><small>Créées ou affectées à votre compte</small></div>
