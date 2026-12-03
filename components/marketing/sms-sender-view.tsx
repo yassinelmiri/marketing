@@ -52,7 +52,7 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
       if(active)setConsentContacts(Array.isArray(data.contacts)?data.contacts:[])
     }).catch(error=>{if(active)console.error('[SMS consent contacts]',error)})
     return ()=>{active=false}
-  },[listId,isAdmin]
+  },[listId,isAdmin])
 
   async function api(url:string,body:Record<string,unknown>,method='POST'){
     const response=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
