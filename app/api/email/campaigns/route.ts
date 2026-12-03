@@ -71,9 +71,9 @@ export async function POST(request:NextRequest) {
       for(let offset=0;offset<recipients.length;offset+=500){
         const batch=recipients.slice(offset,offset+500)
         const values:unknown[]=[]
-        const placeholders=batch.map((email,index)=>{
-          values.push(campaignId,email)
-          return `($${values.length-1},$${values.length})`
+        const placeholders=batch.map((email)=>{
+          values.push(campaignId,email,'pending')
+          return `(${values.length-2},${values.length-1},${values.length})`
         }).join(',')
         await client.query(`INSERT INTO email_campaign_recipients (campaign_id,email,status) VALUES ${placeholders}`,values)
       }
