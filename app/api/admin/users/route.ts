@@ -68,7 +68,7 @@ export async function GET() {
         if (id === undefined) return false
         return own?.has(id) ? own.get(id) === true : inherited?.has(id) ?? false
       })
-      return { ...user, permissions: effective }
+      return { ...user, permissions: effective, is_root: Boolean(ROOT_EMAIL) && String(user.email).toLowerCase() === ROOT_EMAIL }
     })
 
     return NextResponse.json(
