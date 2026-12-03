@@ -1,22 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { createDecipheriv, createCipheriv, randomBytes } from 'node:crypto'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
+import { encryptProspectionSecret } from '@/lib/prospection/secrets'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 
-function encryptSecret(secret:string){
-  const rawKey=process.env.PROSPECTION_CONFIG_ENCRYPTION_KEY
-  if(!rawKey)throw new Error('La variable PROSPECTION_CONFIG_ENCRYPTION_KEY est absente.')
-  const key=Buffer.from(rawKey,'base64')
-  if(key.length!==32)throw new Error('PROSPECTION_CONFIG_ENCRYPTION_KEY doit être une clé base64 de 32 octets.')
-  const iv=randomBytes(12)
-  const cipher=createCipheriv('aes-256-gcm',key,iv)
-  const encrypted=Buffer.concat([cipher.update(secret,'utf8'),cipher.final()])
-  return [iv.toString('base64'),cipher.getAuthTag().toString('base64'),encrypted.toString('base64')].join('.')
-}
 async function authorizeAdmin(){
   const profile=await getCurrentUser()
   if(!profile)return {response:NextResponse.json({error:'Authentification requise.'},{status:401})} as const
@@ -59,7 +49,7 @@ export async function PUT(request:NextRequest){
     const current=await db.query('SELECT encrypted_secret FROM prospection_api_config WHERE id=true')
     let encrypted=current.rows[0]?.encrypted_secret??null
     if(body.clearSecret===true)encrypted=null
-    else if(secret)encrypted=encryptSecret(secret)
+    else if(secret)encrypted=encryptProspectionSecret(secret)
     await db.query(
       `INSERT INTO prospection_api_config (id,base_url,auth_type,auth_header,encrypted_secret,updated_by,sql_provider,updated_at)
        VALUES (true,$1,$2,$3,$4,$5,'rest',now())
