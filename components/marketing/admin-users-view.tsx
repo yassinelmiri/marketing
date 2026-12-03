@@ -324,7 +324,8 @@ export function AdminUsersView({ currentUser, onChange }: AdminUsersViewProps) {
               <tbody>
                 {filteredUsers.map((user) => {
                   const isRoot = Boolean(user.is_root)
-                  const isAdmin = user.role_id === ADMIN_ROLE_ID
+                  const roleName = roles.find((role) => role.id === user.role_id)?.nom.trim().toLocaleLowerCase('fr') ?? ''
+                  const isAdmin = user.role_id === ADMIN_ROLE_ID || roleName === 'manager' || roleName === 'gestionnaire'
                   return (
                     <tr key={user.id}>
                       <td>
