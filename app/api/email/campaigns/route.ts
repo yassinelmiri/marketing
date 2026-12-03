@@ -73,7 +73,7 @@ export async function POST(request:NextRequest) {
         const values:unknown[]=[]
         const placeholders=batch.map((email)=>{
           values.push(campaignId,email,'pending')
-          return `(${values.length-2},${values.length-1},${values.length})`
+          return `($${values.length-2},$${values.length-1},$${values.length})`
         }).join(',')
         await client.query(`INSERT INTO email_campaign_recipients (campaign_id,email,status) VALUES ${placeholders}`,values)
       }
