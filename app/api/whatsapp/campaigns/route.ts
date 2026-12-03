@@ -58,28 +58,37 @@ export async function GET(request:NextRequest){
        FROM whatsapp_campaigns ${where} ORDER BY updated_at DESC LIMIT 500`,values,
     )
     const ids=campaigns.rows.map((row)=>Number(row.id))
-    const recipientRows=ids.length?await db.query(
-      'SELECT campaign_id,status,updated_at FROM whatsapp_campaign_recipients WHERE campaign_id=ANY($1::bigint[])',[ids],
+    const now=new Date()
+    const todayStart=getCasablancaDayStart(now)
+    const tomorrowStart=getCasablancaDayStart(new Date(now.getTime()+86400000))
+    const yesterdayStart=getCasablancaDayStart(new Date(now.getTime()-86400000))
+    const stats=ids.length?await db.query(
+      `SELECT campaign_id,
+          count(*) FILTER(WHERE status='sent')::int AS sent,
+          count(*) FILTER(WHERE status='failed')::int AS failed,
+          count(*) FILTER(WHERE status='skipped')::int AS skipped,
+          count(*) FILTER(WHERE status NOT IN ('sent','failed','skipped'))::int AS pending,
+          count(*) FILTER(WHERE status='sent' AND updated_at >= $2 AND updated_at < $3)::int AS today_sent,
+          count(*) FILTER(WHERE status='sent' AND updated_at >= $4 AND updated_at < $2)::int AS yesterday_sent
+         FROM whatsapp_campaign_recipients
+        WHERE campaign_id=ANY($1::bigint[])
+        GROUP BY campaign_id`,
+      [ids,todayStart,tomorrowStart,yesterdayStart],
     ):{rows:[] as any[]}
     const counts=new Map<number,{sent:number;failed:number;pending:number;skipped:number}>(
       ids.map((id)=>[id,{sent:0,failed:0,pending:0,skipped:0}]),
     )
-    const now=new Date()
-    const todayStart=getCasablancaDayStart(now).getTime()
-    const tomorrowStart=getCasablancaDayStart(new Date(now.getTime()+86400000)).getTime()
-    const yesterdayStart=getCasablancaDayStart(new Date(now.getTime()-86400000)).getTime()
     const daily={today_sent:0,yesterday_sent:0}
-    for(const row of recipientRows.rows){
+    for(const row of stats.rows){
       const item=counts.get(Number(row.campaign_id))
-      if(!item)continue
-      if(row.status==='sent'){
-        item.sent++
-        const time=new Date(row.updated_at).getTime()
-        if(time>=todayStart&&time<tomorrowStart)daily.today_sent++
-        else if(time>=yesterdayStart&&time<todayStart)daily.yesterday_sent++
-      }else if(row.status==='failed')item.failed++
-      else if(row.status==='skipped')item.skipped++
-      else item.pending++
+      if(item){
+        item.sent=Number(row.sent??0)
+        item.failed=Number(row.failed??0)
+        item.pending=Number(row.pending??0)
+        item.skipped=Number(row.skipped??0)
+      }
+      daily.today_sent+=Number(row.today_sent??0)
+      daily.yesterday_sent+=Number(row.yesterday_sent??0)
     }
     return NextResponse.json({campaigns:campaigns.rows.map((row)=>({...row,counts:counts.get(Number(row.id))})),daily_stats:daily},{headers:{'Cache-Control':'no-store'}})
   }catch(error){console.error('[whatsapp/campaigns] GET failed:',error);return bad('Chargement des campagnes impossible.',500)}
