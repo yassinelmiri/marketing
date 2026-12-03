@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS workspace_presence (
-  user_id BIGINT PRIMARY KEY REFERENCES user_profiles(id) ON DELETE CASCADE,
+  user_id INTEGER PRIMARY KEY REFERENCES user_profiles(id) ON DELETE CASCADE,
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
