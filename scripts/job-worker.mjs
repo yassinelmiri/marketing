@@ -302,7 +302,9 @@ async function importProspectionList(job) {
 }
 
 async function runEmailTick() {
+  // The cron endpoint exposes GET (same contract as scripts/email-worker.mjs).
   const response = await fetch(appUrl + '/api/cron/email-campaigns', {
+    method: 'GET',
     headers: { Authorization: 'Bearer ' + cronSecret, Accept: 'application/json' },
     cache: 'no-store',
     signal: AbortSignal.timeout(65000),
