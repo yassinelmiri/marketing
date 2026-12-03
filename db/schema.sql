@@ -399,6 +399,7 @@ CREATE INDEX email_campaign_recipients_campaign_status_idx ON email_campaign_rec
 CREATE INDEX whatsapp_recipients_campaign_status_idx ON whatsapp_campaign_recipients(campaign_id, status, id);
 CREATE INDEX background_jobs_claim_idx ON background_jobs(status, available_at, priority DESC, created_at);
 CREATE INDEX notifications_user_created_idx ON notifications(user_id, created_at DESC);
+CREATE UNIQUE INDEX notifications_task_due_unique ON notifications(user_id,task_id) WHERE type='task_due' AND task_id IS NOT NULL;
 CREATE INDEX activity_logs_created_idx ON activity_logs(created_at DESC);
 
 -- Seed only fixed authorization catalog/roles. No user is created here.
