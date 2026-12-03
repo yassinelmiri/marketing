@@ -30,8 +30,7 @@ const highlights = [
 function Brand() {
   return (
     <span className="landing-brand">
-      <span className="landing-brand-symbol" aria-hidden="true"><i /><i /></span>
-      <span className="landing-brand-name">anntel<span>marketing</span></span>
+      <img className="landing-brand-logo" src="/g-marketing.svg" alt="G-Marketing" />
     </span>
   )
 }
@@ -100,7 +99,7 @@ export function AuthPage({ mode }: AuthPageProps) {
         <div className="auth-card">
           <header className="auth-card-header">
             <h2>Connexion</h2>
-            <p>Accédez à votre espace de travail Anntel Marketing.</p>
+            <p>Accédez à votre espace de travail G-Marketing.</p>
           </header>
 
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
