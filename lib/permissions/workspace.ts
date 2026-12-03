@@ -19,8 +19,10 @@ export function resolveWorkspacePermissions(
   roleLinks: PermissionLink[] = [],
   userLinks: UserPermissionLink[] = [],
   permissions: PermissionRecord[] = [],
+  roleName = '',
 ): ViewKey[] {
-  const isAdmin = roleId === 1
+  const normalizedRoleName = roleName.trim().toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+  const isAdmin = roleId === 1 || normalizedRoleName === 'manager' || normalizedRoleName === 'gestionnaire'
   const inheritedIds = new Set(roleLinks.map(({ permission_id }) => Number(permission_id)))
   const overrides = new Map(userLinks.map(({ permission_id, granted }) => [Number(permission_id), granted]))
 
