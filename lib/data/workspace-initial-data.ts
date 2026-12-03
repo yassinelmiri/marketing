@@ -4,13 +4,26 @@ import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { ensureDefaultCampaignTypes } from '@/lib/data/campaign-types'
 
+// Seed/check default campaign types once per server process instead of on every
+// workspace request. Reset on failure so a later request can retry safely.
+let campaignTypesReady: Promise<void> | null = null
+async function ensureCampaignTypesReady() {
+  if (!campaignTypesReady) {
+    campaignTypesReady = ensureDefaultCampaignTypes().catch((error) => {
+      campaignTypesReady = null
+      throw error
+    })
+  }
+  await campaignTypesReady
+}
+
 /** Charge uniquement les données du workspace autorisées pour l’utilisateur connecté. */
 export async function loadWorkspaceInitialData(): Promise<MarketingData | null> {
   const user = await getCurrentUser()
   if (!user) return null
 
   try {
-    await ensureDefaultCampaignTypes()
+    await ensureCampaignTypesReady()
     const canReadAllCampaigns = Number(user.role_id) === 1 || await hasPermission(user, 'campagne.read')
     const canReadAllLists = Number(user.role_id) === 1 || await hasPermission(user, 'listes.read')
     const campaigns = await db.query(
