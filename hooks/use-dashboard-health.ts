@@ -5,6 +5,9 @@ import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 
 type SystemHealth = {
   database: {
+    name: string
+    databases: { name: string; sizeBytes: number }[]
+    serverDisk: { totalBytes: number; usedBytes: number; availableBytes: number; usagePercent: number | null; mountPoint: string } | null
     totalRows: number
     sizeBytes: number | null
     limitBytes: number | null
