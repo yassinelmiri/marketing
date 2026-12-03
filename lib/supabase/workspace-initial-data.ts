@@ -1,93 +1,43 @@
 import 'server-only'
 import type { MarketingData } from '@/lib/supabase/marketing-data'
-import { createClient } from '@/lib/supabase/server'
+import { db } from '@/lib/db'
+import { getCurrentUser } from '@/lib/auth'
 
-const PAGE_SIZE = 500
-
-async function fetchAllPages<T>(
-  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-): Promise<T[]> {
-  const rows: T[] = []
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await fetchPage(offset, offset + PAGE_SIZE - 1)
-    if (error) throw error
-    const page = data ?? []
-    rows.push(...page)
-    if (page.length < PAGE_SIZE) return rows
-  }
-}
-
-/** User-scoped initial data fetched on the server for the workspace route. */
+/** Charge les données initiales du workspace depuis PostgreSQL local. */
 export async function loadWorkspaceInitialData(): Promise<MarketingData | null> {
-  const supabase = await createClient()
-  const { data: auth, error: authError } = await supabase.auth.getUser()
-  if (authError || !auth.user) return null
+  const user = await getCurrentUser()
+  if (!user) return null
 
   try {
-    // Use stable, bounded pages instead of fixed LIMITs. The old 500/1,000/2,000
-    // limits silently omitted older workspace records for larger accounts.
-    const [
-      campaignsRows,
-      commentsRows,
-      listsRows,
-      campaignListsRows,
-      typesRows,
-      campaignMembersRows,
-    ] = await Promise.all([
-      fetchAllPages((from, to) => supabase
-        .from('campagnes')
-        .select('id,type_campagne_id,user_id,titre,cible,note,status,date_creation,date_modification')
-        .order('date_modification', { ascending: false })
-        .order('id', { ascending: false })
-        .range(from, to)),
-      fetchAllPages((from, to) => supabase
-        .from('commentaires')
-        .select('id,campagne_id,user_id,contenu,date_creation')
-        .order('date_creation', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to)),
-      fetchAllPages((from, to) => supabase
-        .from('listes')
-        .select('id,nom,description,cible,note,ajoute_par_nom,date_creation,date_modification,created_by')
-        .order('date_creation', { ascending: false })
-        .order('id', { ascending: false })
-        .range(from, to)),
-      fetchAllPages((from, to) => supabase
-        .from('campagne_listes')
-        .select('id,campagne_id,liste_id,date_ajout')
-        .order('id', { ascending: true })
-        .range(from, to)),
-      fetchAllPages((from, to) => supabase
-        .from('type_campagnes')
-        .select('id,nom,code,description,icone,actif,date_creation,created_by')
-        .eq('actif', true)
-        .order('nom', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to)),
-      fetchAllPages((from, to) => supabase
-        .from('campagne_membres')
-        .select('id,campagne_id,user_id')
-        .order('id', { ascending: true })
-        .range(from, to)),
+    const [campaigns, comments, lists, campaignLists, types, campaignMembers] = await Promise.all([
+      db.query('SELECT id,type_campagne_id,user_id,titre,cible,note,status,date_creation,date_modification FROM campagnes ORDER BY date_modification DESC,id DESC'),
+      db.query('SELECT id,campagne_id,user_id,contenu,date_creation FROM commentaires ORDER BY date_creation,id'),
+      db.query('SELECT id,nom,description,cible,note,ajoute_par_nom,date_creation,date_modification,created_by FROM listes ORDER BY date_creation DESC,id DESC'),
+      db.query('SELECT id,campagne_id,liste_id,date_ajout FROM campagne_listes ORDER BY id'),
+      db.query('SELECT id,nom,code,description,icone,actif,date_creation,created_by FROM type_campagnes WHERE actif=true ORDER BY nom,id'),
+      db.query('SELECT id,campagne_id,user_id FROM campagne_membres ORDER BY id'),
     ])
 
     return {
-      campagnes: campaignsRows.map((row) => ({
+      campagnes: campaigns.rows.map((row) => ({
         ...row,
         id: Number(row.id),
         type_campagne_id: Number(row.type_campagne_id ?? 0),
         user_id: Number(row.user_id ?? 0),
         cible: row.cible ?? '',
         note: row.note ?? '',
+        date_creation: new Date(row.date_creation).toISOString(),
+        date_modification: new Date(row.date_modification).toISOString(),
         status: row.status as MarketingData['campagnes'][number]['status'],
       })),
-      commentaires: commentsRows.map((row) => ({
+      commentaires: comments.rows.map((row) => ({
         ...row,
         id: Number(row.id),
         campagne_id: Number(row.campagne_id),
         user_id: Number(row.user_id ?? 0),
+        date_creation: new Date(row.date_creation).toISOString(),
       })),
-      listes: listsRows.map((row) => ({
+      listes: lists.rows.map((row) => ({
         ...row,
         id: Number(row.id),
         description: row.description ?? '',
@@ -95,28 +45,32 @@ export async function loadWorkspaceInitialData(): Promise<MarketingData | null> 
         note: row.note ?? '',
         ajoute_par_nom: row.ajoute_par_nom ?? '',
         created_by: Number(row.created_by ?? 0),
+        date_creation: new Date(row.date_creation).toISOString(),
+        date_modification: new Date(row.date_modification).toISOString(),
       })),
-      campagneListes: campaignListsRows.map((row) => ({
+      campagneListes: campaignLists.rows.map((row) => ({
         ...row,
         id: Number(row.id),
         campagne_id: Number(row.campagne_id),
         liste_id: Number(row.liste_id),
+        date_ajout: new Date(row.date_ajout).toISOString(),
       })),
-      campagneMembres: campaignMembersRows.map((row) => ({
+      campagneMembres: campaignMembers.rows.map((row) => ({
         id: Number(row.id),
         campagne_id: Number(row.campagne_id),
         user_id: Number(row.user_id),
       })),
-      typesCampagnes: typesRows.map((row) => ({
+      typesCampagnes: types.rows.map((row) => ({
         ...row,
         id: Number(row.id),
         description: row.description ?? '',
         icone: row.icone ?? '',
         created_by: Number(row.created_by ?? 0),
+        date_creation: new Date(row.date_creation).toISOString(),
       })),
     }
   } catch (error) {
-    console.error('[workspace] server bootstrap failed:', error instanceof Error ? error.message : error)
+    console.error('[workspace] PostgreSQL bootstrap failed:', error)
     return null
   }
 }
