@@ -53,7 +53,7 @@ export async function POST(request:NextRequest){
           AND consent.status='granted' AND consent.consented_at IS NOT NULL AND consent.revoked_at IS NULL
           AND NOT EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=r.phone_e164)
         ORDER BY r.id
-        FOR UPDATE OF r SKIP LOCKED LIMIT 1`,
+        LIMIT 1 FOR UPDATE OF r SKIP LOCKED`,
       [auth.device.id,auth.userId],
     )
     if(!claimed.rowCount){await client.query('COMMIT');return new NextResponse(null,{status:204})}
