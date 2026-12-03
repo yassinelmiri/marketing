@@ -2,6 +2,7 @@ import 'server-only'
 import type { MarketingData } from '@/lib/data/marketing-data'
 import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
+import { ensureDefaultCampaignTypes } from '@/lib/data/campaign-types'
 
 /** Charge uniquement les données du workspace autorisées pour l’utilisateur connecté. */
 export async function loadWorkspaceInitialData(): Promise<MarketingData | null> {
@@ -9,6 +10,7 @@ export async function loadWorkspaceInitialData(): Promise<MarketingData | null> 
   if (!user) return null
 
   try {
+    await ensureDefaultCampaignTypes()
     const canReadAllCampaigns = Number(user.role_id) === 1 || await hasPermission(user, 'campagne.read')
     const canReadAllLists = Number(user.role_id) === 1 || await hasPermission(user, 'listes.read')
     const campaigns = await db.query(
