@@ -81,15 +81,25 @@ export async function GET() {
       ? Math.min(100, Math.max(0, Math.round((sizeBytes / limitBytes) * 100)))
       : null
 
-    // A missing optional table should not hide the real database size.
-    const tables = await Promise.all(TABLES.map(async (name) => {
-      try {
-        const result = await db.query('SELECT count(*)::bigint AS rows FROM public.' + name)
-        return { name, rows: Number(result.rows[0]?.rows ?? 0), available: true }
-      } catch (error) {
-        console.warn('[admin/health] Table diagnostic unavailable:', name, error)
-        return { name, rows: null, available: false }
-      }
+    // Use PostgreSQL statistics instead of running one full COUNT(*) scan per table.
+    // Counts are estimates, but this keeps the health page from opening many connections
+    // and scanning every large table whenever an administrator visits it.
+    const tableStats = await db.query(
+      `SELECT requested.name,
+              CASE WHEN to_regclass('public.' || requested.name) IS NULL THEN NULL
+                   ELSE COALESCE(stats.n_live_tup, 0)::bigint END AS rows,
+              to_regclass('public.' || requested.name) IS NOT NULL AS available
+         FROM unnest($1::text[]) AS requested(name)
+         LEFT JOIN pg_stat_user_tables stats
+           ON stats.schemaname = 'public' AND stats.relname = requested.name
+        ORDER BY array_position($1::text[], requested.name)`,
+      [TABLES],
+    )
+    const tables = tableStats.rows.map((row) => ({
+      name: String(row.name),
+      rows: row.rows === null ? null : Number(row.rows),
+      available: Boolean(row.available),
+      estimated: true,
     }))
     const totalRows = tables.reduce((sum, item) => sum + (item.rows ?? 0), 0)
     const unavailableTables = tables.filter((table) => !table.available).map((table) => table.name)
