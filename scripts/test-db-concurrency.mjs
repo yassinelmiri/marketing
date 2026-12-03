@@ -45,7 +45,7 @@ async function claim(workerId) {
 
 try {
   const placeholders = probeIds.map((_, index) => {
-    return `(${index + 1}::uuid,'ci','ci.concurrency.probe','CI concurrency probe','queued')`
+    return `($${index + 1}::uuid,'ci','ci.concurrency.probe','CI concurrency probe','queued')`
   }).join(',')
   await pool.query(
     `INSERT INTO background_jobs (id,module,job_type,title,status) VALUES ${placeholders}`,
