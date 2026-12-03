@@ -66,6 +66,8 @@ jobs:
         run: touch .env.local
       - name: Validate database migrations
         run: npm run db:migrate
+      - name: Verify concurrent job claiming and query indexes
+        run: node scripts/test-db-concurrency.mjs
       - name: TypeScript validation
         run: npm run typecheck
       - name: Production build
