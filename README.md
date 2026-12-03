@@ -109,7 +109,7 @@ Les permissions sont contrôlées à partir des données de l'application. Les p
 - Notifications et retours visuels lors des actions.
 - Organisation des pages pour faciliter la recherche d'informations et le suivi de l'activité.
 
-## 5. Migration vers PostgreSQL local (en cours)
+## 5. Migration vers PostgreSQL local
 
 La branche `chatgpt` contient le début de la migration vers PostgreSQL 14 local :
 - Schéma initial dans `db/schema.sql`, sans tables Team Chat ni objets Supabase Auth/RLS.
