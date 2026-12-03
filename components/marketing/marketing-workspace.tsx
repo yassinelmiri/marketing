@@ -122,7 +122,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
           email: profile.email ?? '',
           telephone: profile.telephone ?? '',
           address: profile.address ?? '',
-          role_id: roleId,
+          role_id: ['manager', 'gestionnaire'].includes(String(data.roleName ?? '').trim().toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')) ? 1 : roleId,
           date_creation: profile.date_creation ?? new Date().toISOString(),
           date_dernier_login: profile.date_dernier_login ?? null,
           ip_address: profile.ip_address ?? null,
