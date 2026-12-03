@@ -1,100 +1,75 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { db } from '@/lib/db'
 import { getWhatsAppClient } from '@/lib/whatsapp/client'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+export const runtime='nodejs'
+export const dynamic='force-dynamic'
 
-export async function POST(request: NextRequest) {
-  const secret = process.env.CRON_SECRET
-  if (!secret || request.headers.get('authorization') !== 'Bearer ' + secret) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+export async function POST(request:NextRequest){
+  const secret=process.env.CRON_SECRET
+  if(!secret||request.headers.get('authorization')!=='Bearer '+secret)return NextResponse.json({error:'Unauthorized'},{status:401})
+  let body:{campaign_id?:number}
+  try{body=await request.json()}catch{return NextResponse.json({error:'Invalid JSON'},{status:400})}
+  const campaignId=Number(body.campaign_id)
+  if(!Number.isSafeInteger(campaignId)||campaignId<=0)return NextResponse.json({error:'Invalid campaign id'},{status:400})
 
-  let body: { campaign_id?: number }
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
-  }
+  const client=await db.connect()
+  let campaign:any
+  let recipient:any
+  try{
+    await client.query('BEGIN')
+    const found=await client.query('SELECT id,user_id,status,message,consent_confirmed_at FROM whatsapp_campaigns WHERE id=$1 FOR UPDATE',[campaignId])
+    campaign=found.rows[0]
+    if(!campaign){await client.query('ROLLBACK');return NextResponse.json({error:'Campaign not found'},{status:404})}
+    if(!campaign.consent_confirmed_at){await client.query('ROLLBACK');return NextResponse.json({error:'Consent confirmation missing'},{status:400})}
+    if(campaign.status==='paused'){await client.query('ROLLBACK');return NextResponse.json({paused:true})}
+    if(campaign.status==='completed'){await client.query('ROLLBACK');return NextResponse.json({completed:true})}
+    if(campaign.status!=='in_progress'){await client.query('ROLLBACK');return NextResponse.json({error:'Campaign is not active'},{status:409})}
 
-  const campaignId = Number(body.campaign_id)
-  if (!Number.isSafeInteger(campaignId) || campaignId <= 0) {
-    return NextResponse.json({ error: 'Invalid campaign id' }, { status: 400 })
-  }
+    const claimed=await client.query(
+      `WITH candidate AS (
+         SELECT id FROM whatsapp_campaign_recipients
+          WHERE campaign_id=$1 AND (
+            status='pending' OR (status='processing' AND updated_at < now()-interval '5 minutes')
+          )
+          ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1
+       )
+       UPDATE whatsapp_campaign_recipients r
+          SET status='processing',updated_at=now()
+         FROM candidate c WHERE r.id=c.id
+       RETURNING r.id,r.contact_name,r.phone`,
+      [campaignId],
+    )
+    recipient=claimed.rows[0]
+    if(!recipient){
+      const counts=await client.query(
+        `SELECT count(*) FILTER(WHERE status='processing')::int AS processing,
+                count(*) FILTER(WHERE status='pending')::int AS pending
+           FROM whatsapp_campaign_recipients WHERE campaign_id=$1`,[campaignId],
+      )
+      const c=counts.rows[0]
+      if(Number(c.processing)>0||Number(c.pending)>0){await client.query('COMMIT');return NextResponse.json({busy:true})}
+      await client.query("UPDATE whatsapp_campaigns SET status='completed',updated_at=now() WHERE id=$1 AND status='in_progress'",[campaignId])
+      await client.query('COMMIT')
+      return NextResponse.json({completed:true})
+    }
+    await client.query('COMMIT')
+  }catch(error){
+    await client.query('ROLLBACK')
+    console.error('[whatsapp/job-send] claim failed:',error)
+    return NextResponse.json({error:'Recipient claim failed.'},{status:500})
+  }finally{client.release()}
 
-  const admin = createAdminClient()
-  const { data: campaign, error: campaignError } = await admin
-    .from('whatsapp_campaigns')
-    .select('id,user_id,status,message,consent_confirmed_at')
-    .eq('id', campaignId)
-    .maybeSingle()
-
-  if (campaignError || !campaign) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 })
-  if (!campaign.consent_confirmed_at) return NextResponse.json({ error: 'Consent confirmation missing' }, { status: 400 })
-  if (campaign.status === 'paused') return NextResponse.json({ paused: true })
-  if (campaign.status === 'completed') return NextResponse.json({ completed: true })
-  if (campaign.status !== 'in_progress') return NextResponse.json({ error: 'Campaign is not active' }, { status: 409 })
-
-  // The RPC uses FOR UPDATE SKIP LOCKED and changes pending -> processing in
-  // one transaction. Multiple workers can safely poll the same campaign.
-  const { data: claimedRows, error: claimError } = await admin.rpc(
-    'claim_whatsapp_campaign_recipient',
-    { p_campaign_id: campaignId },
-  )
-  if (claimError) {
-    console.error('[whatsapp/job-send] recipient claim failed:', claimError)
-    return NextResponse.json({ error: 'Recipient claim failed. Apply the WhatsApp worker migration.' }, { status: 503 })
-  }
-
-  const recipient = Array.isArray(claimedRows) ? claimedRows[0] : null
-  if (!recipient) {
-    const { count: activeCount, error: activeError } = await admin
-      .from('whatsapp_campaign_recipients')
-      .select('id', { count: 'exact', head: true })
-      .eq('campaign_id', campaignId)
-      .eq('status', 'processing')
-
-    if (activeError) return NextResponse.json({ error: 'Recipient queue status unavailable' }, { status: 500 })
-    if (Number(activeCount || 0) > 0) return NextResponse.json({ busy: true })
-
-    const { count: pendingCount, error: pendingError } = await admin
-      .from('whatsapp_campaign_recipients')
-      .select('id', { count: 'exact', head: true })
-      .eq('campaign_id', campaignId)
-      .eq('status', 'pending')
-    if (pendingError) return NextResponse.json({ error: 'Recipient queue status unavailable' }, { status: 500 })
-    if (Number(pendingCount || 0) > 0) return NextResponse.json({ busy: true })
-
-    await admin.from('whatsapp_campaigns')
-      .update({ status: 'completed', updated_at: new Date().toISOString() })
-      .eq('id', campaignId)
-      .eq('status', 'in_progress')
-    return NextResponse.json({ completed: true })
-  }
-
-  try {
-    const message = String(campaign.message || '')
-      .replaceAll('{nom}', recipient.contact_name || '')
-      .replaceAll('{tel}', '+' + recipient.phone)
-    const client = await getWhatsAppClient(Number(campaign.user_id))
-    if (!client.info) throw new Error('Le WhatsApp du propriétaire de cette campagne n’est pas connecté.')
-    await client.sendMessage(String(recipient.phone) + '@c.us', message)
-
-    const { error: updateError } = await admin
-      .from('whatsapp_campaign_recipients')
-      .update({ status: 'sent', updated_at: new Date().toISOString() })
-      .eq('id', recipient.id)
-      .eq('status', 'processing')
-    if (updateError) throw updateError
-    return NextResponse.json({ processed: true, sent: true, recipient_id: recipient.id })
-  } catch (error) {
-    console.error('[whatsapp/job-send]', error)
-    const { error: updateError } = await admin.from('whatsapp_campaign_recipients')
-      .update({ status: 'failed', updated_at: new Date().toISOString() })
-      .eq('id', recipient.id)
-      .eq('status', 'processing')
-    if (updateError) console.error('[whatsapp/job-send] failed to persist recipient failure:', updateError)
-    return NextResponse.json({ processed: true, sent: false, recipient_id: recipient.id, error: 'Send failed' })
+  try{
+    const message=String(campaign.message||'').replaceAll('{nom}',recipient.contact_name||'').replaceAll('{tel}','+'+recipient.phone)
+    const whatsapp=await getWhatsAppClient(Number(campaign.user_id))
+    if(!whatsapp.info)throw new Error('Le WhatsApp du propriétaire de cette campagne n’est pas connecté.')
+    await whatsapp.sendMessage(String(recipient.phone)+'@c.us',message)
+    await db.query("UPDATE whatsapp_campaign_recipients SET status='sent',updated_at=now() WHERE id=$1 AND status='processing'",[recipient.id])
+    return NextResponse.json({processed:true,sent:true,recipient_id:recipient.id})
+  }catch(error){
+    console.error('[whatsapp/job-send]',error)
+    await db.query("UPDATE whatsapp_campaign_recipients SET status='failed',updated_at=now() WHERE id=$1 AND status='processing'",[recipient.id])
+    return NextResponse.json({processed:true,sent:false,recipient_id:recipient.id,error:'Send failed'})
   }
 }
