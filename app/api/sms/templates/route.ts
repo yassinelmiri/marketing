@@ -26,6 +26,7 @@ export async function GET(){
 export async function POST(request:NextRequest){
   const origin=sameOriginError(request);if(origin)return origin
   const auth=await authorize();if('response'in auth)return auth.response
+  if(!auth.isAdmin)return bad('La gestion des modèles SMS est réservée aux administrateurs.',403)
   let body:Record<string,unknown>;try{body=await request.json()}catch{return bad('Requête invalide.')}
   const name=typeof body.name==='string'?body.name.trim().slice(0,120):''
   const content=typeof body.content==='string'?body.content.trim().slice(0,1000):''
