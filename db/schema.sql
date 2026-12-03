@@ -436,7 +436,7 @@ SELECT setval(pg_get_serial_sequence('roles', 'id'), GREATEST((SELECT COALESCE(M
 
 -- Suivi de présence des membres dans l'espace de travail.
 CREATE TABLE IF NOT EXISTS workspace_presence (
-  user_id INTEGER PRIMARY KEY REFERENCES user_profiles(id) ON DELETE CASCADE,
+  user_id BIGINT PRIMARY KEY REFERENCES user_profiles(id) ON DELETE CASCADE,
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS workspace_presence_last_seen_idx
