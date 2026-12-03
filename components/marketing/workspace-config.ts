@@ -71,7 +71,7 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
   },
   sms: {
     title: 'Envoi SMS',
-    subtitle: 'Accédez à l’espace de préparation et de gestion des campagnes SMS.',
+    subtitle: 'Gérez vos téléphones Android, les consentements, les modèles et les campagnes envoyées via carte SIM.',
   },
   'admin-users': {
     title: 'Administration',
