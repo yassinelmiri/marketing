@@ -1,127 +1,65 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { db } from '@/lib/db'
+import { getCurrentUser } from '@/lib/auth'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+export const runtime='nodejs'
+export const dynamic='force-dynamic'
 
-const ADMIN_ROLE_ID = 1
-const TABLES = [
-  'contacts',
-  'listes',
-  'liste_contacts',
-  'campagnes',
-  'campagne_listes',
-  'campagne_membres',
-  'commentaires',
-  'type_campagnes',
-  'user_profiles',
-  'roles',
-  'permissions',
-  'role_permissions',
-  'user_permissions',
-  'tasks',
-  'task_assignments',
-  'notifications',
-  'email_campaigns',
-  'email_campaign_recipients',
-  'email_delivery_logs',
-  'email_templates',
-  'email_unsubscribes',
-  'smtp_accounts',
-  'whatsapp_campaigns',
-  'whatsapp_campaign_recipients',
-  'prospection_leads',
-  'activity_logs',
+const ADMIN_ROLE_ID=1
+const TABLES=[
+  'user_profiles','user_sessions','roles','permissions','role_permissions','user_permissions',
+  'contacts','listes','liste_contacts','campagnes','campagne_listes','campagne_membres','commentaires','type_campagnes',
+  'tasks','task_assignments','notifications','activity_logs','background_jobs',
+  'smtp_accounts','email_templates','email_campaigns','email_campaign_recipients','email_campaign_events',
+  'email_unsubscribe_tokens','email_unsubscribes','prospection_api_config','prospection_leads',
+  'whatsapp_campaigns','whatsapp_campaign_recipients','whatsapp_connections',
 ] as const
+type Alert={level:'warning'|'error';title:string;detail:string}
 
-type Alert = { level: 'warning' | 'error'; title: string; detail: string }
-
-async function countTable(admin: ReturnType<typeof createAdminClient>, name: string) {
-  const { count, error } = await admin.from(name).select('*', { count: 'exact', head: true })
-  return { name, rows: error ? null : Number(count ?? 0), available: !error }
+async function saveAlerts(userId:number,alerts:Alert[]){
+  if(!alerts.length)return
+  const since=new Date(Date.now()-6*60*60*1000)
+  for(const alert of alerts){
+    const existing=await db.query(
+      "SELECT 1 FROM notifications WHERE user_id=$1 AND type='system_alert' AND title=$2 AND created_at >= $3 LIMIT 1",
+      [userId,alert.title,since],
+    )
+    if(!existing.rowCount)await db.query(
+      "INSERT INTO notifications (user_id,type,title,body) VALUES ($1,'system_alert',$2,$3)",
+      [userId,alert.title,alert.detail],
+    )
+  }
 }
 
-async function saveAlerts(
-  admin: ReturnType<typeof createAdminClient>,
-  userId: number,
-  alerts: Alert[],
-) {
-  if (!alerts.length) return
-  const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString()
-  const { data: existing } = await admin
-    .from('notifications')
-    .select('title')
-    .eq('user_id', userId)
-    .eq('type', 'system_alert')
-    .gte('created_at', since)
-  const known = new Set((existing ?? []).map((item) => item.title))
-  const fresh = alerts.filter((item) => !known.has(item.title))
-  if (!fresh.length) return
-  await admin.from('notifications').insert(fresh.map((item) => ({
-    user_id: userId,
-    type: 'system_alert',
-    title: item.title,
-    body: item.detail,
-  })))
-}
-
-export async function GET() {
-  const session = await createClient()
-  const { data: auth, error: authError } = await session.auth.getUser()
-  if (authError || !auth.user) {
-    return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
+export async function GET(){
+  const user=await getCurrentUser()
+  if(!user)return NextResponse.json({error:'Connexion requise.'},{status:401})
+  if(Number(user.role_id)!==ADMIN_ROLE_ID)return NextResponse.json({error:'Accès administrateur requis.'},{status:403})
+  try{
+    const tables=await Promise.all(TABLES.map(async(name)=>{
+      const result=await db.query(
+        'SELECT count(*)::bigint AS rows FROM public.'+name,
+      )
+      return {name,rows:Number(result.rows[0]?.rows??0),available:true}
+    }))
+    const totalRows=tables.reduce((sum,item)=>sum+item.rows,0)
+    const size=await db.query('SELECT pg_database_size(current_database())::bigint AS bytes')
+    const sizeBytes=Number(size.rows[0]?.bytes??0)
+    const configuredLimitMb=Number(process.env.DATABASE_SIZE_LIMIT_MB||0)
+    const limitBytes=configuredLimitMb>0?configuredLimitMb*1024*1024:null
+    const usagePercent=limitBytes?Math.min(100,Math.max(0,Math.round(sizeBytes/limitBytes*100))):null
+    const alerts:Alert[]=[]
+    const critical=['contacts','campagnes','user_profiles','notifications']
+    const missing=critical.filter((name)=>!tables.some((table)=>table.name===name&&table.available))
+    if(missing.length)alerts.push({level:'error',title:'Tables principales indisponibles',detail:'Tables PostgreSQL manquantes : '+missing.join(', ')})
+    if(limitBytes&&usagePercent!==null&&usagePercent>=85)alerts.push({level:'warning',title:'Espace de base de données élevé',detail:'Utilisation actuelle : '+usagePercent+'% de la limite configurée.'})
+    await saveAlerts(user.id,alerts)
+    return NextResponse.json({
+      database:{totalRows,sizeBytes,limitBytes,usagePercent,tables,checkedAt:new Date().toISOString()},
+      website:null,alerts,
+    },{headers:{'Cache-Control':'private, no-store, max-age=0'}})
+  }catch(error){
+    console.error('[admin/health] PostgreSQL check failed:',error)
+    return NextResponse.json({error:'Impossible de vérifier la base PostgreSQL locale.'},{status:503})
   }
-
-  const { data: profile, error: profileError } = await session
-    .from('user_profiles')
-    .select('id, role_id')
-    .eq('auth_user_id', auth.user.id)
-    .maybeSingle()
-
-  if (profileError || !profile || Number(profile.role_id) !== ADMIN_ROLE_ID) {
-    return NextResponse.json({ error: 'Accès administrateur requis.' }, { status: 403 })
-  }
-
-  let admin: ReturnType<typeof createAdminClient>
-  try {
-    admin = createAdminClient()
-  } catch {
-    return NextResponse.json({ error: 'Configuration Supabase serveur indisponible.' }, { status: 503 })
-  }
-
-  const checkedAt = new Date().toISOString()
-  const tables = await Promise.all(TABLES.map((name) => countTable(admin, name)))
-
-  const totalRows = tables.reduce((sum, table) => sum + (table.rows ?? 0), 0)
-  const [{ data: sizeResult, error: sizeError }] = await Promise.all([
-    admin.rpc('get_database_size_bytes'),
-  ])
-  const sizeBytes = sizeError || sizeResult == null ? null : Number(sizeResult)
-  // Supabase Free includes a 500 MB database-size quota per project.
-  // Allow an environment override if the project plan/quota changes.
-  const configuredLimitMb = Number(process.env.SUPABASE_DB_SIZE_LIMIT_MB || 500)
-  const limitBytes = configuredLimitMb > 0 ? configuredLimitMb * 1024 * 1024 : null
-  const usagePercent = sizeBytes != null && limitBytes != null
-    ? Math.min(100, Math.max(0, Math.round((sizeBytes / limitBytes) * 100)))
-    : null
-  const criticalTables = new Set(['contacts', 'campagnes', 'user_profiles', 'notifications'])
-  const unavailableCritical = tables.filter((table) => criticalTables.has(table.name) && !table.available)
-  const alerts: Alert[] = []
-
-  if (unavailableCritical.length) {
-    alerts.push({
-      level: 'error',
-      title: 'Tables principales indisponibles',
-      detail: 'Vérifiez les tables Supabase : ' + unavailableCritical.map((table) => table.name).join(', '),
-    })
-  }
-
-  await saveAlerts(admin, Number(profile.id), alerts)
-
-  return NextResponse.json({
-    database: { totalRows, sizeBytes, limitBytes, usagePercent, tables, checkedAt },
-    website: null,
-    alerts,
-  }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
 }
