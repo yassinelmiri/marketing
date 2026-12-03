@@ -5032,3 +5032,100 @@
   .wa-campaign .wa-current-actions > * { flex: 1 1 100%; }
   .wa-campaign .wa-qr-modal { padding: 20px 16px; }
 }
+
+
+/* SMS device management — clearer phone identity and readable device status */
+.sms-devices-settings { gap: 16px; }
+.sms-devices-panel { display: grid; gap: 20px; padding: 24px; }
+.sms-devices-heading,
+.sms-devices-title,
+.sms-devices-actions,
+.sms-pairing-code,
+.sms-device-card-top {
+  display: flex;
+  align-items: center;
+}
+.sms-devices-heading { justify-content: space-between; gap: 16px; }
+.sms-devices-title { gap: 14px; min-width: 0; }
+.sms-devices-title-icon,
+.sms-device-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--blue-50);
+  color: var(--blue);
+}
+.sms-devices-title h2 { margin: 0; color: var(--text-strong); font-size: 19px; font-weight: 800; }
+.sms-devices-title p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.sms-refresh-button { flex: 0 0 auto; }
+.sms-devices-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.sms-devices-intro p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.sms-devices-live-dot { width: 9px; height: 9px; margin-top: 5px; flex: 0 0 auto; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 4px rgba(22,163,74,.12); }
+.sms-devices-actions { flex-wrap: wrap; gap: 12px; }
+.sms-devices-actions > span { color: var(--muted); font-size: 12px; }
+.sms-pairing-code {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--blue);
+  border-radius: 14px;
+  background: var(--blue-50);
+}
+.sms-pairing-copy strong { color: var(--text-strong); font-size: 13px; }
+.sms-pairing-copy p { margin: 8px 0 5px; color: var(--blue-600); font-size: 25px; font-weight: 850; letter-spacing: .12em; overflow-wrap: anywhere; }
+.sms-pairing-copy small { color: var(--muted); }
+.sms-devices-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 4px; }
+.sms-devices-list-heading h3 { margin: 0; color: var(--text-strong); font-size: 15px; font-weight: 800; }
+.sms-devices-list-heading > span { color: var(--muted); font-size: 12px; }
+.sms-devices-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.sms-device-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--surface);
+  box-shadow: var(--sh-sm);
+}
+.sms-device-card-top { justify-content: space-between; gap: 10px; }
+.sms-device-icon { width: 42px; height: 42px; border-radius: 12px; }
+.sms-device-status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border-radius: 999px; font-size: 11px; font-weight: 750; white-space: nowrap; }
+.sms-device-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.sms-device-status.is-online { color: #15803d; background: #dcfce7; }
+.sms-device-status.is-offline { color: #a16207; background: #fef3c7; }
+.sms-device-status.is-revoked { color: #b91c1c; background: #fee2e2; }
+.sms-device-card h4 { margin: 15px 0 4px; color: var(--text-strong); font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.sms-device-phone { margin-bottom: 15px; color: var(--blue-600); font-size: 15px; font-weight: 750; overflow-wrap: anywhere; }
+.sms-device-details { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: 9px 12px; padding: 13px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.sms-device-details span { color: var(--muted); font-size: 11px; }
+.sms-device-details strong { color: var(--text); font-size: 11px; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.sms-device-revoke { margin-top: 13px; padding: 8px 11px; border: 1px solid #fecaca; border-radius: 9px; background: transparent; color: #b91c1c; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sms-device-revoke:hover { background: #fef2f2; }
+.sms-device-empty { grid-column: 1 / -1; display: grid; justify-items: center; gap: 8px; padding: 30px 20px; border: 1px dashed var(--border-strong); border-radius: 14px; text-align: center; }
+.sms-device-empty > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--surface-2); color: var(--muted); }
+.sms-device-empty strong { color: var(--text-strong); font-size: 14px; }
+.sms-device-empty p { max-width: 390px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+@media (max-width: 700px) {
+  .sms-devices-panel { padding: 17px; }
+  .sms-devices-heading { align-items: flex-start; flex-direction: column; }
+  .sms-refresh-button { align-self: flex-end; }
+  .sms-devices-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  .sms-device-details { grid-template-columns: 1fr; gap: 4px; }
+  .sms-device-details strong { margin-bottom: 7px; text-align: left; }
+  .sms-pairing-code { align-items: flex-start; flex-direction: column; }
+}
