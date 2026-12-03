@@ -264,6 +264,7 @@ CREATE TABLE email_campaign_recipients (
   status text NOT NULL DEFAULT 'pending',
   error_message text,
   processed_at timestamptz,
+  claimed_at timestamptz,
   smtp_account_id bigint REFERENCES smtp_accounts(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (campaign_id, email)
