@@ -27,7 +27,10 @@ export async function GET(request:NextRequest){
   if(moduleName){values.push(moduleName);filters.push(`module=$${values.length}`)}
   try{
     const result=await db.query(
-      `SELECT * FROM background_jobs ${filters.length?'WHERE '+filters.join(' AND '):''} ORDER BY created_at DESC LIMIT 100`,values,
+      `SELECT id,module,job_type,title,status,progress,processed_items,total_items,logs,
+              error_message,created_by,attempts,max_attempts,created_at,updated_at,started_at,finished_at
+         FROM background_jobs ${filters.length?'WHERE '+filters.join(' AND '):''}
+        ORDER BY created_at DESC LIMIT 100`,values,
     )
     return NextResponse.json({jobs:result.rows},{headers:{'Cache-Control':'private, no-store'}})
   }catch(error){console.error('[jobs] GET failed:',error);return bad('Chargement des jobs impossible.',503)}
