@@ -157,7 +157,8 @@ export async function GET(request:NextRequest){
         `SELECT count(*) FILTER(WHERE status='sent')::int AS sent,
                 count(*) FILTER(WHERE status='failed')::int AS failed,
                 count(*) FILTER(WHERE status IN ('pending','processing'))::int AS remaining,
-                count(*)::int AS total
+                count(*)::int AS total,
+                COALESCE(jsonb_agg(jsonb_build_object('email',email,'error',error_message)) FILTER(WHERE status='failed'),'[]'::jsonb) AS failed_recipients
            FROM email_campaign_recipients WHERE campaign_id=$1`,
         [campaignId],
       )
@@ -167,10 +168,10 @@ export async function GET(request:NextRequest){
       const finished=Number(stats.remaining)===0
       const nextStatus=paused?'paused':finished?(Number(stats.failed)===0?'sent':Number(stats.sent)>0?'partial':'failed'):'pending'
       await db.query(
-        `UPDATE email_campaigns SET sent_count=$2,failed_count=$3,recipient_offset=$4,
-          status=$5,next_batch_at=$6,sent_at=CASE WHEN $7 THEN now() ELSE sent_at END,
+        `UPDATE email_campaigns SET sent_count=$2,failed_count=$3,recipient_offset=$4,failed_recipients=$5::jsonb,
+          status=$6,next_batch_at=$7,sent_at=CASE WHEN $8 THEN now() ELSE sent_at END,
           worker_locked_at=NULL,updated_at=now() WHERE id=$1`,
-        [campaignId,Number(stats.sent),Number(stats.failed),Number(stats.total)-Number(stats.remaining),nextStatus,
+        [campaignId,Number(stats.sent),Number(stats.failed),Number(stats.total)-Number(stats.remaining),JSON.stringify(stats.failed_recipients??[]),nextStatus,
          paused||finished?null:new Date(Date.now()+Math.max(0,Number(campaign.batch_delay_seconds)||0)*1000),finished],
       )
       processed.push({id:campaignId,sent,failed,status:nextStatus})
