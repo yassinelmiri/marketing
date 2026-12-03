@@ -98,48 +98,79 @@ async function importContacts(job) {
   if (!list.rowCount) throw new Error('Liste introuvable.')
 
   let created = 0
+  let processed = 0
   const errors = []
-  for (let index = 0; index < rows.length; index++) {
+
+  // Reuse one PostgreSQL connection and one transaction per 100-row chunk.
+  // Savepoints preserve row-level validation/database errors without opening
+  // a new connection and transaction for every imported contact.
+  for (let offset = 0; offset < rows.length; offset += 100) {
     if (stopping) throw new Error('Arrêt du worker demandé.')
-    if (index % 100 === 0) {
-      const current = await pool.query('SELECT status FROM background_jobs WHERE id=$1',[job.id])
-      if (current.rows[0]?.status !== 'processing') return { cancelled: true, created, errors: errors.slice(0,1000) }
+    const current = await pool.query('SELECT status FROM background_jobs WHERE id=$1', [job.id])
+    if (current.rows[0]?.status !== 'processing') {
+      return { cancelled: true, created, processed, errors: errors.slice(0, 1000) }
     }
-    const row = rows[index] || {}
-    const value = (key) => String(row[key] ?? '').trim()
-    const nom = value('nom') || value('Nom')
-    const email = value('email') || value('Email')
-    if (!nom && !email) {
-      errors.push('Ligne ' + (index + 1) + ': nom ou e-mail obligatoire.')
-      continue
-    }
+
     const client = await pool.connect()
+    let chunkCreated = 0
     try {
       await client.query('BEGIN')
-      const inserted = await client.query(
-        `INSERT INTO contacts (nom,prenom,reseau_social,telephone,mobile,address,code_postal,ville,email,profile,commentaire,created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-        [
-          nom || null, value('prenom') || null, value('raison_sociale') || value('reseau_social') || null,
-          value('telephone') || null, value('mobile') || null, value('address') || null,
-          value('code_postal') || null, value('ville') || null, email || null,
-          value('profile') || null, value('commentaire') || null, userId || null,
-        ],
-      )
-      await client.query('INSERT INTO liste_contacts (liste_id,contact_id) VALUES ($1,$2)', [listId, inserted.rows[0].id])
+      const chunk = rows.slice(offset, offset + 100)
+      for (let index = 0; index < chunk.length; index++) {
+        if (stopping) throw new Error('Arrêt du worker demandé.')
+        const row = chunk[index] || {}
+        const rowNumber = offset + index + 1
+        const value = (key) => String(row[key] ?? '').trim()
+        const nom = value('nom') || value('Nom')
+        const email = value('email') || value('Email')
+
+        if (!nom && !email) {
+          errors.push('Ligne ' + rowNumber + ': nom ou e-mail obligatoire.')
+          processed++
+          continue
+        }
+
+        await client.query('SAVEPOINT import_contact_row')
+        try {
+          const inserted = await client.query(
+            `INSERT INTO contacts (nom,prenom,reseau_social,telephone,mobile,address,code_postal,ville,email,profile,commentaire,created_by)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+            [
+              nom || null, value('prenom') || null, value('raison_sociale') || value('reseau_social') || null,
+              value('telephone') || null, value('mobile') || null, value('address') || null,
+              value('code_postal') || null, value('ville') || null, email || null,
+              value('profile') || null, value('commentaire') || null, userId || null,
+            ],
+          )
+          await client.query('INSERT INTO liste_contacts (liste_id,contact_id) VALUES ($1,$2)', [listId, inserted.rows[0].id])
+          await client.query('RELEASE SAVEPOINT import_contact_row')
+          created++
+          chunkCreated++
+        } catch (error) {
+          await client.query('ROLLBACK TO SAVEPOINT import_contact_row')
+          await client.query('RELEASE SAVEPOINT import_contact_row')
+          errors.push('Ligne ' + rowNumber + ': ' + (error instanceof Error ? error.message.slice(0, 180) : 'échec'))
+        }
+        processed++
+      }
       await client.query('COMMIT')
-      created++
+      if (processed % 100 === 0 || offset + chunk.length === rows.length) {
+        await updateProgress(job, processed, rows.length, [{
+          at: new Date().toISOString(),
+          message: 'Import: ' + created + ' contact(s) créé(s).',
+        }])
+      }
     } catch (error) {
       await client.query('ROLLBACK')
-      errors.push('Ligne ' + (index + 1) + ': ' + (error instanceof Error ? error.message.slice(0, 180) : 'échec'))
+      throw error
     } finally {
       client.release()
     }
-    if ((index + 1) % 100 === 0 || index + 1 === rows.length) {
-      await updateProgress(job, index + 1, rows.length, [{ at: new Date().toISOString(), message: 'Import: ' + created + ' contact(s) créé(s).' }])
-    }
+    // Keep the local counter explicit for easier diagnostics when chunk sizes change.
+    if (chunkCreated > 0) console.log('[job-worker] contacts imported', { jobId: job.id, chunkCreated, created })
   }
-  return { created, errors: errors.slice(0, 1000) }
+
+  return { created, processed, errors: errors.slice(0, 1000) }
 }
 
 async function runWhatsAppCampaign(job) {
