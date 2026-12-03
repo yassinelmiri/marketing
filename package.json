@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "node scripts/next-with-env.mjs start",
     "typecheck": "tsc --noEmit",
-    "worker:email": "node scripts/email-worker.mjs",
+    "worker:email": "node --env-file=.env.local scripts/email-worker.mjs",
     "worker:jobs": "node --env-file=.env.local scripts/job-worker.mjs",
     "db:setup": "node --env-file=.env.local scripts/apply-schema.mjs",
     "admin:create": "node --env-file=.env.local scripts/create-admin.mjs"
