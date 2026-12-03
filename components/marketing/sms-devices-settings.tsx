@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Copy, Plus, RefreshCw, Smartphone } from 'lucide-react'
+import { Copy, Plus, RefreshCw, Smartphone, Trash2 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 
 type Device = { id:string; name:string; phone_number:string|null; app_version:string|null; status:string; capacity_per_minute:number; last_seen_at:string|null; online:boolean }
@@ -36,12 +36,12 @@ export function SmsDevicesSettings({active=true}:{active?:boolean}) {
     finally{setBusy(false)}
   }
   async function revokeDevice(id:string){
-    if(!window.confirm('Révoquer cet appareil ? Il ne pourra plus récupérer de SMS.'))return
+    if(!window.confirm('Supprimer ce téléphone de la liste ? Son accès sera révoqué et il ne pourra plus récupérer de SMS.'))return
     try{
       const response=await fetch('/api/sms/devices',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({deviceId:id})})
       const data=await response.json().catch(()=>({}))
       if(!response.ok)throw new Error(data.error||'Révocation impossible.')
-      await refresh();toast.success('Appareil révoqué','Son jeton a été invalidé.')
+      setDevices(current=>current.filter(device=>device.id!==id));toast.success('Téléphone supprimé','Son accès a été révoqué et retiré de la liste.')
     }catch(e){toast.error('Erreur',e instanceof Error?e.message:'Erreur inconnue.')}
   }
   return <section className="workspace-section sms-devices-settings">
@@ -60,7 +60,7 @@ export function SmsDevicesSettings({active=true}:{active?:boolean}) {
           <h4>{device.name}</h4>
           <div className="sms-device-phone">{device.phone_number||'Numéro SIM non renseigné'}</div>
           <div className="sms-device-details"><span>Application</span><strong>{device.app_version||'Version inconnue'}</strong><span>Dernière activité</span><strong>{device.last_seen_at?new Date(device.last_seen_at).toLocaleString('fr-FR'):'Jamais'}</strong><span>Capacité indicative</span><strong>{device.capacity_per_minute} SMS/min</strong></div>
-          {device.status!=='revoked'&&<button type="button" className="sms-device-revoke" onClick={()=>void revokeDevice(device.id)}>Révoquer cet appareil</button>}
+          {device.status!=='revoked'&&<button type="button" className="sms-device-revoke" onClick={()=>void revokeDevice(device.id)}><Trash2 size={15}/> Supprimer le téléphone</button>}
         </article>)}
       </div>
     </div>
