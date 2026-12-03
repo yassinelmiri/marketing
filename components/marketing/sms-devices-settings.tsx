@@ -44,17 +44,24 @@ export function SmsDevicesSettings({active=true}:{active?:boolean}) {
       await refresh();toast.success('Appareil révoqué','Son jeton a été invalidé.')
     }catch(e){toast.error('Erreur',e instanceof Error?e.message:'Erreur inconnue.')}
   }
-  return <section className="workspace-section">
-    <div className="workspace-panel">
-      <div className="workspace-panel-header"><h2><Smartphone aria-hidden="true"/> Appareils SMS</h2><button type="button" className="workspace-secondary" onClick={()=>void refresh()}><RefreshCw size={15}/> Actualiser</button></div>
-      <p className="workspace-muted">Associe un téléphone Android. Les SMS sont envoyés depuis sa carte SIM, pas par un fournisseur externe. Actualisation automatique toutes les 15 secondes.</p>
-      <div className="workspace-import-actions"><button type="button" className="workspace-primary" onClick={()=>void generatePairing()} disabled={busy}><Plus size={16}/> Générer un code d’appairage</button></div>
-      {pairingCode&&<div className="workspace-note"><div><strong>Code à saisir dans l’application Android</strong><p style={{fontSize:22,fontWeight:800,letterSpacing:2,margin:'8px 0'}}>{pairingCode}</p><small>Expire : {new Date(pairingExpiry).toLocaleString('fr-FR')} · usage unique</small></div><button type="button" onClick={()=>void navigator.clipboard.writeText(pairingCode)}><Copy size={16}/> Copier</button></div>}
-      <div className="workspace-list">
-        {devices.length===0?<div className="workspace-empty"><Smartphone/><p>Aucun téléphone associé.</p></div>:devices.map(device=><div className="workspace-list-row" key={device.id}>
-          <div><strong>{device.name}</strong><p>{device.phone_number||'SIM non renseignée'} · {device.app_version||'Version inconnue'}</p><small>{device.online?'Connecté':device.status==='revoked'?'Révoqué':'Déconnecté'} · Dernière activité : {device.last_seen_at?new Date(device.last_seen_at).toLocaleString('fr-FR'):'Jamais'} · Capacité indicative : {device.capacity_per_minute}/min</small></div>
-          {device.status!=='revoked'&&<button type="button" onClick={()=>void revokeDevice(device.id)}>Révoquer</button>}
-        </div>)}
+  return <section className="workspace-section sms-devices-settings">
+    <div className="workspace-panel sms-devices-panel">
+      <div className="sms-devices-heading">
+        <div className="sms-devices-title"><span className="sms-devices-title-icon"><Smartphone aria-hidden="true"/></span><div><h2>Appareils SMS</h2><p>Gérez les téléphones Android utilisés pour envoyer les SMS.</p></div></div>
+        <button type="button" className="workspace-secondary sms-refresh-button" onClick={()=>void refresh()}><RefreshCw size={15}/> Actualiser</button>
+      </div>
+      <div className="sms-devices-intro"><span className="sms-devices-live-dot"/><p>Les SMS sont envoyés depuis la carte SIM du téléphone associé, sans fournisseur externe. Actualisation automatique toutes les 15 secondes.</p></div>
+      <div className="sms-devices-actions"><button type="button" className="workspace-primary" onClick={()=>void generatePairing()} disabled={busy}><Plus size={16}/> {busy?'Génération…':'Associer un téléphone'}</button><span>Un code à usage unique sera généré pour l’application Android.</span></div>
+      {pairingCode&&<div className="sms-pairing-code"><div className="sms-pairing-copy"><strong>Code à saisir dans l’application Android</strong><p>{pairingCode}</p><small>Expire le {new Date(pairingExpiry).toLocaleString('fr-FR')} · usage unique</small></div><button type="button" className="workspace-secondary" onClick={()=>void navigator.clipboard.writeText(pairingCode)}><Copy size={16}/> Copier le code</button></div>}
+      <div className="sms-devices-list-heading"><h3>Téléphones associés</h3><span>{devices.length} appareil{devices.length>1?'s':''}</span></div>
+      <div className="sms-devices-grid">
+        {devices.length===0?<div className="sms-device-empty"><span><Smartphone/></span><strong>Aucun téléphone associé</strong><p>Associez un téléphone Android pour commencer à envoyer des SMS depuis sa carte SIM.</p></div>:devices.map(device=><article className="sms-device-card" key={device.id}>
+          <div className="sms-device-card-top"><span className="sms-device-icon"><Smartphone/></span><span className={`sms-device-status ${device.status==='revoked'?'is-revoked':device.online?'is-online':'is-offline'}`}><i/>{device.status==='revoked'?'Révoqué':device.online?'Connecté':'Déconnecté'}</span></div>
+          <h4>{device.name}</h4>
+          <div className="sms-device-phone">{device.phone_number||'Numéro SIM non renseigné'}</div>
+          <div className="sms-device-details"><span>Application</span><strong>{device.app_version||'Version inconnue'}</strong><span>Dernière activité</span><strong>{device.last_seen_at?new Date(device.last_seen_at).toLocaleString('fr-FR'):'Jamais'}</strong><span>Capacité indicative</span><strong>{device.capacity_per_minute} SMS/min</strong></div>
+          {device.status!=='revoked'&&<button type="button" className="sms-device-revoke" onClick={()=>void revokeDevice(device.id)}>Révoquer cet appareil</button>}
+        </article>)}
       </div>
     </div>
 
