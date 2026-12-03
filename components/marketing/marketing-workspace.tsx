@@ -35,18 +35,18 @@ import {
   setCampagneListes,
   setCampagneMembres,
   addCampagneComment,
-} from '@/lib/supabase/marketing-data'
+} from '@/lib/data/marketing-data'
 
 import { type ViewKey } from '@/lib/permissions'
 import { resolveWorkspacePermissions } from '@/lib/permissions/workspace'
 import { NAV_ITEMS, PAGE_TITLES } from './workspace-config'
 
-import { loadWorkspaceTeamData } from '@/lib/supabase/workspace-team-data'
+import { loadWorkspaceTeamData } from '@/lib/data/workspace-team-data'
 import { useToast } from '@/components/ui/toast'
 import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 
 
-export function MarketingWorkspace({ initialData = null }: { initialData?: Awaited<ReturnType<typeof import('@/lib/supabase/workspace-initial-data').loadWorkspaceInitialData>> | null }) {
+export function MarketingWorkspace({ initialData = null }: { initialData?: Awaited<ReturnType<typeof import('@/lib/data/workspace-initial-data').loadWorkspaceInitialData>> | null }) {
   const router = useRouter()
   const toast = useToast()
 
