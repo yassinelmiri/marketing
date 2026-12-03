@@ -65,6 +65,7 @@ export async function POST(request:NextRequest){
        ON CONFLICT(campaign_id,contact_id) DO NOTHING RETURNING id`,
       [campaign.rows[0].id,listId],
     )
+    if(!inserted.rowCount)throw new Error('Aucun destinataire avec numéro E.164 et consentement SMS actif.')
     const skipped=await client.query(
       `SELECT count(*)::int AS count FROM contacts c JOIN liste_contacts lc ON lc.contact_id=c.id
         WHERE lc.liste_id=$1 AND NOT EXISTS(
@@ -75,7 +76,7 @@ export async function POST(request:NextRequest){
     await client.query('UPDATE sms_campaigns SET total_count=$2,updated_at=now() WHERE id=$1',[campaign.rows[0].id,inserted.rowCount??0])
     await client.query('COMMIT')
     return NextResponse.json({success:true,campaignId:Number(campaign.rows[0].id),eligible:inserted.rowCount??0,excludedWithoutConsent:Number(skipped.rows[0]?.count??0)},{status:201})
-  }catch(error){await client.query('ROLLBACK');const message=error instanceof Error?error.message:'';const safe=['Appareil actif introuvable.','Liste introuvable ou accès refusé.'];console.error('[sms/campaigns] create failed:',error);return bad(safe.includes(message)?message:'Création de la campagne impossible.',safe.includes(message)?400:500)}
+  }catch(error){await client.query('ROLLBACK');const message=error instanceof Error?error.message:'';const safe=['Appareil actif introuvable.','Liste introuvable ou accès refusé.','Aucun destinataire avec numéro E.164 et consentement SMS actif.'];console.error('[sms/campaigns] create failed:',error);return bad(safe.includes(message)?message:'Création de la campagne impossible.',safe.includes(message)?400:500)}
   finally{client.release()}
 }
 export async function PATCH(request:NextRequest){
