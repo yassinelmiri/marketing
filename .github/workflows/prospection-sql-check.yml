@@ -11,6 +11,20 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    env:
+      NODE_ENV: production
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: marketing_ci
+      PGUSER: marketing_ci
+      PGPASSWORD: marketing_ci
+      PGSSL: "false"
+      APP_URL: http://localhost:3000
+      ROOT_ADMIN_EMAIL: admin@example.com
+      SMTP_ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000000
+      WHATSAPP_SESSION_ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000000
+      PROSPECTION_CONFIG_ENCRYPTION_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+      CRON_SECRET: ci-only-secret-not-for-production
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,3 +48,5 @@ jobs:
         run: npm install --ignore-scripts
       - name: TypeScript validation
         run: npm run typecheck
+      - name: Production build
+        run: npm run build
