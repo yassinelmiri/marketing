@@ -152,10 +152,7 @@ export async function POST(request: NextRequest) {
           await client.query('DELETE FROM campagne_membres WHERE campagne_id=$1', [campaignId])
           for (const userId of ids) await client.query('INSERT INTO campagne_membres (campagne_id,user_id) VALUES ($1,$2)', [campaignId,userId])
         } else if (action === 'set-list-campaigns') {
-          if (Number(access.user.role_id) !== 1) {
-            const owned = await client.query('SELECT count(*)::int AS total FROM campagnes WHERE id=ANY($1::bigint[]) AND user_id=$2',[ids,access.user.id])
-            if (Number(owned.rows[0]?.total ?? 0) !== ids.length) throw new Error('Vous ne pouvez associer que vos propres campagnes.')
-          }
+          if (Number(access.user.role_id) !== 1) throw new Error('Seul un administrateur peut réorganiser les campagnes d’une liste.')
           await client.query('DELETE FROM campagne_listes WHERE liste_id=$1', [listId])
           for (const id of ids) await client.query('INSERT INTO campagne_listes (campagne_id,liste_id) VALUES ($1,$2)', [id,listId])
         } else {
@@ -192,6 +189,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Action inconnue.' }, { status: 400 })
   } catch (error) {
     console.error('[workspace/marketing] POST failed:', error)
-    return NextResponse.json({ error: 'Opération impossible. Vérifiez les données et les autorisations.' }, { status: 500 })
+    const message = error instanceof Error ? error.message : 'Opération impossible.'
+    const forbidden = message.includes('Seul un administrateur') || message.includes('Vous ne pouvez')
+    return NextResponse.json({ error: message }, { status: forbidden ? 403 : 500 })
   }
 }
