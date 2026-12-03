@@ -32,3 +32,4 @@ next-env.d.ts
 # WhatsApp Web runtime authentication/session data (never commit)
 /.wwebjs_auth/
 /.wwebjs_cache/
+\n.wwebjs_auth/\n\n.wwebjs_remote/\n
