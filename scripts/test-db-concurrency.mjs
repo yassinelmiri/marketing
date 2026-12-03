@@ -1,0 +1,80 @@
+import pg from 'pg'
+import { randomUUID } from 'node:crypto'
+
+const { Pool } = pg
+const pool = new Pool({
+  ...(process.env.DATABASE_URL ? { connectionString: process.env.DATABASE_URL } : {}),
+  ...(process.env.PGHOST ? { host: process.env.PGHOST } : {}),
+  ...(process.env.PGPORT ? { port: Number(process.env.PGPORT) } : {}),
+  ...(process.env.PGDATABASE ? { database: process.env.PGDATABASE } : {}),
+  ...(process.env.PGUSER ? { user: process.env.PGUSER } : {}),
+  ...(process.env.PGPASSWORD ? { password: process.env.PGPASSWORD } : {}),
+  max: 4,
+  min: 0,
+  connectionTimeoutMillis: 5000,
+  application_name: 'g-marketing-db-concurrency-test',
+})
+
+const probeIds = [randomUUID(), randomUUID()]
+
+async function claim(workerId) {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const result = await client.query(
+      `UPDATE background_jobs
+          SET status='processing', locked_at=now(), locked_by=$1, attempts=attempts+1
+        WHERE id=(
+          SELECT id FROM background_jobs
+           WHERE id=ANY($2::uuid[]) AND status='queued'
+           ORDER BY created_at,id
+           FOR UPDATE SKIP LOCKED LIMIT 1
+        )
+        RETURNING id`,
+      [workerId, probeIds],
+    )
+    await client.query('COMMIT')
+    return result.rows[0]?.id ?? null
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+try {
+  await pool.query(
+    `INSERT INTO background_jobs (id,module,job_type,title,status)
+     VALUES ($1,'ci','ci.concurrency.probe','CI concurrency probe','queued'),
+            ($2,'ci','ci.concurrency.probe','CI concurrency probe','queued')`,
+    probeIds,
+  )
+
+  const claimed = await Promise.all([claim('ci-worker-a'), claim('ci-worker-b')])
+  if (claimed.some((id) => !id) || new Set(claimed).size !== 2) {
+    throw new Error('SKIP LOCKED concurrency check failed: workers did not claim two distinct jobs.')
+  }
+
+  const indexes = await pool.query(
+    `SELECT indexname FROM pg_indexes
+      WHERE schemaname='public' AND indexname=ANY($1::text[])`,
+    [[
+      'contacts_created_id_desc_idx',
+      'campagne_membres_user_campaign_idx',
+      'campagne_listes_list_campaign_idx',
+      'task_assignments_user_task_idx',
+      'notifications_user_unread_created_idx',
+      'email_unsubscribes_email_lower_idx',
+      'email_campaigns_due_id_idx',
+    ]],
+  )
+  if (indexes.rowCount !== 7) {
+    throw new Error('Expected 7 performance indexes; found ' + indexes.rowCount + '.')
+  }
+
+  console.log('[db-test] SKIP LOCKED claimed two distinct jobs; performance indexes verified.')
+} finally {
+  await pool.query('DELETE FROM background_jobs WHERE id=ANY($1::uuid[])', [probeIds]).catch(() => {})
+  await pool.end()
+}
