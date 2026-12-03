@@ -35,6 +35,12 @@ export async function POST(request:NextRequest){
         `UPDATE sms_campaigns SET failed_count=(SELECT count(*) FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('failed','rejected')),updated_at=now() WHERE id=$1`,
         [row.campaign_id],
       )
+      await client.query(
+        `UPDATE sms_campaigns SET status='completed',finished_at=now(),updated_at=now()
+          WHERE id=$1 AND status='sending'
+            AND NOT EXISTS(SELECT 1 FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('pending','processing'))`,
+        [row.campaign_id],
+      )
     }
     const claimed=await client.query(
       `SELECT r.id,r.phone_e164,c.message,r.contact_id,coalesce(consent.status='granted' AND consent.consented_at IS NOT NULL AND consent.revoked_at IS NULL,false) AS opt_in
