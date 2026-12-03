@@ -109,6 +109,7 @@ export async function POST(request: NextRequest) {
       if (!(await canManageCampaign(access.user,id))) return NextResponse.json({ error: 'Vous ne pouvez modifier que vos propres campagnes.' }, { status: 403 })
       const titre = typeof body.titre === 'string' ? body.titre.trim().slice(0, 200) : null
       if (titre !== null && !titre) return NextResponse.json({ error: 'Le titre est obligatoire.' }, { status: 400 })
+      const typeId = body.type_campagne_id === undefined ? null : await resolveCampaignTypeId(body.type_campagne_id)
       const result = await db.query(
         `UPDATE campagnes
             SET type_campagne_id=COALESCE($2,type_campagne_id),
@@ -118,7 +119,7 @@ export async function POST(request: NextRequest) {
                 status=COALESCE($6,status),
                 date_modification=now()
           WHERE id=$1 RETURNING id`,
-        [id, validId(body.type_campagne_id), titre, typeof body.cible === 'string' ? body.cible : null, typeof body.note === 'string' ? body.note : null, typeof body.status === 'string' ? body.status : null],
+        [id, typeId, titre, typeof body.cible === 'string' ? body.cible : null, typeof body.note === 'string' ? body.note : null, typeof body.status === 'string' ? body.status : null],
       )
       if (!result.rowCount) return NextResponse.json({ error: 'Campagne introuvable.' }, { status: 404 })
       return NextResponse.json({ success: true })
