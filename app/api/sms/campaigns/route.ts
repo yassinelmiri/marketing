@@ -18,7 +18,8 @@ export async function GET(){
   const auth=await authorize();if('response'in auth)return auth.response
   const result=await db.query(
     `SELECT c.id,c.name,c.message,c.status,c.total_count,c.sent_count,c.failed_count,c.created_at,c.updated_at,
-            d.name AS device_name,d.status AS device_status
+            d.name AS device_name,d.status AS device_status,
+            (SELECT count(*)::int FROM sms_campaign_recipients r WHERE r.campaign_id=c.id AND r.status IN ('pending','processing')) AS pending_count
        FROM sms_campaigns c JOIN sms_devices d ON d.id=c.device_id
       WHERE ($1::boolean OR c.user_id=$2)
       ORDER BY c.updated_at DESC LIMIT 200`,[auth.isAdmin,auth.user.id],
