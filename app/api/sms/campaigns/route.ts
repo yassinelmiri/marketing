@@ -107,6 +107,7 @@ export async function PATCH(request:NextRequest){
       if(['completed','stopped'].includes(campaign.status)){await client.query('ROLLBACK');return bad('La campagne est déjà terminée.',409)}
       await client.query(`UPDATE sms_campaigns SET status='stopped',finished_at=now(),updated_at=now() WHERE id=$1`,[id])
       await client.query(`UPDATE sms_campaign_recipients SET status='rejected',lease_until=NULL,error_message='Campaign stopped' WHERE campaign_id=$1 AND status IN ('pending','processing')`,[id])
+      await client.query(`UPDATE sms_campaigns SET failed_count=(SELECT count(*) FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('failed','rejected')),updated_at=now() WHERE id=$1`,[id])
     }
     await client.query('COMMIT')
     return NextResponse.json({success:true,status:action==='start'||action==='resume'?'sending':action==='pause'?'paused':'stopped'})
