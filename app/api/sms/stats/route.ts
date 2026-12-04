@@ -26,10 +26,10 @@ export async function GET() {
            WHERE d.status='active' AND d.token_expires_at>now()
              AND d.last_seen_at>now()-interval '2 minutes'
              AND ($1::boolean OR d.user_id=$2)) AS connected_devices,
-         count(*) FILTER (WHERE r.status='submitted' AND r.submitted_at >= date_trunc('day',now()))::int AS today_submitted,
+         count(*) FILTER (WHERE r.status='submitted' AND r.submitted_at >= (date_trunc('day',now() AT TIME ZONE 'Africa/Casablanca') AT TIME ZONE 'Africa/Casablanca'))::int AS today_submitted,
          count(*) FILTER (WHERE r.status='submitted'
-           AND r.submitted_at >= date_trunc('day',now())-interval '1 day'
-           AND r.submitted_at < date_trunc('day',now()))::int AS yesterday_submitted
+           AND r.submitted_at >= ((date_trunc('day',now() AT TIME ZONE 'Africa/Casablanca')-interval '1 day') AT TIME ZONE 'Africa/Casablanca')
+           AND r.submitted_at < (date_trunc('day',now() AT TIME ZONE 'Africa/Casablanca') AT TIME ZONE 'Africa/Casablanca'))::int AS yesterday_submitted
        FROM sms_campaign_recipients r
        JOIN sms_campaigns c ON c.id=r.campaign_id
        WHERE ($1::boolean OR c.user_id=$2)`,
@@ -38,9 +38,10 @@ export async function GET() {
     db.query(
       `SELECT to_char(days.day,'YYYY-MM-DD') AS day,
               count(r.id) FILTER (WHERE r.status='submitted')::int AS submitted
-         FROM generate_series(current_date-6,current_date,interval '1 day') AS days(day)
+         FROM generate_series((now() AT TIME ZONE 'Africa/Casablanca')::date-6,(now() AT TIME ZONE 'Africa/Casablanca')::date,interval '1 day') AS days(day)
          LEFT JOIN sms_campaign_recipients r
-           ON r.submitted_at >= days.day AND r.submitted_at < days.day+interval '1 day'
+           ON r.submitted_at >= (days.day AT TIME ZONE 'Africa/Casablanca')
+          AND r.submitted_at < ((days.day+interval '1 day') AT TIME ZONE 'Africa/Casablanca')
          LEFT JOIN sms_campaigns c ON c.id=r.campaign_id AND ($1::boolean OR c.user_id=$2)
         WHERE r.id IS NULL OR c.id IS NOT NULL
         GROUP BY days.day ORDER BY days.day`,
