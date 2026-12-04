@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, MessageSquare, Send, Smartphone, Users } from 'lucide-react'
+import { Activity, Check, MessageSquare, Send, ShieldAlert, Smartphone, Users, X } from 'lucide-react'
 import type { ListeContact } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
 import { SmsIndividualSender } from './sms-individual-sender'
@@ -10,6 +10,7 @@ import { SmsHistoryView } from './sms-history-view'
 type Device = { id:string; name:string; status:string; online:boolean }
 type Campaign = { id:number; name:string; status:string; total_count:number; sent_count:number; failed_count:number; pending_count:number; device_name:string }
 type Stats = Record<string,number>
+type SmsPermission = { phone_e164:string; status:'PENDING'|'ALLOWED'|'OPTED_OUT'; reason:string|null; updated_at:string; created_at:string|null }
 
 interface SmsSenderViewProps {
   listes:ListeContact[]
@@ -30,25 +31,32 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
   const [loading,setLoading]=useState(true)
+  const [permissions,setPermissions]=useState<SmsPermission[]>([])
+  const [permissionBusy,setPermissionBusy]=useState<string|null>(null)
+  const [permissionFilter,setPermissionFilter]=useState('ALL')
 
   const refresh=useCallback(async()=>{
-    const [deviceResponse,campaignResponse,statsResponse]=await Promise.all([
+    const [deviceResponse,campaignResponse,statsResponse,permissionResponse]=await Promise.all([
       fetch('/api/sms/devices',{cache:'no-store'}),
       fetch('/api/sms/campaigns',{cache:'no-store'}),
       fetch('/api/sms/stats',{cache:'no-store'}),
+      fetch('/api/sms/permissions',{cache:'no-store'}),
     ])
-    const [deviceData,campaignData,statsData]=await Promise.all([
+    const [deviceData,campaignData,statsData,permissionData]=await Promise.all([
       deviceResponse.json().catch(()=>({})),
       campaignResponse.json().catch(()=>({})),
       statsResponse.json().catch(()=>({})),
+      permissionResponse.json().catch(()=>({})),
     ])
     if(!deviceResponse.ok)throw new Error(deviceData.error||'Téléphones indisponibles.')
     if(!campaignResponse.ok)throw new Error(campaignData.error||'Campagnes indisponibles.')
     if(!statsResponse.ok)throw new Error(statsData.error||'Statistiques indisponibles.')
+    if(!permissionResponse.ok)throw new Error(permissionData.error||'Autorisations SMS indisponibles.')
     const nextDevices=Array.isArray(deviceData.devices)?deviceData.devices as Device[]:[]
     setDevices(nextDevices)
     setCampaigns(Array.isArray(campaignData.campaigns)?campaignData.campaigns:[])
     setStats(statsData.stats??{})
+    setPermissions(Array.isArray(permissionData.permissions)?permissionData.permissions:[])
     setDeviceId(current=>nextDevices.some(device=>device.id===current&&device.online)
       ?current:nextDevices.find(device=>device.online)?.id??'')
   },[])
@@ -67,6 +75,18 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
     const data=await response.json().catch(()=>({}))
     if(!response.ok)throw new Error(data.error||'Opération impossible.')
     return data
+  }
+
+  async function reviewPermission(phone:string,action:'grant'|'reject'){
+    setPermissionBusy(phone)
+    try{
+      const response=await fetch('/api/sms/permissions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,action})})
+      const data=await response.json().catch(()=>({}))
+      if(!response.ok)throw new Error(data.error||'Mise à jour impossible.')
+      await refresh()
+      toast.success(action==='grant'?'Autorisation validée':'Numéro refusé',action==='grant'?'Le numéro est autorisé si le consentement explicite a bien été obtenu.':'Le numéro reste en attente et ne peut pas recevoir de SMS.')
+    }catch(error){toast.error('Révision impossible',error instanceof Error?error.message:'Erreur inconnue.')}
+    finally{setPermissionBusy(null)}
   }
 
   async function sendToList(){
@@ -113,6 +133,16 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
         <span className={'email-stat-icon '+tone}><Activity size={19}/></span>
         <div><strong>{loading?'—':number(value)}</strong><span>{label}</span></div>
       </div>)}
+    </div>
+
+    <div className="workspace-panel">
+      <div className="workspace-panel-header"><h2><ShieldAlert aria-hidden="true"/> Autorisations SMS</h2><span className="workspace-muted">{permissions.length} numéro(s)</span></div>
+      <p className="workspace-muted">Vérifie chaque numéro. « Valider » confirme que tu as obtenu une autorisation SMS explicite. « Refuser » laisse le numéro en attente sans le classer comme STOP.</p>
+      <div className="workspace-import-actions" style={{marginBottom:12}}><select aria-label="Filtrer les autorisations SMS" value={permissionFilter} onChange={event=>setPermissionFilter(event.target.value)}><option value="ALL">Tous les statuts</option><option value="PENDING">En attente</option><option value="ALLOWED">Validés</option><option value="OPTED_OUT">STOP / désinscrits</option></select><span className="workspace-muted">Actualisation automatique toutes les 15 secondes</span></div>
+      <div style={{overflowX:'auto'}}><table className="workspace-table" style={{width:'100%',minWidth:650,borderCollapse:'collapse'}}><thead><tr><th style={{textAlign:'left',padding:10}}>Numéro</th><th style={{textAlign:'left',padding:10}}>Statut</th><th style={{textAlign:'left',padding:10}}>Motif</th><th style={{textAlign:'left',padding:10}}>Date</th><th style={{textAlign:'right',padding:10}}>Décision</th></tr></thead><tbody>
+      {permissions.filter(item=>permissionFilter==='ALL'||item.status===permissionFilter).map(item=><tr key={item.phone_e164}><td style={{padding:10,fontWeight:600,whiteSpace:'nowrap'}}>{item.phone_e164}</td><td style={{padding:10}}>{item.status==='ALLOWED'?'Validé':item.status==='OPTED_OUT'?'STOP / désinscrit':'En attente'}</td><td style={{padding:10}}>{item.reason||'—'}</td><td style={{padding:10,whiteSpace:'nowrap'}}>{new Date(item.updated_at).toLocaleString('fr-FR')}</td><td style={{padding:10,textAlign:'right',whiteSpace:'nowrap'}}>{item.status==='PENDING'?<><button type="button" className="workspace-primary" style={{marginRight:6}} disabled={permissionBusy===item.phone_e164} onClick={()=>void reviewPermission(item.phone_e164,'grant')}><Check size={14}/> Valider</button><button type="button" className="workspace-secondary" disabled={permissionBusy===item.phone_e164} onClick={()=>void reviewPermission(item.phone_e164,'reject')}><X size={14}/> Refuser</button></>:item.status==='OPTED_OUT'?<span className="workspace-muted">STOP protégé</span>:<span className="workspace-muted">Autorisé</span>}</td></tr>)}
+      {permissions.filter(item=>permissionFilter==='ALL'||item.status===permissionFilter).length===0&&<tr><td colSpan={5} style={{padding:18,textAlign:'center'}} className="workspace-muted">Aucun numéro dans cette catégorie.</td></tr>}
+      </tbody></table></div>
     </div>
 
     <SmsIndividualSender />
