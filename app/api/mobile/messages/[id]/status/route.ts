@@ -40,7 +40,7 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
     )
     await client.query(
       `UPDATE sms_campaigns SET status='completed',finished_at=now()
-        WHERE id=$1 AND status='sending'
+        WHERE id=$1 AND status IN ('sending','paused')
           AND NOT EXISTS(SELECT 1 FROM sms_campaign_recipients WHERE campaign_id=$1 AND status IN ('pending','processing'))`,
       [row.campaign_id],
     )
