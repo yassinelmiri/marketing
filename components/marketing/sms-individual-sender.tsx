@@ -83,7 +83,7 @@ export function SmsIndividualSender() {
 
   async function savePhoneConsent() {
     const cleanPhone = phone.trim()
-    if (!/^\\+?[0-9\\s().-]+$/.test(cleanPhone) || !consentSource.trim() || !consentProof.trim()) {
+    if (!/^\+?[0-9\s().-]+$/.test(cleanPhone) || !consentSource.trim() || !consentProof.trim()) {
       toast.error('Preuve obligatoire', 'Renseigne le numéro, la source et la preuve réelle du consentement.')
       return
     }
