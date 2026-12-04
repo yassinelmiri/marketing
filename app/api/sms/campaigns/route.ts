@@ -104,13 +104,22 @@ export async function POST(request: NextRequest) {
        FROM contacts c
        JOIN liste_contacts lc ON lc.contact_id=c.id
        JOIN LATERAL (
-         SELECT regexp_replace(trim(candidate.phone), '[[:space:]().-]', '', 'g') AS phone_e164
-         FROM (VALUES (c.mobile,1),(c.telephone,2)) AS candidate(phone,priority)
-         WHERE trim(coalesce(candidate.phone,'')) <> ''
-           AND regexp_replace(trim(candidate.phone), '[[:space:]().-]', '', 'g') ~ '^\\+[1-9][0-9]{7,14}$'
-         ORDER BY candidate.priority
-         LIMIT 1
+         SELECT CASE
+           WHEN compact LIKE '+%' THEN compact
+           WHEN compact LIKE '00%' THEN '+' || substring(compact FROM 3)
+           WHEN compact ~ '^212[567][0-9]{8}$' THEN '+' || compact
+           WHEN compact ~ '^0[567][0-9]{8}$' THEN '+212' || substring(compact FROM 2)
+           ELSE compact
+         END AS phone_e164
+         FROM (
+           SELECT regexp_replace(trim(candidate.phone), '[[:space:]().-]', '', 'g') AS compact
+           FROM (VALUES (c.mobile,1),(c.telephone,2)) AS candidate(phone,priority)
+           WHERE trim(coalesce(candidate.phone,'')) <> ''
+           ORDER BY candidate.priority
+           LIMIT 1
+         ) normalized
        ) chosen ON TRUE
+       
        JOIN sms_permissions sp ON sp.phone_e164=chosen.phone_e164 AND sp.status='ALLOWED'
        WHERE lc.liste_id=$2
          AND NOT EXISTS (SELECT 1 FROM sms_opt_outs o WHERE o.phone_e164=chosen.phone_e164)
@@ -125,30 +134,34 @@ export async function POST(request: NextRequest) {
     if (!inserted.rowCount) throw new Error('Aucun destinataire avec numéro E.164 et consentement SMS actif.')
 
     const skipped = await client.query(
-      `SELECT count(*)::int AS count
-         FROM contacts c JOIN liste_contacts lc ON lc.contact_id=c.id
-        WHERE lc.liste_id=$1
-          AND NOT EXISTS (
-            SELECT 1
-              FROM (VALUES (c.mobile),(c.telephone)) AS candidate(phone)
-              JOIN LATERAL (
-                SELECT CASE
-                  WHEN compact LIKE '+%' THEN compact
-                  WHEN compact LIKE '00%' THEN '+' || substring(compact FROM 3)
-                  WHEN compact ~ '^212[567][0-9]{8}$' THEN '+' || compact
-                  WHEN compact ~ '^0[567][0-9]{8}$' THEN '+212' || substring(compact FROM 2)
-                  ELSE compact
-                END AS phone_e164
-                FROM (SELECT regexp_replace(trim(coalesce(candidate.phone,'')), '[[:space:]().-]', '', 'g') AS compact) normalized
-              ) normalized_phone ON true
-             WHERE normalized_phone.phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'
-               AND EXISTS (
-                 SELECT 1 FROM sms_permissions sp
-                  WHERE sp.phone_e164=normalized_phone.phone_e164 AND sp.status='ALLOWED'
-               )
-               AND NOT EXISTS (SELECT 1 FROM sms_opt_outs o WHERE o.phone_e164=normalized_phone.phone_e164)
-               AND NOT EXISTS (SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=normalized_phone.phone_e164)
-          )`,
+      `WITH recipients AS (
+         SELECT c.id,chosen.phone_e164
+           FROM contacts c
+           JOIN liste_contacts lc ON lc.contact_id=c.id
+           LEFT JOIN LATERAL (
+             SELECT CASE
+               WHEN compact LIKE '+%' THEN compact
+               WHEN compact LIKE '00%' THEN '+' || substring(compact FROM 3)
+               WHEN compact ~ '^212[567][0-9]{8}$' THEN '+' || compact
+               WHEN compact ~ '^0[567][0-9]{8}$' THEN '+212' || substring(compact FROM 2)
+               ELSE compact
+             END AS phone_e164
+             FROM (
+               SELECT regexp_replace(trim(coalesce(candidate.phone,'')), '[[:space:]().-]', '', 'g') AS compact
+                 FROM (VALUES (c.mobile,1),(c.telephone,2)) AS candidate(phone,priority)
+                WHERE trim(coalesce(candidate.phone,'')) <> ''
+                ORDER BY candidate.priority
+                LIMIT 1
+             ) normalized
+           ) chosen ON true
+          WHERE lc.liste_id=$1
+       )
+       SELECT count(*)::int AS count
+         FROM recipients r
+        WHERE r.phone_e164 IS NULL
+           OR NOT EXISTS (SELECT 1 FROM sms_permissions sp WHERE sp.phone_e164=r.phone_e164 AND sp.status='ALLOWED')
+           OR EXISTS (SELECT 1 FROM sms_opt_outs o WHERE o.phone_e164=r.phone_e164)
+           OR EXISTS (SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=r.phone_e164)`,
       [listId],
     )
 

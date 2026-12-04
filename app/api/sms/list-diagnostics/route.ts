@@ -90,7 +90,7 @@ export async function GET(request: NextRequest) {
        count(*) FILTER (WHERE has_local_ma)::int AS local_moroccan_format,
        count(*) FILTER (WHERE consent_ok)::int AS consent_active,
        count(*) FILTER (WHERE suppressed)::int AS suppressed,
-       count(*) FILTER (WHERE has_e164 AND consent_ok AND NOT suppressed)::int AS eligible
+       count(*) FILTER (WHERE (has_e164 OR has_local_ma) AND consent_ok AND NOT suppressed)::int AS eligible
      FROM members`,
     [listId],
   )

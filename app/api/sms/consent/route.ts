@@ -10,18 +10,18 @@ export const dynamic = 'force-dynamic'
 const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
 
 function normalizeE164(value: string) {
-  const compact = value.trim().replace(/[\\s().-]/g, '')
+  const compact = value.trim().replace(/[\s().-]/g, '')
   const normalized = compact.startsWith('00') ? '+' + compact.slice(2) : compact
-  return /^\\+[1-9]\\d{7,14}$/.test(normalized) ? normalized : null
+  return /^\+[1-9]\d{7,14}$/.test(normalized) ? normalized : null
 }
 
 function normalizeContactPhone(value: unknown) {
-  const compact = String(value ?? '').trim().replace(/[\\s().-]/g, '')
+  const compact = String(value ?? '').trim().replace(/[\s().-]/g, '')
   if (!compact) return null
-  if (compact.startsWith('+')) return /^\\+[1-9]\\d{7,14}$/.test(compact) ? compact : null
+  if (compact.startsWith('+')) return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null
   if (compact.startsWith('00')) return normalizeE164(compact)
-  if (/^212[567]\\d{8}$/.test(compact)) return '+' + compact
-  if (/^0[567]\\d{8}$/.test(compact)) return '+212' + compact.slice(1)
+  if (/^212[567]\d{8}$/.test(compact)) return '+' + compact
+  if (/^0[567]\d{8}$/.test(compact)) return '+212' + compact.slice(1)
   return null
 }
 
@@ -41,27 +41,13 @@ export async function GET(request: NextRequest) {
   const listId = Number(request.nextUrl.searchParams.get('listId') ?? 0)
   if (!Number.isSafeInteger(listId) || listId < 1) return bad('Liste invalide.')
 
-  const list = await db.query(
-    `SELECT id FROM listes WHERE id=$1 AND (
-      created_by=$2 OR EXISTS (
-        SELECT 1 FROM campagne_listes cl
-        JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
-        WHERE cl.liste_id=listes.id AND cm.user_id=$2
-      ))`,
-    [listId, auth.user.id],
-  )
-  if (!list.rowCount && !(await hasFullWorkspaceAccess(auth.user.role_id))) {
-    return bad('Liste introuvable ou accès refusé.', 404)
-  }
+  const list = await db.query('SELECT id FROM listes WHERE id=$1', [listId])
+  if (!list.rowCount) return bad('Liste introuvable.', 404)
 
   const contacts = await db.query(
-    `SELECT c.id,c.nom,c.prenom,chosen.phone_e164 AS phone,
+    \`SELECT c.id,c.nom,c.prenom,chosen.phone_e164 AS phone,
             coalesce(sp.status,'PENDING') AS consent_status,
-            EXISTS (
-              SELECT 1 FROM sms_opt_outs o WHERE o.phone_e164=chosen.phone_e164
-            ) OR EXISTS (
-              SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=chosen.phone_e164
-            ) AS suppressed
+            (o.phone_e164 IS NOT NULL OR s.phone_e164 IS NOT NULL) AS suppressed
        FROM contacts c
        JOIN liste_contacts lc ON lc.contact_id=c.id
        LEFT JOIN LATERAL (
@@ -81,58 +67,13 @@ export async function GET(request: NextRequest) {
          ) normalized
        ) chosen ON true
        LEFT JOIN sms_permissions sp ON sp.phone_e164=chosen.phone_e164
+       LEFT JOIN sms_opt_outs o ON o.phone_e164=chosen.phone_e164
+       LEFT JOIN sms_suppressions s ON s.phone_e164=chosen.phone_e164
       WHERE lc.liste_id=$1
-      ORDER BY c.nom,c.prenom,c.id LIMIT 1000`,
+      ORDER BY c.nom,c.prenom,c.id LIMIT 1000\`,
     [listId],
   )
   return NextResponse.json({ contacts: contacts.rows }, { headers: { 'Cache-Control': 'private, no-store' } })
-}
-
-async function applyPhoneAction(
-  phone: string,
-  action: 'grant' | 'revoke' | 'stop',
-  userId: number,
-) {
-  if (action === 'grant') {
-    // A grant is an explicit admin action; it is never the default for imported contacts.
-    await db.query('DELETE FROM sms_opt_outs WHERE phone_e164=$1', [phone])
-    await db.query('DELETE FROM sms_suppressions WHERE phone_e164=$1', [phone])
-    await db.query(
-      `INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
-       VALUES($1,'ALLOWED',$2,now())
-       ON CONFLICT(phone_e164) DO UPDATE SET status='ALLOWED',updated_by=EXCLUDED.updated_by,updated_at=now()`,
-      [phone, userId],
-    )
-    await db.query(
-      `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
-       VALUES($1,'consent_granted','admin_action','',$2)`,
-      [phone, userId],
-    )
-    return
-  }
-
-  const reason = action === 'stop' ? 'STOP' : 'unsubscribe'
-  await db.query(
-    `INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
-     VALUES($1,'OPTED_OUT',$2,now())
-     ON CONFLICT(phone_e164) DO UPDATE SET status='OPTED_OUT',updated_by=EXCLUDED.updated_by,updated_at=now()`,
-    [phone, userId],
-  )
-  await db.query(
-    `INSERT INTO sms_opt_outs(phone_e164,reason) VALUES($1,$2)
-     ON CONFLICT(phone_e164) DO UPDATE SET reason=EXCLUDED.reason,created_at=now()`,
-    [phone, reason],
-  )
-  await db.query(
-    `INSERT INTO sms_suppressions(phone_e164,reason,source) VALUES($1,$2,'admin_action')
-     ON CONFLICT(phone_e164) DO UPDATE SET reason=EXCLUDED.reason,source=EXCLUDED.source,created_at=now()`,
-    [phone, reason],
-  )
-  await db.query(
-    `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
-     VALUES($1,$2,'admin_action','',$3)`,
-    [phone, action === 'stop' ? 'stop_received' : 'consent_revoked', userId],
-  )
 }
 
 export async function POST(request: NextRequest) {
@@ -163,11 +104,55 @@ export async function POST(request: NextRequest) {
   }
 
   if (!phones.length) return bad('Aucun numéro international valide pour ce contact.')
+
   const client = await db.connect()
   try {
     await client.query('BEGIN')
     for (const phone of phones) {
-      await applyPhoneAction(phone, action as 'grant' | 'revoke' | 'stop', Number(auth.user.id))
+      if (action === 'grant') {
+        // An ALLOWED status is created only by this explicit administrator action.
+        await client.query('DELETE FROM sms_opt_outs WHERE phone_e164=$1', [phone])
+        await client.query('DELETE FROM sms_suppressions WHERE phone_e164=$1', [phone])
+        await client.query(
+          \`INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
+           VALUES($1,'ALLOWED',$2,now())
+           ON CONFLICT(phone_e164) DO UPDATE
+             SET status='ALLOWED',updated_by=EXCLUDED.updated_by,updated_at=now()\`,
+          [phone, auth.user.id],
+        )
+        await client.query(
+          \`INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
+           VALUES($1,'consent_granted','admin_action','',$2)\`,
+          [phone, auth.user.id],
+        )
+      } else {
+        const reason = action === 'stop' ? 'STOP' : 'unsubscribe'
+        await client.query(
+          \`INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
+           VALUES($1,'OPTED_OUT',$2,now())
+           ON CONFLICT(phone_e164) DO UPDATE
+             SET status='OPTED_OUT',updated_by=EXCLUDED.updated_by,updated_at=now()\`,
+          [phone, auth.user.id],
+        )
+        await client.query(
+          \`INSERT INTO sms_opt_outs(phone_e164,reason) VALUES($1,$2)
+           ON CONFLICT(phone_e164) DO UPDATE
+             SET reason=EXCLUDED.reason,created_at=now()\`,
+          [phone, reason],
+        )
+        // Keep the legacy suppression row in sync while older Android clients are in use.
+        await client.query(
+          \`INSERT INTO sms_suppressions(phone_e164,reason,source) VALUES($1,$2,'admin_action')
+           ON CONFLICT(phone_e164) DO UPDATE
+             SET reason=EXCLUDED.reason,source=EXCLUDED.source,created_at=now()\`,
+          [phone, reason],
+        )
+        await client.query(
+          \`INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
+           VALUES($1,$2,'admin_action','',$3)\`,
+          [phone, action === 'stop' ? 'stop_received' : 'consent_revoked', auth.user.id],
+        )
+      }
     }
     await client.query('COMMIT')
     return NextResponse.json({

@@ -2,7 +2,7 @@
 -- Existing consent/suppression tables are kept intact for backwards compatibility and audit history.
 CREATE TABLE IF NOT EXISTS sms_permissions (
   phone_e164 TEXT PRIMARY KEY
-    CHECK (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+    CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
   status TEXT NOT NULL DEFAULT 'PENDING'
     CHECK (status IN ('PENDING','ALLOWED','OPTED_OUT')),
   updated_by BIGINT REFERENCES user_profiles(id) ON DELETE SET NULL,
@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS sms_permissions (
 
 CREATE TABLE IF NOT EXISTS sms_opt_outs (
   phone_e164 TEXT PRIMARY KEY
-    CHECK (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+    CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
   reason TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -55,20 +55,20 @@ WITH contact_numbers AS (
 INSERT INTO sms_permissions(phone_e164,status,updated_at)
 SELECT DISTINCT phone_e164,'ALLOWED',coalesce(updated_at,now())
   FROM contact_numbers
- WHERE phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'
+ WHERE phone_e164 ~ '^\+[1-9][0-9]{7,14}$'
 ON CONFLICT(phone_e164) DO NOTHING;
 
--- Copy all historical suppressions and revoked permissions into the independent opt-out table.
+-- Copy historical suppressions and revoked permissions into the independent opt-out table.
 INSERT INTO sms_opt_outs(phone_e164,reason,created_at)
 SELECT phone_e164,coalesce(reason,'STOP'),created_at
   FROM sms_suppressions
- WHERE phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'
+ WHERE phone_e164 ~ '^\+[1-9][0-9]{7,14}$'
 ON CONFLICT(phone_e164) DO NOTHING;
 
 INSERT INTO sms_opt_outs(phone_e164,reason,created_at)
 SELECT phone_e164,'unsubscribe',coalesce(revoked_at,updated_at,now())
   FROM sms_phone_consents
- WHERE status='revoked' AND phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'
+ WHERE status='revoked' AND phone_e164 ~ '^\+[1-9][0-9]{7,14}$'
 ON CONFLICT(phone_e164) DO NOTHING;
 
 WITH revoked_contacts AS (
@@ -91,7 +91,7 @@ WITH revoked_contacts AS (
 INSERT INTO sms_opt_outs(phone_e164,reason,created_at)
 SELECT DISTINCT phone_e164,'unsubscribe',coalesce(revoked_at,updated_at,now())
   FROM revoked_contacts
- WHERE phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'
+ WHERE phone_e164 ~ '^\+[1-9][0-9]{7,14}$'
 ON CONFLICT(phone_e164) DO NOTHING;
 
 UPDATE sms_permissions p
