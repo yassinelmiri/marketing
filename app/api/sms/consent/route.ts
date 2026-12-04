@@ -7,6 +7,11 @@ import { sameOriginError } from '@/lib/api/request-security'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 const bad=(message:string,status=400)=>NextResponse.json({error:message},{status})
+function normalizeE164(value:string){
+  const compact=value.trim().replace(/[\\s().-]/g,'')
+  const normalized=compact.startsWith('00')?'+'+compact.slice(2):compact
+  return /^\\+[1-9]\\d{7,14}$/.test(normalized)?normalized:null
+}
 export async function GET(request:NextRequest){
   const user=await getCurrentUser()
   if(!user)return bad('Connexion requise.',401)
@@ -42,7 +47,54 @@ export async function POST(request:NextRequest){
   if(!full&&!(await hasPermission(user,'sms.access')))return bad('Accès SMS refusé.',403)
   if(!full)return bad('La gestion du consentement est réservée aux administrateurs.',403)
   let body:Record<string,unknown>;try{body=await request.json()}catch{return bad('Requête invalide.')}
-  const contactId=Number(body.contactId),action=String(body.action??'')
+  const action=String(body.action??'')
+  if(typeof body.phone==='string'){
+    const phone=normalizeE164(body.phone)
+    if(!phone||!['grant','revoke','stop'].includes(action))return bad('Numéro international ou action invalide.')
+    const source=typeof body.source==='string'?body.source.trim().slice(0,160):''
+    const proof=typeof body.proof==='string'?body.proof.trim().slice(0,2000):''
+    if((action==='grant'||action==='stop')&&(!source||!proof))return bad('La source et la preuve du consentement ou du STOP sont obligatoires.')
+    const client=await db.connect()
+    try{
+      await client.query('BEGIN')
+      if(action==='grant'){
+        await client.query(
+          `INSERT INTO sms_phone_consents(phone_e164,status,consented_at,source,proof,wording_version,revoked_at,updated_by,updated_at)
+           VALUES($1,'granted',now(),$2,$3,$4,NULL,$5,now())
+           ON CONFLICT(phone_e164) DO UPDATE SET status='granted',consented_at=now(),source=EXCLUDED.source,
+             proof=EXCLUDED.proof,wording_version=EXCLUDED.wording_version,revoked_at=NULL,updated_by=EXCLUDED.updated_by,updated_at=now()`,
+          [phone,source,proof,typeof body.wordingVersion==='string'?body.wordingVersion.slice(0,80):'',user.id],
+        )
+        await client.query(
+          `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
+           VALUES($1,'consent_granted',$2,$3,$4)`,[phone,source,proof,user.id],
+        )
+      }else{
+        const eventType=action==='stop'?'stop_received':'consent_revoked'
+        const reason=action==='stop'?'STOP':'unsubscribe'
+        await client.query(
+          `INSERT INTO sms_phone_consents(phone_e164,status,source,proof,revoked_at,updated_by,updated_at)
+           VALUES($1,'revoked',$2,$3,now(),$4,now())
+           ON CONFLICT(phone_e164) DO UPDATE SET status='revoked',revoked_at=now(),source=EXCLUDED.source,
+             proof=EXCLUDED.proof,updated_by=EXCLUDED.updated_by,updated_at=now()`,
+          [phone,source||'manual',proof,user.id],
+        )
+        await client.query(
+          `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
+           VALUES($1,$2,$3,$4,$5)`,[phone,eventType,source||'manual',proof,user.id],
+        )
+        await client.query(
+          `INSERT INTO sms_suppressions(phone_e164,reason,source) VALUES($1,$2,$3)
+           ON CONFLICT(phone_e164) DO UPDATE SET reason=EXCLUDED.reason,source=EXCLUDED.source,created_at=now()`,
+          [phone,reason,source||'manual'],
+        )
+      }
+      await client.query('COMMIT')
+      return NextResponse.json({success:true,status:action==='grant'?'granted':'revoked',phone})
+    }catch(error){await client.query('ROLLBACK');console.error('[sms/phone-consent]',error);return bad('Impossible de mettre à jour le consentement du numéro.',500)}
+    finally{client.release()}
+  }
+  const contactId=Number(body.contactId)
   if(!Number.isSafeInteger(contactId)||contactId<1||!['grant','revoke','stop'].includes(action))return bad('Contact ou action invalide.')
   const source=typeof body.source==='string'?body.source.trim().slice(0,160):''
   const proof=typeof body.proof==='string'?body.proof.trim().slice(0,2000):''
