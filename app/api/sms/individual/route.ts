@@ -91,9 +91,7 @@ export async function POST(request: NextRequest) {
     )
     if (!device.rowCount) throw new Error('Téléphone indisponible ou non autorisé. Vérifie sa connexion.')
 
-    // Match both canonical E.164 values and Moroccan local formats (06/07/05…)
-    // when the requested destination is +212. This avoids rejecting the same CRM
-    // contact solely because its phone field was imported in local format.
+    // Match canonical E.164 values and Moroccan local formats when destination is +212.
     const contact = await client.query(
       `SELECT c.id
          FROM contacts c
@@ -101,7 +99,35 @@ export async function POST(request: NextRequest) {
            SELECT CASE
              WHEN compact LIKE '+%' THEN compact
              WHEN compact LIKE '00%' THEN '+' || substring(compact FROM 3)
-             WHEN compact ~ '^212[567][0-9]{8}
+             WHEN compact ~ '^212[567][0-9]{8}$' THEN '+' || compact
+             WHEN $1 LIKE '+212%' AND compact ~ '^0[567][0-9]{8}$'
+               THEN '+212' || substring(compact FROM 2)
+             ELSE compact
+           END AS phone_e164
+           FROM (
+             SELECT regexp_replace(trim(coalesce(candidate.phone,'')), '[[:space:]().-]', '', 'g') AS compact
+               FROM (VALUES (c.mobile),(c.telephone)) AS candidate(phone)
+           ) normalized
+         ) matched ON matched.phone_e164=$1
+        ORDER BY c.id
+        LIMIT 1
+        FOR SHARE OF c`,
+      [phone],
+    )
+    if (!contact.rowCount) throw new Error('Envoi refusé : aucun contact CRM ne correspond à ce numéro. Vérifie le numéro mobile ou téléphone enregistré dans le contact.')
+
+    const consent = await client.query(
+      `SELECT 1 FROM sms_contact_consents
+        WHERE contact_id=$1 AND status='granted'
+          AND consented_at IS NOT NULL
+          AND length(trim(source))>0
+          AND length(trim(proof))>0
+          AND revoked_at IS NULL
+        FOR SHARE`,
+      [contact.rows[0].id],
+    )
+    if (!consent.rowCount) throw new Error('Envoi refusé : ce contact existe, mais son consentement SMS explicite est absent, incomplet ou révoqué. Enregistre sa preuve de consentement avant l’envoi.')
+
     const suppression = await client.query(
       `SELECT 1 FROM sms_suppressions
         WHERE regexp_replace(trim(phone_e164), '[[:space:]().-]', '', 'g')=$1
