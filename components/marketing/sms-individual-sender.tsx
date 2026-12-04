@@ -54,10 +54,10 @@ export function SmsIndividualSender() {
   }, [])
 
   useEffect(() => {
-    void loadDevices().catch(error => toast.error('Téléphones indisponibles', error instanceof Error ? error.message : 'Erreur inconnue.'))
+    void loadDevices().catch(error => console.error('[SMS devices]', error))
     const timer = window.setInterval(() => { void loadDevices().catch(() => {}) }, 15000)
     return () => window.clearInterval(timer)
-  }, [loadDevices, toast])
+  }, [loadDevices])
 
   useEffect(() => {
     if (!result || ['submitted', 'failed', 'rejected'].includes(result.status)) return
