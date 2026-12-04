@@ -26,7 +26,7 @@ export async function GET(request:NextRequest){
   const contacts=await db.query(
     `SELECT c.id,c.nom,c.prenom,coalesce(nullif(trim(c.mobile),''),nullif(trim(c.telephone),''),'') AS phone,
             coalesce(sc.status,'missing') AS consent_status,sc.consented_at,sc.source,sc.proof,
-            EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=coalesce(nullif(trim(c.mobile),''),nullif(trim(c.telephone),''),'')) AS suppressed
+            EXISTS(SELECT 1 FROM sms_suppressions s WHERE regexp_replace(trim(s.phone_e164), '[[:space:]().-]', '', 'g') IN (regexp_replace(trim(coalesce(c.mobile,'')), '[[:space:]().-]', '', 'g'),regexp_replace(trim(coalesce(c.telephone,'')), '[[:space:]().-]', '', 'g'))) AS suppressed
        FROM contacts c JOIN liste_contacts lc ON lc.contact_id=c.id
        LEFT JOIN sms_contact_consents sc ON sc.contact_id=c.id
       WHERE lc.liste_id=$1 ORDER BY c.nom,c.prenom,c.id LIMIT 1000`,[listId],
