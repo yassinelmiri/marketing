@@ -59,8 +59,14 @@ export async function POST(request:NextRequest){
         WHERE r.status='pending'
           AND EXISTS(SELECT 1 FROM sms_campaigns c WHERE c.id=r.campaign_id AND c.device_id=$1 AND c.status='sending')
           AND (
-            NOT EXISTS(SELECT 1 FROM sms_contact_consents sc WHERE sc.contact_id=r.contact_id
-              AND sc.status='granted' AND sc.consented_at IS NOT NULL AND sc.revoked_at IS NULL)
+            (
+              NOT EXISTS(SELECT 1 FROM sms_contact_consents sc WHERE sc.contact_id=r.contact_id
+                AND sc.status='granted' AND sc.consented_at IS NOT NULL
+                AND length(trim(sc.source))>0 AND length(trim(sc.proof))>0 AND sc.revoked_at IS NULL)
+              AND NOT EXISTS(SELECT 1 FROM sms_phone_consents pc WHERE pc.phone_e164=r.phone_e164
+                AND pc.status='granted' AND pc.consented_at IS NOT NULL
+                AND length(trim(pc.source))>0 AND length(trim(pc.proof))>0 AND pc.revoked_at IS NULL)
+            )
             OR EXISTS(SELECT 1 FROM sms_suppressions s WHERE regexp_replace(trim(s.phone_e164), '[[:space:]().-]', '', 'g')=r.phone_e164)
           )
         RETURNING campaign_id`,
@@ -80,17 +86,31 @@ export async function POST(request:NextRequest){
       )
     }
     const claimed=await client.query(
-      `SELECT r.id,r.phone_e164,c.message,r.contact_id,coalesce(consent.status='granted' AND consent.consented_at IS NOT NULL AND consent.revoked_at IS NULL,false) AS opt_in
+      `SELECT r.id,r.phone_e164,c.message,r.contact_id,
+              (coalesce(contact_consent.status='granted' AND contact_consent.consented_at IS NOT NULL
+                 AND length(trim(contact_consent.source))>0 AND length(trim(contact_consent.proof))>0
+                 AND contact_consent.revoked_at IS NULL,false)
+               OR coalesce(phone_consent.status='granted' AND phone_consent.consented_at IS NOT NULL
+                 AND length(trim(phone_consent.source))>0 AND length(trim(phone_consent.proof))>0
+                 AND phone_consent.revoked_at IS NULL,false)) AS opt_in
          FROM sms_campaign_recipients r
          JOIN sms_campaigns c ON c.id=r.campaign_id
-         JOIN contacts ct ON ct.id=r.contact_id
-         LEFT JOIN sms_contact_consents consent ON consent.contact_id=ct.id
+         LEFT JOIN sms_contact_consents contact_consent ON contact_consent.contact_id=r.contact_id
+         LEFT JOIN sms_phone_consents phone_consent ON phone_consent.phone_e164=r.phone_e164
         WHERE c.device_id=$1 AND c.status='sending'
           AND r.status='pending'
-          AND consent.status='granted' AND consent.consented_at IS NOT NULL AND consent.revoked_at IS NULL
+          AND (
+            (contact_consent.status='granted' AND contact_consent.consented_at IS NOT NULL
+              AND length(trim(contact_consent.source))>0 AND length(trim(contact_consent.proof))>0
+              AND contact_consent.revoked_at IS NULL)
+            OR
+            (phone_consent.status='granted' AND phone_consent.consented_at IS NOT NULL
+              AND length(trim(phone_consent.source))>0 AND length(trim(phone_consent.proof))>0
+              AND phone_consent.revoked_at IS NULL)
+          )
           AND NOT EXISTS(SELECT 1 FROM sms_suppressions s WHERE regexp_replace(trim(s.phone_e164), '[[:space:]().-]', '', 'g')=r.phone_e164)
         ORDER BY r.id
-        LIMIT 1 FOR UPDATE OF r SKIP LOCKED`,
+        LIMIT 1 FOR UPDATE OF r`,
       [auth.device.id],
     )
     if(!claimed.rowCount){await client.query('COMMIT');return new NextResponse(null,{status:204})}
