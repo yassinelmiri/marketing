@@ -61,7 +61,7 @@ export async function POST(request:NextRequest){
           AND (
             NOT EXISTS(SELECT 1 FROM sms_contact_consents sc WHERE sc.contact_id=r.contact_id
               AND sc.status='granted' AND sc.consented_at IS NOT NULL AND sc.revoked_at IS NULL)
-            OR EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=r.phone_e164)
+            OR EXISTS(SELECT 1 FROM sms_suppressions s WHERE regexp_replace(trim(s.phone_e164), '[[:space:]().-]', '', 'g')=r.phone_e164)
           )
         RETURNING campaign_id`,
       [auth.device.id],
@@ -88,7 +88,7 @@ export async function POST(request:NextRequest){
         WHERE c.device_id=$1 AND c.status='sending'
           AND r.status='pending'
           AND consent.status='granted' AND consent.consented_at IS NOT NULL AND consent.revoked_at IS NULL
-          AND NOT EXISTS(SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=r.phone_e164)
+          AND NOT EXISTS(SELECT 1 FROM sms_suppressions s WHERE regexp_replace(trim(s.phone_e164), '[[:space:]().-]', '', 'g')=r.phone_e164)
         ORDER BY r.id
         LIMIT 1 FOR UPDATE OF r SKIP LOCKED`,
       [auth.device.id],
