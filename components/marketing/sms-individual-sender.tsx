@@ -19,6 +19,7 @@ function smsSegments(value:string){
 }
 
 const statusText:Record<string,string>={
+  test:'Simulation réussie — aucun SMS envoyé',
   pending:'En attente du téléphone',
   processing:'En cours de traitement',
   submitted:'Soumis par Android',
@@ -33,6 +34,7 @@ export function SmsIndividualSender(){
   const [message,setMessage]=useState('')
   const [deviceId,setDeviceId]=useState('')
   const [busy,setBusy]=useState(false)
+  const [testMode,setTestMode]=useState(false)
   const [result,setResult]=useState<Result|null>(null)
   const [resultDetail,setResultDetail]=useState('')
   const [requestKey,setRequestKey]=useState('')
@@ -80,6 +82,14 @@ export function SmsIndividualSender(){
       return
     }
     setBusy(true);setResult(null);setResultDetail('')
+    if(testMode){
+      const now=new Date().toISOString()
+      setResult({id:'TEST-'+crypto.randomUUID(),status:'test',created_at:now,submitted_at:null})
+      setResultDetail('Mode test : la demande a été simulée dans cette interface. Aucun appel API, aucune file Android et aucun SMS réel.')
+      setBusy(false)
+      toast.success('Test terminé','Simulation locale réussie : aucun SMS n’a été envoyé.')
+      return
+    }
     const stableRequestKey=requestKey||crypto.randomUUID()
     setRequestKey(stableRequestKey)
     try{
@@ -113,6 +123,10 @@ export function SmsIndividualSender(){
     <div className="workspace-muted" style={{display:'flex',flexWrap:'wrap',gap:16,marginTop:10}}>
       <span>{metrics.count} caractère(s)</span><span>{metrics.segments} segment(s)</span><span>{metrics.encoding}</span>
     </div>
+    <label style={{display:'flex',alignItems:'center',gap:8,marginTop:12}}>
+      <input type="checkbox" checked={testMode} onChange={event=>{setTestMode(event.target.checked);setResult(null);setResultDetail('')}} />
+      <span>Mode test — simuler l’envoi sans envoyer de vrai SMS</span>
+    </label>
     <div className="workspace-import-actions" style={{marginTop:14}}>
       <button type="button" className="workspace-primary" onClick={()=>void send()} disabled={busy||!selectedDevice?.online||!phone.trim()||!message.trim()}>
         <Send size={16}/>{busy?'Préparation…':'Envoyer le SMS'}
@@ -120,7 +134,7 @@ export function SmsIndividualSender(){
       {!selectedDevice?.online&&<span className="workspace-muted"><WifiOff size={15} style={{display:'inline'}}/> Aucun téléphone connecté.</span>}
     </div>
     {result&&<div className="workspace-note" role="status" style={{marginTop:14}}>
-      <strong>{result.status==='submitted'?<><CheckCircle2 size={16}/> SMS soumis par Android</>:result.status==='failed'||result.status==='rejected'?'Échec / rejet du SMS':<><Clock3 size={16}/> SMS en attente</>}</strong>
+      <strong>{result.status==='test'?<><CheckCircle2 size={16}/> Simulation réussie — aucun SMS envoyé</>:result.status==='submitted'?<><CheckCircle2 size={16}/> SMS soumis par Android</>:result.status==='failed'||result.status==='rejected'?'Échec / rejet du SMS':<><Clock3 size={16}/> SMS en attente</>}</strong>
       <p>Statut : {statusText[result.status]||result.status}</p>
       <p>Créé le : {new Date(result.created_at).toLocaleString('fr-FR')}</p>
       {result.submitted_at&&<p>Soumis le : {new Date(result.submitted_at).toLocaleString('fr-FR')}</p>}
