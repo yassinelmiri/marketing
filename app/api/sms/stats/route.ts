@@ -38,13 +38,17 @@ export async function GET() {
     ),
     db.query(
       `SELECT to_char(days.day,'YYYY-MM-DD') AS day,
-              count(r.id) FILTER (WHERE r.status='submitted')::int AS submitted
+              count(events.created_at)::int AS submitted
          FROM generate_series((now() AT TIME ZONE 'Africa/Casablanca')::date-6,(now() AT TIME ZONE 'Africa/Casablanca')::date,interval '1 day') AS days(day)
-         LEFT JOIN sms_campaign_recipients r
-           ON r.submitted_at >= (days.day AT TIME ZONE 'Africa/Casablanca')
-          AND r.submitted_at < ((days.day+interval '1 day') AT TIME ZONE 'Africa/Casablanca')
-         LEFT JOIN sms_campaigns c ON c.id=r.campaign_id AND ($1::boolean OR c.user_id=$2)
-        WHERE r.id IS NULL OR c.id IS NOT NULL
+         LEFT JOIN (
+           SELECT e.created_at
+             FROM sms_message_events e
+             JOIN sms_campaign_recipients r ON r.id=e.recipient_id
+             JOIN sms_campaigns c ON c.id=r.campaign_id
+            WHERE e.event_type='submitted' AND ($1::boolean OR c.user_id=$2)
+         ) events
+           ON events.created_at >= (days.day AT TIME ZONE 'Africa/Casablanca')
+          AND events.created_at < ((days.day+interval '1 day') AT TIME ZONE 'Africa/Casablanca')
         GROUP BY days.day ORDER BY days.day`,
       [isAdmin, user.id],
     ),
