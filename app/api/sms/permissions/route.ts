@@ -26,20 +26,25 @@ export async function POST(request:NextRequest){
  const raw=typeof body.phone==='string'?body.phone.trim().replace(/[\\s().-]/g,''):''
  const phone=raw.startsWith('00')?'+'+raw.slice(2):raw
  if(!/^\\+[1-9]\\d{7,14}$/.test(phone))return bad('Numéro international invalide.')
- const action=String(body.action??''); if(!['grant','reject'].includes(action))return bad('Décision invalide.')
+ const requestedStatus=String(body.status??'');
+ const action=requestedStatus?requestedStatus:(String(body.action??'')==='grant'?'ALLOWED':'PENDING');
+ if(!['PENDING','ALLOWED','OPTED_OUT'].includes(action))return bad('Statut invalide.')
  const client=await db.connect()
  try{
   await client.query('BEGIN')
   const blocked=await client.query(`SELECT 1 WHERE EXISTS(SELECT 1 FROM sms_opt_outs WHERE phone_e164=$1) OR EXISTS(SELECT 1 FROM sms_suppressions WHERE phone_e164=$1) LIMIT 1`,[phone])
-  if(action==='grant'){
+  if(action==='ALLOWED'){
    if(blocked.rowCount)throw new Error('Ce numéro est marqué STOP/désinscrit. Une nouvelle autorisation explicite doit être vérifiée avant toute réactivation.')
    await client.query(`INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at) VALUES($1,'ALLOWED',$2,now()) ON CONFLICT(phone_e164) DO UPDATE SET status='ALLOWED',updated_by=EXCLUDED.updated_by,updated_at=now()`,[phone,auth.user.id])
    await client.query(`INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by) VALUES($1,'consent_granted','admin_review','',$2)`,[phone,auth.user.id])
+  }else if(action==='OPTED_OUT'){
+   await client.query(`INSERT INTO sms_opt_outs(phone_e164,reason) VALUES($1,'admin_review') ON CONFLICT(phone_e164) DO NOTHING`,[phone])
+   await client.query(`INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at) VALUES($1,'OPTED_OUT',$2,now()) ON CONFLICT(phone_e164) DO UPDATE SET status='OPTED_OUT',updated_by=EXCLUDED.updated_by,updated_at=now()`,[phone,auth.user.id])
   }else{
-   if(blocked.rowCount){await client.query('COMMIT');return NextResponse.json({success:true,status:'OPTED_OUT',message:'Le STOP existant est conservé.'})}
+   // A PENDING review never deletes an existing STOP/suppression record.
    await client.query(`INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at) VALUES($1,'PENDING',$2,now()) ON CONFLICT(phone_e164) DO UPDATE SET status='PENDING',updated_by=EXCLUDED.updated_by,updated_at=now()`,[phone,auth.user.id])
   }
-  await client.query('COMMIT'); return NextResponse.json({success:true,status:action==='grant'?'ALLOWED':'PENDING'})
+  await client.query('COMMIT'); return NextResponse.json({success:true,status:action})
  }catch(error){
   await client.query('ROLLBACK'); const message=error instanceof Error?error.message:''
   if(message.startsWith('Ce numéro est marqué STOP'))return bad(message,409)
