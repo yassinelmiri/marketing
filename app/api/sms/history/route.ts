@@ -26,9 +26,7 @@ export async function GET(request: NextRequest) {
   const campaign = (params.get('campaign') || '').trim().slice(0, 120)
   const status = params.get('status') || ''
   const recipientId = (params.get('recipientId') || '').trim()
-  if (recipientId && !/^\\d+$/.test(recipientId)) return NextResponse.json({ error: 'Identifiant SMS invalide.' }, { status: 400 })
-  const recipientId = (params.get('recipientId') || '').trim()
-  if (recipientId && !/^\\d+$/.test(recipientId)) return NextResponse.json({ error: 'Identifiant SMS invalide.' }, { status: 400 })
+  if (recipientId && !/^\d+$/.test(recipientId)) return NextResponse.json({ error: 'Identifiant SMS invalide.' }, { status: 400 })
   if ((from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) || (to && !/^\d{4}-\d{2}-\d{2}$/.test(to))) {
     return NextResponse.json({ error: 'Format de date invalide.' }, { status: 400 })
   }
@@ -51,7 +49,6 @@ export async function GET(request: NextRequest) {
         AND ($5='' OR r.phone_e164 ILIKE '%' || $5 || '%')
         AND ($6='' OR c.name ILIKE '%' || $6 || '%' OR c.id::text=$6)
         AND ($7='' OR r.status=$7)
-        AND ($8='' OR r.id::text=$8)
         AND ($8='' OR r.id::text=$8)
       ORDER BY coalesce(r.submitted_at,r.created_at) DESC
       LIMIT 250`,
