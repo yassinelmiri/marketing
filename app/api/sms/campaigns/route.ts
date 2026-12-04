@@ -21,6 +21,17 @@ async function authorize() {
 export async function GET() {
   const auth = await authorize()
   if ('response' in auth) return auth.response
+  await db.query(
+    `UPDATE sms_campaigns c
+        SET status='paused',updated_at=now()
+       FROM sms_devices d
+      WHERE d.id=c.device_id
+        AND c.status='sending'
+        AND ($1::boolean OR c.user_id=$2)
+        AND (d.status<>'active' OR d.token_expires_at<=now()
+          OR d.last_seen_at IS NULL OR d.last_seen_at<=now()-interval '2 minutes')`,
+    [auth.isAdmin, auth.user.id],
+  )
   const result = await db.query(
     `SELECT c.id,c.name,c.message,c.status,c.total_count,c.sent_count,c.failed_count,c.created_at,c.updated_at,
             d.name AS device_name,d.status AS device_status,
