@@ -59,7 +59,8 @@ export async function POST(request:NextRequest){
         )) FOR UPDATE`,[contactId,full,user.id],
     )
     if(!contact.rowCount){await client.query('ROLLBACK');return bad('Contact introuvable ou accès refusé.',404)}
-    const phoneCandidates=[contact.rows[0].mobile,contact.rows[0].telephone].map(value=>String(value||'').trim().replace(/[\\s().-]/g,'')).map(value=>value.startsWith('00')?'+'+value.slice(2):value)\n    const phone=phoneCandidates.find(value=>/^\\+[1-9]\\d{7,14}$/.test(value))||''
+    const phoneCandidates=[contact.rows[0].mobile,contact.rows[0].telephone].map(value=>String(value||'').trim().replace(/[\s().-]/g,'')).map(value=>value.startsWith('00')?'+'+value.slice(2):value)
+    const phone=phoneCandidates.find(value=>/^\+[1-9]\d{7,14}$/.test(value))||''
     if(action==='grant'){
       await client.query(
         `INSERT INTO sms_contact_consents(contact_id,status,consented_at,source,proof,wording_version,revoked_at,updated_by,updated_at)
