@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, Filter, RefreshCw } from 'lucide-react'
+import { Activity, RefreshCw } from 'lucide-react'
 
 type SmsHistoryItem = {
   id: number
