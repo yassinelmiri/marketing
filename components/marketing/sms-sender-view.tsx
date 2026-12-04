@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, Check, MessageSquare, Send, ShieldAlert, Smartphone, Users, X } from 'lucide-react'
+import { Activity, Send, ShieldAlert, Users } from 'lucide-react'
 import type { ListeContact } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
 import { SmsIndividualSender } from './sms-individual-sender'
