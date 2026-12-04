@@ -91,7 +91,8 @@ export async function POST(request: NextRequest) {
     )
     if (!device.rowCount) throw new Error('Téléphone indisponible ou non autorisé. Vérifie sa connexion.')
 
-    // Match canonical E.164 values and Moroccan local formats when destination is +212.
+    // A CRM match is optional for individual sends; phone-level consent supports external numbers.
+    // Keep the CRM contact when one exists so history remains linked where possible.
     const contact = await client.query(
       `SELECT c.id
          FROM contacts c
@@ -114,19 +115,29 @@ export async function POST(request: NextRequest) {
         FOR SHARE OF c`,
       [phone],
     )
-    if (!contact.rowCount) throw new Error('Envoi refusé : aucun contact CRM ne correspond à ce numéro. Vérifie le numéro mobile ou téléphone enregistré dans le contact.')
+    const contactId = contact.rows[0]?.id ?? null
 
     const consent = await client.query(
-      `SELECT 1 FROM sms_contact_consents
-        WHERE contact_id=$1 AND status='granted'
-          AND consented_at IS NOT NULL
-          AND length(trim(source))>0
-          AND length(trim(proof))>0
-          AND revoked_at IS NULL
-        FOR SHARE`,
-      [contact.rows[0].id],
+      `SELECT 1
+         WHERE EXISTS (
+           SELECT 1 FROM sms_contact_consents
+            WHERE contact_id=$2::bigint AND status='granted'
+              AND consented_at IS NOT NULL
+              AND length(trim(source))>0
+              AND length(trim(proof))>0
+              AND revoked_at IS NULL
+         )
+         OR EXISTS (
+           SELECT 1 FROM sms_phone_consents
+            WHERE phone_e164=$1 AND status='granted'
+              AND consented_at IS NOT NULL
+              AND length(trim(source))>0
+              AND length(trim(proof))>0
+              AND revoked_at IS NULL
+         )`,
+      [phone, contactId],
     )
-    if (!consent.rowCount) throw new Error('Envoi refusé : ce contact existe, mais son consentement SMS explicite est absent, incomplet ou révoqué. Enregistre sa preuve de consentement avant l’envoi.')
+    if (!consent.rowCount) throw new Error('Envoi refusé : ce numéro ne possède pas de consentement SMS explicite valide avec preuve. Enregistre la preuve avant l’envoi.')
 
     const suppression = await client.query(
       `SELECT 1 FROM sms_suppressions
@@ -147,7 +158,7 @@ export async function POST(request: NextRequest) {
        VALUES($1,$2,$3,$4)
        ON CONFLICT(idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
        RETURNING id,status,created_at,submitted_at`,
-      [campaign.rows[0].id, contact.rows[0].id, phone, requestKey],
+      [campaign.rows[0].id, contactId, phone, requestKey],
     )
     if (!recipient.rowCount) {
       await client.query('ROLLBACK')
