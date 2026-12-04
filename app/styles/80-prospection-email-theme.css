@@ -382,3 +382,22 @@
   animation: none !important;
   transition: none !important;
 }
+
+
+/* SMS page: keep all four content sections, statistic cards and their icons stationary. */
+.workspace-root .email-sender-page > .workspace-panel,
+.workspace-root .email-sender-page > .workspace-panel:hover,
+.workspace-root .email-sender-page .email-stat-card,
+.workspace-root .email-sender-page .email-stat-card:hover {
+  transform: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+.workspace-root .email-sender-page > .workspace-panel :is(svg, [class*="icon"]),
+.workspace-root .email-sender-page > .workspace-panel:hover :is(svg, [class*="icon"]),
+.workspace-root .email-sender-page .email-stat-card :is(svg, [class*="icon"]),
+.workspace-root .email-sender-page .email-stat-card:hover :is(svg, [class*="icon"]) {
+  transform: none !important;
+  animation: none !important;
+  transition: none !important;
+}
