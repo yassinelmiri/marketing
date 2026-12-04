@@ -37,6 +37,9 @@ export function SmsIndividualSender() {
   const [devices, setDevices] = useState<Device[]>([])
   const [phone, setPhone] = useState('')
   const [message, setMessage] = useState('')
+  const [consentSource, setConsentSource] = useState('')
+  const [consentProof, setConsentProof] = useState('')
+  const [savingConsent, setSavingConsent] = useState(false)
   const [deviceId, setDeviceId] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
@@ -77,6 +80,29 @@ export function SmsIndividualSender() {
     const timer = window.setInterval(() => void refresh(), 3000)
     return () => { active = false; window.clearInterval(timer) }
   }, [result?.id, result?.status])
+
+  async function savePhoneConsent() {
+    const cleanPhone = phone.trim()
+    if (!/^\\+?[0-9\\s().-]+$/.test(cleanPhone) || !consentSource.trim() || !consentProof.trim()) {
+      toast.error('Preuve obligatoire', 'Renseigne le numéro, la source et la preuve réelle du consentement.')
+      return
+    }
+    setSavingConsent(true)
+    try {
+      const response = await fetch('/api/sms/consent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: cleanPhone, action: 'grant', source: consentSource.trim(), proof: consentProof.trim() }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Enregistrement du consentement impossible.')
+      toast.success('Consentement enregistré', 'La preuve est associée à ce numéro. La liste STOP reste prioritaire.')
+    } catch (error) {
+      toast.error('Consentement non enregistré', error instanceof Error ? error.message : 'Erreur inconnue.')
+    } finally {
+      setSavingConsent(false)
+    }
+  }
 
   async function send() {
     const cleanPhone = phone.trim()
@@ -120,16 +146,19 @@ export function SmsIndividualSender() {
   const selectedDevice = devices.find(device => device.id === deviceId)
   return <div className="workspace-panel">
     <div className="workspace-panel-header"><h2><MessageSquare aria-hidden="true"/> Envoyer un SMS à un numéro</h2></div>
-    <p className="workspace-muted">Envoi individuel via la carte SIM du téléphone Android. Le serveur exige un contact correspondant avec consentement explicite actif et vérifie la liste STOP juste avant la mise en file.</p>
+    <p className="workspace-muted">Envoi individuel via la carte SIM Android. Le numéro n’a pas besoin d’exister dans le CRM ni dans une campagne. Un consentement SMS explicite avec preuve doit toutefois être enregistré pour ce numéro, et la liste STOP est toujours vérifiée.</p>
     <div className="form-grid">
       <label><span>Numéro de téléphone international</span><input value={phone} onChange={event => { setPhone(event.target.value); setRequestKey('') }} placeholder="+212612345678" autoComplete="tel" inputMode="tel"/></label>
       <label><span>Téléphone Android expéditeur</span><select value={deviceId} onChange={event => { setDeviceId(event.target.value); setRequestKey('') }}><option value="">— Choisir un téléphone connecté —</option>{devices.map(device => <option key={device.id} value={device.id} disabled={!device.online}>{device.name}{device.online ? ' · Connecté' : ' · Déconnecté'}</option>)}</select></label>
       <label className="form-grid-full"><span>Message SMS</span><textarea rows={4} maxLength={1000} value={message} onChange={event => { setMessage(event.target.value); setRequestKey('') }} placeholder="Écris ton message…"/></label>
+      <label><span>Source du consentement (administrateur)</span><input value={consentSource} onChange={event => setConsentSource(event.target.value)} placeholder="Ex. formulaire web, contrat, email"/></label>
+      <label className="form-grid-full"><span>Preuve réelle du consentement (administrateur)</span><textarea rows={2} value={consentProof} onChange={event => setConsentProof(event.target.value)} placeholder="Référence, date, texte accepté ou emplacement de la preuve…"/></label>
     </div>
     <div className="workspace-muted" style={{display:'flex',flexWrap:'wrap',gap:16,marginTop:10}}>
       <span>{metrics.count} caractère(s)</span><span>{metrics.segments} segment(s) estimé(s)</span><span>Encodage : {metrics.encoding}</span>
     </div>
     <div className="workspace-import-actions" style={{marginTop:14}}>
+      <button type="button" onClick={() => void savePhoneConsent()} disabled={savingConsent || !phone.trim() || !consentSource.trim() || !consentProof.trim()}>{savingConsent ? 'Enregistrement…' : 'Enregistrer le consentement (admin)'}</button>
       <button type="button" className="workspace-primary" onClick={() => void send()} disabled={busy || !selectedDevice?.online || !phone.trim() || !message.trim()}><Send size={16}/>{busy ? 'Préparation…' : 'Envoyer'}</button>
       {!selectedDevice?.online && <span className="workspace-muted"><WifiOff size={15} style={{display:'inline'}}/> Aucun téléphone connecté disponible.</span>}
     </div>
