@@ -136,7 +136,6 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
           <Send size={16}/>{busy?'Préparation…':'Envoyer à la liste'}
         </button>
       </div>
-      <p className="workspace-muted">Les numéros sans consentement SMS valide ou inscrits sur STOP sont exclus automatiquement.</p>
     </div>
 
     <SmsHistoryView />
