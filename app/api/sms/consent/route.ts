@@ -60,7 +60,7 @@ export async function POST(request:NextRequest){
     )
     if(!contact.rowCount){await client.query('ROLLBACK');return bad('Contact introuvable ou accès refusé.',404)}
     const phoneCandidates=[contact.rows[0].mobile,contact.rows[0].telephone].map(value=>String(value||'').trim().replace(/[\s().-]/g,'')).map(value=>value.startsWith('00')?'+'+value.slice(2):value)
-    const phone=phoneCandidates.find(value=>/^\+[1-9]\d{7,14}$/.test(value))||''
+    const phones=[...new Set(phoneCandidates.filter(value=>/^\+[1-9]\d{7,14}$/.test(value)))]
     if(action==='grant'){
       await client.query(
         `INSERT INTO sms_contact_consents(contact_id,status,consented_at,source,proof,wording_version,revoked_at,updated_by,updated_at)
@@ -80,7 +80,7 @@ export async function POST(request:NextRequest){
       )
       await client.query(`INSERT INTO sms_consent_events(contact_id,event_type,source,proof,details,created_by) VALUES($1,$2,$3,$4,$5,$6)`,
         [contactId,action==='stop'?'stop_received':'consent_revoked',source||'manual',proof,action==='stop'?'STOP received':'Consent revoked',user.id])
-      if(phone)await client.query(
+      for(const phone of phones)await client.query(
         `INSERT INTO sms_suppressions(phone_e164,reason,source) VALUES($1,$2,$3)
          ON CONFLICT(phone_e164) DO UPDATE SET reason=EXCLUDED.reason,source=EXCLUDED.source,created_at=now()`,
         [phone,action==='stop'?'STOP':'unsubscribe',source||'manual'],
