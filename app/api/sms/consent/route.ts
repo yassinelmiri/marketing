@@ -4,142 +4,182 @@ import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 import { sameOriginError } from '@/lib/api/request-security'
 
-export const runtime='nodejs'
-export const dynamic='force-dynamic'
-const bad=(message:string,status=400)=>NextResponse.json({error:message},{status})
-function normalizeE164(value:string){
-  const compact=value.trim().replace(/[\s().-]/g,'')
-  const normalized=compact.startsWith('00')?'+'+compact.slice(2):compact
-  return /^\+[1-9]\d{7,14}$/.test(normalized)?normalized:null
-}
-export async function GET(request:NextRequest){
-  const user=await getCurrentUser()
-  if(!user)return bad('Connexion requise.',401)
-  const full=await hasFullWorkspaceAccess(user.role_id)
-  if(!full&&!(await hasPermission(user,'sms.access')))return bad('Accès SMS refusé.',403)
-  if(!full)return bad('La gestion du consentement est réservée aux administrateurs.',403)
-  const listId=Number(request.nextUrl.searchParams.get('listId')??0)
-  if(!Number.isSafeInteger(listId)||listId<1)return bad('Liste invalide.')
-  const list=await db.query(
-    `SELECT id FROM listes WHERE id=$1 AND (
-      $2::boolean OR created_by=$3 OR EXISTS(
-        SELECT 1 FROM campagne_listes cl JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
-        WHERE cl.liste_id=listes.id AND cm.user_id=$3
-      ))`,[listId,full,user.id],
-  )
-  if(!list.rowCount)return bad('Liste introuvable ou accès refusé.',404)
-  const contacts=await db.query(
-    `SELECT c.id,c.nom,c.prenom,coalesce(nullif(trim(c.mobile),''),nullif(trim(c.telephone),''),'') AS phone,
-            coalesce(sc.status,'missing') AS consent_status,sc.consented_at,sc.source,sc.proof,
-            EXISTS(SELECT 1 FROM sms_suppressions s WHERE regexp_replace(trim(s.phone_e164), '[[:space:]().-]', '', 'g') IN (regexp_replace(trim(coalesce(c.mobile,'')), '[[:space:]().-]', '', 'g'),regexp_replace(trim(coalesce(c.telephone,'')), '[[:space:]().-]', '', 'g'))) AS suppressed
-       FROM contacts c JOIN liste_contacts lc ON lc.contact_id=c.id
-       LEFT JOIN sms_contact_consents sc ON sc.contact_id=c.id
-      WHERE lc.liste_id=$1 ORDER BY c.nom,c.prenom,c.id LIMIT 1000`,[listId],
-  )
-  return NextResponse.json({contacts:contacts.rows},{headers:{'Cache-Control':'private, no-store'}})
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
+
+function normalizeE164(value: string) {
+  const compact = value.trim().replace(/[\\s().-]/g, '')
+  const normalized = compact.startsWith('00') ? '+' + compact.slice(2) : compact
+  return /^\\+[1-9]\\d{7,14}$/.test(normalized) ? normalized : null
 }
 
-export async function POST(request:NextRequest){
-  const origin=sameOriginError(request);if(origin)return origin
-  const user=await getCurrentUser()
-  if(!user)return bad('Connexion requise.',401)
-  const full=await hasFullWorkspaceAccess(user.role_id)
-  if(!full&&!(await hasPermission(user,'sms.access')))return bad('Accès SMS refusé.',403)
-  if(!full)return bad('La gestion du consentement est réservée aux administrateurs.',403)
-  let body:Record<string,unknown>;try{body=await request.json()}catch{return bad('Requête invalide.')}
-  const action=String(body.action??'')
-  if(typeof body.phone==='string'){
-    const phone=normalizeE164(body.phone)
-    if(!phone||!['grant','revoke','stop'].includes(action))return bad('Numéro international ou action invalide.')
-    const source=typeof body.source==='string'?body.source.trim().slice(0,160):''
-    const proof=typeof body.proof==='string'?body.proof.trim().slice(0,2000):''
-    if((action==='grant'||action==='stop')&&(!source||!proof))return bad('La source et la preuve du consentement ou du STOP sont obligatoires.')
-    const client=await db.connect()
-    try{
-      await client.query('BEGIN')
-      if(action==='grant'){
-        await client.query(
-          `INSERT INTO sms_phone_consents(phone_e164,status,consented_at,source,proof,wording_version,revoked_at,updated_by,updated_at)
-           VALUES($1,'granted',now(),$2,$3,$4,NULL,$5,now())
-           ON CONFLICT(phone_e164) DO UPDATE SET status='granted',consented_at=now(),source=EXCLUDED.source,
-             proof=EXCLUDED.proof,wording_version=EXCLUDED.wording_version,revoked_at=NULL,updated_by=EXCLUDED.updated_by,updated_at=now()`,
-          [phone,source,proof,typeof body.wordingVersion==='string'?body.wordingVersion.slice(0,80):'',user.id],
-        )
-        await client.query(
-          `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
-           VALUES($1,'consent_granted',$2,$3,$4)`,[phone,source,proof,user.id],
-        )
-      }else{
-        const eventType=action==='stop'?'stop_received':'consent_revoked'
-        const reason=action==='stop'?'STOP':'unsubscribe'
-        await client.query(
-          `INSERT INTO sms_phone_consents(phone_e164,status,source,proof,revoked_at,updated_by,updated_at)
-           VALUES($1,'revoked',$2,$3,now(),$4,now())
-           ON CONFLICT(phone_e164) DO UPDATE SET status='revoked',revoked_at=now(),source=EXCLUDED.source,
-             proof=EXCLUDED.proof,updated_by=EXCLUDED.updated_by,updated_at=now()`,
-          [phone,source||'manual',proof,user.id],
-        )
-        await client.query(
-          `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
-           VALUES($1,$2,$3,$4,$5)`,[phone,eventType,source||'manual',proof,user.id],
-        )
-        await client.query(
-          `INSERT INTO sms_suppressions(phone_e164,reason,source) VALUES($1,$2,$3)
-           ON CONFLICT(phone_e164) DO UPDATE SET reason=EXCLUDED.reason,source=EXCLUDED.source,created_at=now()`,
-          [phone,reason,source||'manual'],
-        )
-      }
-      await client.query('COMMIT')
-      return NextResponse.json({success:true,status:action==='grant'?'granted':'revoked',phone})
-    }catch(error){await client.query('ROLLBACK');console.error('[sms/phone-consent]',error);return bad('Impossible de mettre à jour le consentement du numéro.',500)}
-    finally{client.release()}
+function normalizeContactPhone(value: unknown) {
+  const compact = String(value ?? '').trim().replace(/[\\s().-]/g, '')
+  if (!compact) return null
+  if (compact.startsWith('+')) return /^\\+[1-9]\\d{7,14}$/.test(compact) ? compact : null
+  if (compact.startsWith('00')) return normalizeE164(compact)
+  if (/^212[567]\\d{8}$/.test(compact)) return '+' + compact
+  if (/^0[567]\\d{8}$/.test(compact)) return '+212' + compact.slice(1)
+  return null
+}
+
+async function authorizeAdmin() {
+  const user = await getCurrentUser()
+  if (!user) return { response: bad('Connexion requise.', 401) } as const
+  const full = await hasFullWorkspaceAccess(user.role_id)
+  if (!full && !(await hasPermission(user, 'sms.access'))) return { response: bad('Accès SMS refusé.', 403) } as const
+  if (!full) return { response: bad('La gestion des autorisations SMS est réservée aux administrateurs.', 403) } as const
+  return { user } as const
+}
+
+export async function GET(request: NextRequest) {
+  const auth = await authorizeAdmin()
+  if ('response' in auth) return auth.response
+
+  const listId = Number(request.nextUrl.searchParams.get('listId') ?? 0)
+  if (!Number.isSafeInteger(listId) || listId < 1) return bad('Liste invalide.')
+
+  const list = await db.query(
+    `SELECT id FROM listes WHERE id=$1 AND (
+      created_by=$2 OR EXISTS (
+        SELECT 1 FROM campagne_listes cl
+        JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
+        WHERE cl.liste_id=listes.id AND cm.user_id=$2
+      ))`,
+    [listId, auth.user.id],
+  )
+  if (!list.rowCount && !(await hasFullWorkspaceAccess(auth.user.role_id))) {
+    return bad('Liste introuvable ou accès refusé.', 404)
   }
-  const contactId=Number(body.contactId)
-  if(!Number.isSafeInteger(contactId)||contactId<1||!['grant','revoke','stop'].includes(action))return bad('Contact ou action invalide.')
-  const source=typeof body.source==='string'?body.source.trim().slice(0,160):''
-  const proof=typeof body.proof==='string'?body.proof.trim().slice(0,2000):''
-  if((action==='grant'||action==='stop')&&(!source||!proof))return bad('La source et la preuve du consentement ou du STOP sont obligatoires.')
-  const client=await db.connect()
-  try{
-    await client.query('BEGIN')
-    const contact=await client.query(
-      `SELECT id,mobile,telephone FROM contacts WHERE id=$1 AND (
-        $2::boolean OR created_by=$3 OR EXISTS(
-          SELECT 1 FROM liste_contacts lc JOIN campagne_listes cl ON cl.liste_id=lc.liste_id
-          JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
-          WHERE lc.contact_id=contacts.id AND cm.user_id=$3
-        )) FOR UPDATE`,[contactId,full,user.id],
+
+  const contacts = await db.query(
+    `SELECT c.id,c.nom,c.prenom,chosen.phone_e164 AS phone,
+            coalesce(sp.status,'PENDING') AS consent_status,
+            EXISTS (
+              SELECT 1 FROM sms_opt_outs o WHERE o.phone_e164=chosen.phone_e164
+            ) OR EXISTS (
+              SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=chosen.phone_e164
+            ) AS suppressed
+       FROM contacts c
+       JOIN liste_contacts lc ON lc.contact_id=c.id
+       LEFT JOIN LATERAL (
+         SELECT CASE
+           WHEN compact LIKE '+%' THEN compact
+           WHEN compact LIKE '00%' THEN '+' || substring(compact FROM 3)
+           WHEN compact ~ '^212[567][0-9]{8}$' THEN '+' || compact
+           WHEN compact ~ '^0[567][0-9]{8}$' THEN '+212' || substring(compact FROM 2)
+           ELSE compact
+         END AS phone_e164
+         FROM (
+           SELECT regexp_replace(trim(coalesce(candidate.phone,'')), '[[:space:]().-]', '', 'g') AS compact
+           FROM (VALUES (c.mobile,1),(c.telephone,2)) AS candidate(phone,priority)
+           WHERE trim(coalesce(candidate.phone,'')) <> ''
+           ORDER BY candidate.priority
+           LIMIT 1
+         ) normalized
+       ) chosen ON true
+       LEFT JOIN sms_permissions sp ON sp.phone_e164=chosen.phone_e164
+      WHERE lc.liste_id=$1
+      ORDER BY c.nom,c.prenom,c.id LIMIT 1000`,
+    [listId],
+  )
+  return NextResponse.json({ contacts: contacts.rows }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+async function applyPhoneAction(
+  phone: string,
+  action: 'grant' | 'revoke' | 'stop',
+  userId: number,
+) {
+  if (action === 'grant') {
+    // A grant is an explicit admin action; it is never the default for imported contacts.
+    await db.query('DELETE FROM sms_opt_outs WHERE phone_e164=$1', [phone])
+    await db.query('DELETE FROM sms_suppressions WHERE phone_e164=$1', [phone])
+    await db.query(
+      `INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
+       VALUES($1,'ALLOWED',$2,now())
+       ON CONFLICT(phone_e164) DO UPDATE SET status='ALLOWED',updated_by=EXCLUDED.updated_by,updated_at=now()`,
+      [phone, userId],
     )
-    if(!contact.rowCount){await client.query('ROLLBACK');return bad('Contact introuvable ou accès refusé.',404)}
-    const phoneCandidates=[contact.rows[0].mobile,contact.rows[0].telephone].map(value=>String(value||'').trim().replace(/[\s().-]/g,'')).map(value=>value.startsWith('00')?'+'+value.slice(2):value)
-    const phones=[...new Set(phoneCandidates.filter(value=>/^\+[1-9]\d{7,14}$/.test(value)))]
-    if(action==='grant'){
-      await client.query(
-        `INSERT INTO sms_contact_consents(contact_id,status,consented_at,source,proof,wording_version,revoked_at,updated_by,updated_at)
-         VALUES($1,'granted',now(),$2,$3,$4,NULL,$5,now())
-         ON CONFLICT(contact_id) DO UPDATE SET status='granted',consented_at=now(),source=EXCLUDED.source,
-           proof=EXCLUDED.proof,wording_version=EXCLUDED.wording_version,revoked_at=NULL,updated_by=EXCLUDED.updated_by,updated_at=now()`,
-        [contactId,source,proof,typeof body.wordingVersion==='string'?body.wordingVersion.slice(0,80):'',user.id],
-      )
-      await client.query(`INSERT INTO sms_consent_events(contact_id,event_type,source,proof,created_by) VALUES($1,'consent_granted',$2,$3,$4)`,[contactId,source,proof,user.id])
-    }else{
-      await client.query(
-        `INSERT INTO sms_contact_consents(contact_id,status,source,proof,revoked_at,updated_by,updated_at)
-         VALUES($1,'revoked',$2,$3,now(),$4,now())
-         ON CONFLICT(contact_id) DO UPDATE SET status='revoked',revoked_at=now(),source=EXCLUDED.source,
-           proof=EXCLUDED.proof,updated_by=EXCLUDED.updated_by,updated_at=now()`,
-        [contactId,source||'manual',proof,user.id],
-      )
-      await client.query(`INSERT INTO sms_consent_events(contact_id,event_type,source,proof,details,created_by) VALUES($1,$2,$3,$4,$5,$6)`,
-        [contactId,action==='stop'?'stop_received':'consent_revoked',source||'manual',proof,action==='stop'?'STOP received':'Consent revoked',user.id])
-      for(const phone of phones)await client.query(
-        `INSERT INTO sms_suppressions(phone_e164,reason,source) VALUES($1,$2,$3)
-         ON CONFLICT(phone_e164) DO UPDATE SET reason=EXCLUDED.reason,source=EXCLUDED.source,created_at=now()`,
-        [phone,action==='stop'?'STOP':'unsubscribe',source||'manual'],
-      )
+    await db.query(
+      `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
+       VALUES($1,'consent_granted','admin_action','',$2)`,
+      [phone, userId],
+    )
+    return
+  }
+
+  const reason = action === 'stop' ? 'STOP' : 'unsubscribe'
+  await db.query(
+    `INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
+     VALUES($1,'OPTED_OUT',$2,now())
+     ON CONFLICT(phone_e164) DO UPDATE SET status='OPTED_OUT',updated_by=EXCLUDED.updated_by,updated_at=now()`,
+    [phone, userId],
+  )
+  await db.query(
+    `INSERT INTO sms_opt_outs(phone_e164,reason) VALUES($1,$2)
+     ON CONFLICT(phone_e164) DO UPDATE SET reason=EXCLUDED.reason,created_at=now()`,
+    [phone, reason],
+  )
+  await db.query(
+    `INSERT INTO sms_suppressions(phone_e164,reason,source) VALUES($1,$2,'admin_action')
+     ON CONFLICT(phone_e164) DO UPDATE SET reason=EXCLUDED.reason,source=EXCLUDED.source,created_at=now()`,
+    [phone, reason],
+  )
+  await db.query(
+    `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
+     VALUES($1,$2,'admin_action','',$3)`,
+    [phone, action === 'stop' ? 'stop_received' : 'consent_revoked', userId],
+  )
+}
+
+export async function POST(request: NextRequest) {
+  const origin = sameOriginError(request)
+  if (origin) return origin
+  const auth = await authorizeAdmin()
+  if ('response' in auth) return auth.response
+
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch { return bad('Requête invalide.') }
+  const action = String(body.action ?? '')
+  if (!['grant', 'revoke', 'stop'].includes(action)) return bad('Action invalide.')
+
+  let phones: string[] = []
+  if (typeof body.phone === 'string') {
+    const phone = normalizeE164(body.phone)
+    if (!phone) return bad('Numéro international invalide.')
+    phones = [phone]
+  } else {
+    const contactId = Number(body.contactId)
+    if (!Number.isSafeInteger(contactId) || contactId < 1) return bad('Contact invalide.')
+    const contact = await db.query('SELECT mobile,telephone FROM contacts WHERE id=$1', [contactId])
+    if (!contact.rowCount) return bad('Contact introuvable.', 404)
+    phones = [...new Set([
+      normalizeContactPhone(contact.rows[0].mobile),
+      normalizeContactPhone(contact.rows[0].telephone),
+    ].filter((phone): phone is string => Boolean(phone)))]
+  }
+
+  if (!phones.length) return bad('Aucun numéro international valide pour ce contact.')
+  const client = await db.connect()
+  try {
+    await client.query('BEGIN')
+    for (const phone of phones) {
+      await applyPhoneAction(phone, action as 'grant' | 'revoke' | 'stop', Number(auth.user.id))
     }
     await client.query('COMMIT')
-    return NextResponse.json({success:true,status:action==='grant'?'granted':'revoked'})
-  }catch(error){await client.query('ROLLBACK');console.error('[sms/consent]',error);return bad('Impossible de mettre à jour le consentement.',500)}
-  finally{client.release()}
+    return NextResponse.json({
+      success: true,
+      status: action === 'grant' ? 'ALLOWED' : 'OPTED_OUT',
+      phones,
+    })
+  } catch (error) {
+    await client.query('ROLLBACK')
+    console.error('[sms/permission]', error)
+    return bad('Impossible de mettre à jour le statut SMS.', 500)
+  } finally {
+    client.release()
+  }
 }

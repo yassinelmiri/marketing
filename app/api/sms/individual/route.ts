@@ -117,35 +117,28 @@ export async function POST(request: NextRequest) {
     )
     const contactId = contact.rows[0]?.id ?? null
 
-    const consent = await client.query(
-      `SELECT 1
-         WHERE EXISTS (
-           SELECT 1 FROM sms_contact_consents
-            WHERE contact_id=$2::bigint AND status='granted'
-              AND consented_at IS NOT NULL
-              AND length(trim(source))>0
-              AND length(trim(proof))>0
-              AND revoked_at IS NULL
-         )
-         OR EXISTS (
-           SELECT 1 FROM sms_phone_consents
-            WHERE phone_e164=$1 AND status='granted'
-              AND consented_at IS NOT NULL
-              AND length(trim(source))>0
-              AND length(trim(proof))>0
-              AND revoked_at IS NULL
-         )`,
-      [phone, contactId],
-    )
-    if (!consent.rowCount) throw new Error('Envoi refusé : ce numéro ne possède pas de consentement SMS explicite valide avec preuve. Enregistre la preuve avant l’envoi.')
-
-    const suppression = await client.query(
-      `SELECT 1 FROM sms_suppressions
-        WHERE regexp_replace(trim(phone_e164), '[[:space:]().-]', '', 'g')=$1
-        LIMIT 1`,
+    // Autorisation explicite par numéro. L'absence de ligne ou PENDING bloque l'envoi.
+    const permission = await client.query(
+      `SELECT status FROM sms_permissions WHERE phone_e164=$1 FOR UPDATE`,
       [phone],
     )
-    if (suppression.rowCount) throw new Error('Envoi refusé : ce numéro est inscrit sur la liste STOP.')
+    if (!permission.rowCount || permission.rows[0].status !== 'ALLOWED') {
+      throw new Error('Envoi refusé : ce numéro ne possède pas une autorisation SMS active.')
+    }
+
+    // La liste STOP indépendante reste prioritaire. L'ancienne table est aussi lue
+    // pendant la période de compatibilité avec les anciens clients/écritures.
+    const optOut = await client.query(
+      `SELECT 1
+         WHERE EXISTS (SELECT 1 FROM sms_opt_outs WHERE phone_e164=$1)
+            OR EXISTS (
+              SELECT 1 FROM sms_suppressions
+               WHERE regexp_replace(trim(phone_e164), '[[:space:]().-]', '', 'g')=$1
+            )
+       LIMIT 1`,
+      [phone],
+    )
+    if (optOut.rowCount) throw new Error('Envoi refusé : ce numéro est inscrit sur la liste STOP.')
 
     const campaign = await client.query(
       `INSERT INTO sms_campaigns(user_id,device_id,name,message,status,source,total_count,started_at)

@@ -111,9 +111,9 @@ export async function POST(request: NextRequest) {
          ORDER BY candidate.priority
          LIMIT 1
        ) chosen ON TRUE
-       JOIN sms_contact_consents sc ON sc.contact_id=c.id
-         AND sc.status='granted' AND sc.consented_at IS NOT NULL AND sc.revoked_at IS NULL
+       JOIN sms_permissions sp ON sp.phone_e164=chosen.phone_e164 AND sp.status='ALLOWED'
        WHERE lc.liste_id=$2
+         AND NOT EXISTS (SELECT 1 FROM sms_opt_outs o WHERE o.phone_e164=chosen.phone_e164)
          AND NOT EXISTS (
            SELECT 1 FROM sms_suppressions s
            WHERE regexp_replace(trim(coalesce(s.phone_e164,'')), '[[:space:]().-]', '', 'g') = chosen.phone_e164
@@ -129,9 +129,25 @@ export async function POST(request: NextRequest) {
          FROM contacts c JOIN liste_contacts lc ON lc.contact_id=c.id
         WHERE lc.liste_id=$1
           AND NOT EXISTS (
-            SELECT 1 FROM sms_contact_consents sc
-            WHERE sc.contact_id=c.id AND sc.status='granted'
-              AND sc.consented_at IS NOT NULL AND sc.revoked_at IS NULL
+            SELECT 1
+              FROM (VALUES (c.mobile),(c.telephone)) AS candidate(phone)
+              JOIN LATERAL (
+                SELECT CASE
+                  WHEN compact LIKE '+%' THEN compact
+                  WHEN compact LIKE '00%' THEN '+' || substring(compact FROM 3)
+                  WHEN compact ~ '^212[567][0-9]{8}$' THEN '+' || compact
+                  WHEN compact ~ '^0[567][0-9]{8}$' THEN '+212' || substring(compact FROM 2)
+                  ELSE compact
+                END AS phone_e164
+                FROM (SELECT regexp_replace(trim(coalesce(candidate.phone,'')), '[[:space:]().-]', '', 'g') AS compact) normalized
+              ) normalized_phone ON true
+             WHERE normalized_phone.phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'
+               AND EXISTS (
+                 SELECT 1 FROM sms_permissions sp
+                  WHERE sp.phone_e164=normalized_phone.phone_e164 AND sp.status='ALLOWED'
+               )
+               AND NOT EXISTS (SELECT 1 FROM sms_opt_outs o WHERE o.phone_e164=normalized_phone.phone_e164)
+               AND NOT EXISTS (SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=normalized_phone.phone_e164)
           )`,
       [listId],
     )

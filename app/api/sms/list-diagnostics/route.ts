@@ -39,16 +39,36 @@ export async function GET(request: NextRequest) {
        SELECT
          c.id,
          EXISTS (
-           SELECT 1 FROM sms_contact_consents sc
-           WHERE sc.contact_id=c.id AND sc.status='granted'
-             AND sc.consented_at IS NOT NULL AND sc.revoked_at IS NULL
+           SELECT 1
+           FROM (VALUES (c.mobile),(c.telephone)) AS candidate(phone)
+           JOIN LATERAL (
+             SELECT CASE
+               WHEN compact LIKE '+%' THEN compact
+               WHEN compact LIKE '00%' THEN '+' || substring(compact FROM 3)
+               WHEN compact ~ '^212[567][0-9]{8}$' THEN '+' || compact
+               WHEN compact ~ '^0[567][0-9]{8}$' THEN '+212' || substring(compact FROM 2)
+               ELSE compact
+             END AS phone_e164
+             FROM (SELECT regexp_replace(trim(coalesce(candidate.phone,'')), '[[:space:]().-]', '', 'g') AS compact) normalized
+           ) normalized_phone ON true
+           JOIN sms_permissions sp ON sp.phone_e164=normalized_phone.phone_e164 AND sp.status='ALLOWED'
+           WHERE normalized_phone.phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'
          ) AS consent_ok,
          EXISTS (
-           SELECT 1 FROM sms_suppressions s
-           WHERE regexp_replace(trim(coalesce(s.phone_e164,'')), '[[:space:]().-]', '', 'g') IN (
-             regexp_replace(trim(coalesce(c.mobile,'')), '[[:space:]().-]', '', 'g'),
-             regexp_replace(trim(coalesce(c.telephone,'')), '[[:space:]().-]', '', 'g')
-           )
+           SELECT 1
+           FROM (VALUES (c.mobile),(c.telephone)) AS candidate(phone)
+           JOIN LATERAL (
+             SELECT CASE
+               WHEN compact LIKE '+%' THEN compact
+               WHEN compact LIKE '00%' THEN '+' || substring(compact FROM 3)
+               WHEN compact ~ '^212[567][0-9]{8}$' THEN '+' || compact
+               WHEN compact ~ '^0[567][0-9]{8}$' THEN '+212' || substring(compact FROM 2)
+               ELSE compact
+             END AS phone_e164
+             FROM (SELECT regexp_replace(trim(coalesce(candidate.phone,'')), '[[:space:]().-]', '', 'g') AS compact) normalized
+           ) normalized_phone ON true
+           WHERE EXISTS (SELECT 1 FROM sms_opt_outs o WHERE o.phone_e164=normalized_phone.phone_e164)
+              OR EXISTS (SELECT 1 FROM sms_suppressions s WHERE s.phone_e164=normalized_phone.phone_e164)
          ) AS suppressed,
          EXISTS (
            SELECT 1
