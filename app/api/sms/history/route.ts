@@ -38,11 +38,14 @@ export async function GET(request: NextRequest) {
     `SELECT r.id,r.phone_e164,r.status,r.created_at,r.submitted_at,r.error_message,
             c.id AS campaign_id,c.name AS campaign_name,c.message,c.source,
             d.name AS device_name,
-            (SELECT e.detail FROM sms_message_events e
-              WHERE e.recipient_id=r.id ORDER BY e.created_at DESC,e.id DESC LIMIT 1) AS last_event_detail
+            latest.detail AS last_event_detail,latest.created_at AS last_event_at
        FROM sms_campaign_recipients r
        JOIN sms_campaigns c ON c.id=r.campaign_id
        LEFT JOIN sms_devices d ON d.id=c.device_id
+       LEFT JOIN LATERAL (
+         SELECT e.detail,e.created_at FROM sms_message_events e
+          WHERE e.recipient_id=r.id ORDER BY e.created_at DESC,e.id DESC LIMIT 1
+       ) latest ON TRUE
       WHERE ($1::boolean OR c.user_id=$2)
         AND ($3::date IS NULL OR r.created_at >= $3::date)
         AND ($4::date IS NULL OR r.created_at < $4::date + interval '1 day')
@@ -61,7 +64,7 @@ export async function GET(request: NextRequest) {
       phone_display: isAdmin ? row.phone_e164 : maskPhone(String(row.phone_e164 ?? '')),
       operation: row.source === 'individual' ? 'Envoi individuel' : row.campaign_name,
       preview: String(row.message ?? '').slice(0, 140),
-      occurred_at: row.submitted_at ?? row.created_at,
+      occurred_at: row.last_event_at ?? row.submitted_at ?? row.created_at,
       detail: row.error_message || row.last_event_detail || '',
     })),
   }, { headers: { 'Cache-Control': 'private, no-store' } })
