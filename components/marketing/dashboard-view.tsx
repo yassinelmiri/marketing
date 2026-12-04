@@ -11,7 +11,6 @@ import {
   Pencil,
   X,
   UsersRound,
-  ContactRound,
   ListChecks,
   Activity,
   TrendingUp,
