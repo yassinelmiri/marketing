@@ -374,3 +374,11 @@
   width: max-content !important;
   min-width: 100% !important;
 }
+
+/* SMS sender: keep statistic cards fixed; no hover lift or entrance motion. */
+.workspace-root .email-sender-page .email-stat-card,
+.workspace-root .email-sender-page .email-stat-card:hover {
+  transform: none !important;
+  animation: none !important;
+  transition: none !important;
+}
