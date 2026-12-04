@@ -60,7 +60,7 @@ export function SmsDevicesSettings({active=true}:{active?:boolean}) {
           <h4>{device.name}</h4>
           <div className="sms-device-phone">{device.phone_number||'Numéro SIM non renseigné'}</div>
           {!device.online&&<div className="workspace-note" role="status"><strong>⚠ Téléphone sans communication récente</strong><p>Le serveur n’a reçu aucun signal depuis plus de 2 minutes. Vérifie Internet, l’application et ses autorisations avant de lancer une campagne.</p></div>}
-          <div className="sms-device-details"><span>Application</span><strong>{device.app_version||'Version inconnue'}</strong><span>Dernière activité</span><strong>{device.last_seen_at?new Date(device.last_seen_at).toLocaleString('fr-FR'):'Jamais'}</strong><span>Capacité indicative</span><strong>{device.capacity_per_minute} SMS/min</strong></div>
+          <div className="sms-device-details"><span>Application</span><strong>G-Marketing · {device.app_version ? 'v'+device.app_version : 'version inconnue'}</strong><span>Dernière activité</span><strong>{device.last_seen_at?new Date(device.last_seen_at).toLocaleString('fr-FR'):'Jamais'}</strong><span>Capacité indicative</span><strong>{device.capacity_per_minute} SMS/min</strong></div>
           {device.status!=='revoked'&&<button type="button" className="sms-device-revoke" onClick={()=>void revokeDevice(device.id)}><Trash2 size={15}/> Supprimer le téléphone</button>}
         </article>)}
       </div>
