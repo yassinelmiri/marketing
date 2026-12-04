@@ -8,9 +8,9 @@ export const runtime='nodejs'
 export const dynamic='force-dynamic'
 const bad=(message:string,status=400)=>NextResponse.json({error:message},{status})
 function normalizeE164(value:string){
-  const compact=value.trim().replace(/[\\s().-]/g,'')
+  const compact=value.trim().replace(/[\s().-]/g,'')
   const normalized=compact.startsWith('00')?'+'+compact.slice(2):compact
-  return /^\\+[1-9]\\d{7,14}$/.test(normalized)?normalized:null
+  return /^\+[1-9]\d{7,14}$/.test(normalized)?normalized:null
 }
 export async function GET(request:NextRequest){
   const user=await getCurrentUser()
