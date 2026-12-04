@@ -12,7 +12,7 @@ export async function POST() {
 
   try {
     const presence = await db.query(
-      `WITH current_role AS (
+      `WITH role_info AS (
          SELECT lower(trim(COALESCE(nom, ''))) AS role_name
            FROM roles WHERE id = $2 LIMIT 1
        ),
@@ -23,7 +23,7 @@ export async function POST() {
          RETURNING user_id
        )
        SELECT CASE
-         WHEN $3::bigint = 1 OR (SELECT role_name FROM current_role) IN ('manager', 'gestionnaire')
+         WHEN $3::bigint = 1 OR (SELECT role_name FROM role_info) IN ('manager', 'gestionnaire')
          THEN COALESCE(
            (SELECT array_agg(active.user_id ORDER BY active.user_id)
               FROM (
