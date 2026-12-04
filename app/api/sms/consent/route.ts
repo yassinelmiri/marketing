@@ -110,9 +110,18 @@ export async function POST(request: NextRequest) {
     await client.query('BEGIN')
     for (const phone of phones) {
       if (action === 'grant') {
+        // A simple admin toggle must never erase a STOP/unsubscribe record.
+        const existingOptOut = await client.query(
+          `SELECT 1
+             WHERE EXISTS (SELECT 1 FROM sms_opt_outs WHERE phone_e164=$1)
+                OR EXISTS (SELECT 1 FROM sms_suppressions WHERE phone_e164=$1)
+             LIMIT 1`,
+          [phone],
+        )
+        if (existingOptOut.rowCount) {
+          throw new Error('Ce numéro est désinscrit (STOP). Une nouvelle autorisation explicite est nécessaire avant toute réactivation.')
+        }
         // An ALLOWED status is created only by this explicit administrator action.
-        await client.query('DELETE FROM sms_opt_outs WHERE phone_e164=$1', [phone])
-        await client.query('DELETE FROM sms_suppressions WHERE phone_e164=$1', [phone])
         await client.query(
           `INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
            VALUES($1,'ALLOWED',$2,now())
@@ -151,6 +160,24 @@ export async function POST(request: NextRequest) {
           `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
            VALUES($1,$2,'admin_action','',$3)`,
           [phone, action === 'stop' ? 'stop_received' : 'consent_revoked', auth.user.id],
+        )
+        await client.query(
+          `UPDATE sms_campaign_recipients
+              SET status='rejected',lease_until=NULL,error_message=$2
+            WHERE phone_e164=$1 AND status IN ('pending','processing')`,
+          [phone, action === 'stop' ? 'Recipient opted out (STOP)' : 'SMS permission revoked'],
+        )
+        await client.query(
+          `UPDATE sms_campaigns c
+              SET failed_count=(
+                SELECT count(*) FROM sms_campaign_recipients r
+                 WHERE r.campaign_id=c.id AND r.status IN ('failed','rejected')
+              ),updated_at=now()
+            WHERE EXISTS (
+              SELECT 1 FROM sms_campaign_recipients r
+               WHERE r.campaign_id=c.id AND r.phone_e164=$1
+            )`,
+          [phone],
         )
       }
     }
