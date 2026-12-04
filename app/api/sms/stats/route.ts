@@ -21,7 +21,7 @@ export async function GET() {
          count(*) FILTER (WHERE r.status IN ('pending','processing'))::int AS pending,
          count(*) FILTER (WHERE r.status='failed')::int AS failed,
          count(*) FILTER (WHERE r.status='rejected')::int AS rejected,
-         count(DISTINCT c.id) FILTER (WHERE c.status='sending')::int AS active_campaigns,
+         count(DISTINCT c.id) FILTER (WHERE c.source='campaign' AND c.status='sending' AND d.status='active' AND d.token_expires_at>now() AND d.last_seen_at>now()-interval '2 minutes')::int AS active_campaigns,
          (SELECT count(*)::int FROM sms_devices d
            WHERE d.status='active' AND d.token_expires_at>now()
              AND d.last_seen_at>now()-interval '2 minutes'
@@ -32,6 +32,7 @@ export async function GET() {
            AND r.submitted_at < (date_trunc('day',now() AT TIME ZONE 'Africa/Casablanca') AT TIME ZONE 'Africa/Casablanca'))::int AS yesterday_submitted
        FROM sms_campaign_recipients r
        JOIN sms_campaigns c ON c.id=r.campaign_id
+       LEFT JOIN sms_devices d ON d.id=c.device_id
        WHERE ($1::boolean OR c.user_id=$2)`,
       [isAdmin, user.id],
     ),
