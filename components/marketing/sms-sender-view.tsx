@@ -34,6 +34,8 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
   const [permissions,setPermissions]=useState<SmsPermission[]>([])
   const [permissionBusy,setPermissionBusy]=useState<string|null>(null)
   const [permissionFilter,setPermissionFilter]=useState('ALL')
+  const [consentSource,setConsentSource]=useState('')
+  const [consentProof,setConsentProof]=useState('')
   const [permissionDrafts,setPermissionDrafts]=useState<Record<string,'PENDING'|'ALLOWED'|'OPTED_OUT'>>({})
 
   const refresh=useCallback(async()=>{
@@ -81,10 +83,11 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
   async function reviewPermission(phone:string,status:'PENDING'|'ALLOWED'|'OPTED_OUT'){
     setPermissionBusy(phone)
     try{
-      const response=await fetch('/api/sms/permissions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,status})})
+      const response=await fetch('/api/sms/permissions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,status,...(status==='ALLOWED'?{consentSource,consentProof}:{})})})
       const data=await response.json().catch(()=>({}))
       if(!response.ok)throw new Error(data.error||'Mise à jour impossible.')
       await refresh()
+      if(status==='ALLOWED'){setConsentSource('');setConsentProof('')}
       toast.success('Statut mis à jour',status==='ALLOWED'?'Le numéro est autorisé uniquement si aucune opposition STOP n’est enregistrée.':status==='OPTED_OUT'?'Le numéro est bloqué pour les SMS.':'Le numéro reste en attente ; une opposition STOP existante reste conservée.')
     }catch(error){toast.error('Révision impossible',error instanceof Error?error.message:'Erreur inconnue.')}
     finally{setPermissionBusy(null)}
@@ -138,7 +141,11 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
 
     <div className="workspace-panel">
       <div className="workspace-panel-header"><h2><ShieldAlert aria-hidden="true"/> Autorisations SMS</h2><span className="workspace-muted">{permissions.length} numéro(s)</span></div>
-      <p className="workspace-muted">Vérifie chaque numéro. « Valider » confirme que tu as obtenu une autorisation SMS explicite. « Refuser » laisse le numéro en attente sans le classer comme STOP.</p>
+      <p className="workspace-muted">Pour passer un numéro à ALLOWED, renseigne la source et la preuve de la nouvelle autorisation explicite. Cette validation peut lever un ancien désabonnement ; l’historique reste conservé. « Refuser » laisse le numéro en attente sans créer un STOP.</p>
+      <div className="form-grid" style={{marginBottom:12}}>
+        <label><span>Source de la nouvelle autorisation</span><input value={consentSource} onChange={event=>setConsentSource(event.target.value)} placeholder="Ex. formulaire signé, consentement téléphonique"/></label>
+        <label><span>Preuve / référence du consentement</span><input value={consentProof} onChange={event=>setConsentProof(event.target.value)} placeholder="URL, référence ou détail vérifiable"/></label>
+      </div>
       <div className="workspace-import-actions" style={{marginBottom:12}}><select aria-label="Filtrer les autorisations SMS" value={permissionFilter} onChange={event=>setPermissionFilter(event.target.value)}><option value="ALL">Tous les statuts</option><option value="PENDING">En attente</option><option value="ALLOWED">Validés</option><option value="OPTED_OUT">STOP / désinscrits</option></select><span className="workspace-muted">Actualisation automatique toutes les 15 secondes</span></div>
       <div style={{overflowX:'auto'}}><table className="workspace-table" style={{width:'100%',minWidth:650,borderCollapse:'collapse'}}><thead><tr><th style={{textAlign:'left',padding:10}}>Numéro</th><th style={{textAlign:'left',padding:10}}>Statut</th><th style={{textAlign:'left',padding:10}}>Motif</th><th style={{textAlign:'left',padding:10}}>Date</th><th style={{textAlign:'right',padding:10}}>Décision</th></tr></thead><tbody>
       {permissions.filter(item=>permissionFilter==='ALL'||item.status===permissionFilter).map(item=><tr key={item.phone_e164}><td style={{padding:10,fontWeight:600,whiteSpace:'nowrap'}}>{item.phone_e164}</td><td style={{padding:10}}>{item.status==='ALLOWED'?'Validé':item.status==='OPTED_OUT'?'STOP / désinscrit':'En attente'}</td><td style={{padding:10}}>{item.reason||'—'}</td><td style={{padding:10,whiteSpace:'nowrap'}}>{new Date(item.updated_at).toLocaleString('fr-FR')}</td><td style={{padding:10,textAlign:'right',whiteSpace:'nowrap'}}>{isAdmin?<div style={{display:'flex',gap:6,justifyContent:'flex-end',alignItems:'center'}}><select aria-label={`Nouveau statut pour ${item.phone_e164}`} value={permissionDrafts[item.phone_e164]??item.status} onChange={event=>setPermissionDrafts(current=>({...current,[item.phone_e164]:event.target.value as 'PENDING'|'ALLOWED'|'OPTED_OUT'}))} disabled={permissionBusy===item.phone_e164}><option value="PENDING">PENDING</option><option value="ALLOWED">ALLOWED</option><option value="OPTED_OUT">OPTED_OUT</option></select><button type="button" className="workspace-primary" disabled={permissionBusy===item.phone_e164||(permissionDrafts[item.phone_e164]??item.status)===item.status} onClick={()=>void reviewPermission(item.phone_e164,permissionDrafts[item.phone_e164]??item.status)}>Appliquer</button></div>:<span className="workspace-muted">{item.status==='OPTED_OUT'?'STOP protégé':item.status==='ALLOWED'?'Autorisé':'En attente'}</span>}</td></tr>)}
