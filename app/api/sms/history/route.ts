@@ -47,8 +47,8 @@ export async function GET(request: NextRequest) {
           WHERE e.recipient_id=r.id ORDER BY e.created_at DESC,e.id DESC LIMIT 1
        ) latest ON TRUE
       WHERE ($1::boolean OR c.user_id=$2)
-        AND ($3::date IS NULL OR r.created_at >= $3::date)
-        AND ($4::date IS NULL OR r.created_at < $4::date + interval '1 day')
+        AND ($3::date IS NULL OR r.created_at >= ($3::date::timestamp AT TIME ZONE 'Africa/Casablanca'))
+        AND ($4::date IS NULL OR r.created_at < (($4::date + 1)::timestamp AT TIME ZONE 'Africa/Casablanca'))
         AND ($5='' OR r.phone_e164 ILIKE '%' || $5 || '%')
         AND ($6='' OR c.name ILIKE '%' || $6 || '%' OR c.id::text=$6)
         AND ($7='' OR r.status=$7)
