@@ -189,6 +189,8 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     await client.query('ROLLBACK')
+    const message = error instanceof Error ? error.message : ''
+    if (message.startsWith('Ce numéro est désinscrit')) return bad(message, 409)
     console.error('[sms/permission]', error)
     return bad('Impossible de mettre à jour le statut SMS.', 500)
   } finally {
