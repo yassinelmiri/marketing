@@ -29,25 +29,35 @@ export async function POST(request:NextRequest){
  const requestedStatus=String(body.status??'');
  const action=requestedStatus?requestedStatus:(String(body.action??'')==='grant'?'ALLOWED':'PENDING');
  if(!['PENDING','ALLOWED','OPTED_OUT'].includes(action))return bad('Statut invalide.')
+ const consentSource=typeof body.consentSource==='string'?body.consentSource.trim().slice(0,120):''
+ const consentProof=typeof body.consentProof==='string'?body.consentProof.trim().slice(0,1000):''
+ if(action==='ALLOWED'&&(!consentSource||consentProof.length<5))return bad('Pour autoriser ce numéro, renseigne la source et une preuve de consentement explicite (au moins 5 caractères).')
  const client=await db.connect()
  try{
   await client.query('BEGIN')
-  const blocked=await client.query(`SELECT 1 WHERE EXISTS(SELECT 1 FROM sms_opt_outs WHERE phone_e164=$1) OR EXISTS(SELECT 1 FROM sms_suppressions WHERE phone_e164=$1) LIMIT 1`,[phone])
   if(action==='ALLOWED'){
-   if(blocked.rowCount)throw new Error('Ce numéro est marqué STOP/désinscrit. Une nouvelle autorisation explicite doit être vérifiée avant toute réactivation.')
+   // A new, documented consent may supersede an older unsubscribe. Keep all historical events.
+   await client.query(`INSERT INTO sms_phone_consents(phone_e164,status,consented_at,source,proof,wording_version,revoked_at,updated_by,updated_at)
+     VALUES($1,'granted',now(),$2,$3,'admin-review-v1',NULL,$4,now())
+     ON CONFLICT(phone_e164) DO UPDATE SET status='granted',consented_at=now(),source=EXCLUDED.source,proof=EXCLUDED.proof,wording_version=EXCLUDED.wording_version,revoked_at=NULL,updated_by=EXCLUDED.updated_by,updated_at=now()`,
+     [phone,consentSource,consentProof,auth.user.id])
+   await client.query(`INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
+     VALUES($1,'consent_granted',$2,$3,$4)`,[phone,consentSource,consentProof,auth.user.id])
+   // The new consent is recorded first in this transaction; only then clear old suppressions.
+   await client.query('DELETE FROM sms_opt_outs WHERE phone_e164=$1',[phone])
+   await client.query('DELETE FROM sms_suppressions WHERE regexp_replace(trim(phone_e164), \'[[:space:]().-]\', \'\', \'g\')=$1',[phone])
    await client.query(`INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at) VALUES($1,'ALLOWED',$2,now()) ON CONFLICT(phone_e164) DO UPDATE SET status='ALLOWED',updated_by=EXCLUDED.updated_by,updated_at=now()`,[phone,auth.user.id])
-   await client.query(`INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by) VALUES($1,'consent_granted','admin_review','',$2)`,[phone,auth.user.id])
   }else if(action==='OPTED_OUT'){
    await client.query(`INSERT INTO sms_opt_outs(phone_e164,reason) VALUES($1,'admin_review') ON CONFLICT(phone_e164) DO NOTHING`,[phone])
    await client.query(`INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at) VALUES($1,'OPTED_OUT',$2,now()) ON CONFLICT(phone_e164) DO UPDATE SET status='OPTED_OUT',updated_by=EXCLUDED.updated_by,updated_at=now()`,[phone,auth.user.id])
+   await client.query(`INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by) VALUES($1,'consent_revoked','admin_review','',$2)`,[phone,auth.user.id])
   }else{
-   // A PENDING review never deletes an existing STOP/suppression record.
+   // PENDING changes the review state only; existing STOP/suppression records remain intact.
    await client.query(`INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at) VALUES($1,'PENDING',$2,now()) ON CONFLICT(phone_e164) DO UPDATE SET status='PENDING',updated_by=EXCLUDED.updated_by,updated_at=now()`,[phone,auth.user.id])
   }
   await client.query('COMMIT'); return NextResponse.json({success:true,status:action})
  }catch(error){
-  await client.query('ROLLBACK'); const message=error instanceof Error?error.message:''
-  if(message.startsWith('Ce numéro est marqué STOP'))return bad(message,409)
+  await client.query('ROLLBACK')
   console.error('[sms/permissions]',error); return bad('Impossible de mettre à jour cette autorisation.',500)
  }finally{client.release()}
 }
