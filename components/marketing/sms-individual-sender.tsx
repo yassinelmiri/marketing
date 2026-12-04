@@ -41,6 +41,7 @@ export function SmsIndividualSender() {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
   const [resultDetail, setResultDetail] = useState('')
+  const [requestKey, setRequestKey] = useState('')
   const metrics = useMemo(() => smsSegments(message), [message])
 
   const loadDevices = useCallback(async () => {
@@ -96,15 +97,18 @@ export function SmsIndividualSender() {
     setBusy(true)
     setResult(null)
     setResultDetail('')
+    const stableRequestKey = requestKey || crypto.randomUUID()
+    setRequestKey(stableRequestKey)
     try {
       const response = await fetch('/api/sms/individual', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: cleanPhone, message: message.trim(), deviceId, requestKey: crypto.randomUUID() }),
+        body: JSON.stringify({ phone: cleanPhone, message: message.trim(), deviceId, requestKey: stableRequestKey }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'Envoi refusé.')
       setResult(data.recipient as Result)
+      setRequestKey('')
       toast.success(data.duplicate ? 'Demande déjà enregistrée' : 'SMS ajouté à la file', data.message || 'Le téléphone Android va récupérer le SMS.')
     } catch (error) {
       toast.error('Envoi non accepté', error instanceof Error ? error.message : 'Erreur inconnue.')
@@ -118,9 +122,9 @@ export function SmsIndividualSender() {
     <div className="workspace-panel-header"><h2><MessageSquare aria-hidden="true"/> Envoyer un SMS à un numéro</h2></div>
     <p className="workspace-muted">Envoi individuel via la carte SIM du téléphone Android. Le serveur exige un contact correspondant avec consentement explicite actif et vérifie la liste STOP juste avant la mise en file.</p>
     <div className="form-grid">
-      <label><span>Numéro de téléphone international</span><input value={phone} onChange={event => setPhone(event.target.value)} placeholder="+212612345678" autoComplete="tel" inputMode="tel"/></label>
-      <label><span>Téléphone Android expéditeur</span><select value={deviceId} onChange={event => setDeviceId(event.target.value)}><option value="">— Choisir un téléphone connecté —</option>{devices.map(device => <option key={device.id} value={device.id} disabled={!device.online}>{device.name}{device.online ? ' · Connecté' : ' · Déconnecté'}</option>)}</select></label>
-      <label className="form-grid-full"><span>Message SMS</span><textarea rows={4} maxLength={1000} value={message} onChange={event => setMessage(event.target.value)} placeholder="Écris ton message…"/></label>
+      <label><span>Numéro de téléphone international</span><input value={phone} onChange={event => { setPhone(event.target.value); setRequestKey('') }} placeholder="+212612345678" autoComplete="tel" inputMode="tel"/></label>
+      <label><span>Téléphone Android expéditeur</span><select value={deviceId} onChange={event => { setDeviceId(event.target.value); setRequestKey('') }}><option value="">— Choisir un téléphone connecté —</option>{devices.map(device => <option key={device.id} value={device.id} disabled={!device.online}>{device.name}{device.online ? ' · Connecté' : ' · Déconnecté'}</option>)}</select></label>
+      <label className="form-grid-full"><span>Message SMS</span><textarea rows={4} maxLength={1000} value={message} onChange={event => { setMessage(event.target.value); setRequestKey('') }} placeholder="Écris ton message…"/></label>
     </div>
     <div className="workspace-muted" style={{display:'flex',flexWrap:'wrap',gap:16,marginTop:10}}>
       <span>{metrics.count} caractère(s)</span><span>{metrics.segments} segment(s) estimé(s)</span><span>Encodage : {metrics.encoding}</span>
