@@ -44,6 +44,14 @@ export async function POST(request:NextRequest){
         [row.campaign_id],
       )
     }
+    // One active lease per device: the Android client must finish the current SMS before claiming another.
+    const inFlight = await client.query(
+      `SELECT id FROM sms_campaign_recipients
+        WHERE claimed_by=$1 AND status='processing' AND lease_until>now()
+        LIMIT 1 FOR UPDATE`,
+      [auth.device.id],
+    )
+    if(inFlight.rowCount){await client.query('COMMIT');return new NextResponse(null,{status:204})}
     // Re-check consent and STOP at claim time, including contacts who opted out after campaign creation.
     const suppressed=await client.query(
       `UPDATE sms_campaign_recipients r
