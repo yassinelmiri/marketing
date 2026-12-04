@@ -5,7 +5,7 @@ import { CheckCircle2, Clock3, MessageSquare, Send, ShieldCheck, Smartphone, Wif
 import { useToast } from '@/components/ui/toast'
 
 type Device = { id: string; name: string; app_version: string | null; last_seen_at: string | null; online: boolean }
-type Result = { id: string; status: string; created_at: string; submitted_at: string | null }
+type Result = { id: string; status: string; created_at: string; submitted_at: string | null; occurred_at?: string }
 
 const gsmBasic = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà'
 const gsmExtension = '^{}\\[~]|€'
@@ -68,7 +68,7 @@ export function SmsIndividualSender() {
         const data = await response.json()
         const found = (data.messages ?? []).find((item: { id: number | string }) => String(item.id) === result.id)
         if (active && found) {
-          setResult(current => current ? { ...current, status: found.status, submitted_at: found.submitted_at } : current)
+          setResult(current => current ? { ...current, status: found.status, submitted_at: found.submitted_at, occurred_at: found.occurred_at } : current)
           setResultDetail(found.detail || '')
         }
       } catch { /* The queue remains authoritative; retry on the next poll. */ }
@@ -137,7 +137,7 @@ export function SmsIndividualSender() {
       <strong>{result.status === 'submitted' ? <><CheckCircle2 size={16}/> SMS soumis par Android</> : result.status === 'failed' || result.status === 'rejected' ? 'Échec / rejet du SMS' : <><Clock3 size={16}/> SMS dans la file Android</>}</strong>
       <p>Statut : {statusText[result.status] || result.status}</p>
       <p>Créé le : {new Date(result.created_at).toLocaleString('fr-FR')}</p>
-      {result.submitted_at && <p>Soumis le : {new Date(result.submitted_at).toLocaleString('fr-FR')}</p>}
+      {result.submitted_at && <p>Soumis le : {new Date(result.submitted_at).toLocaleString('fr-FR')}</p>}{result.occurred_at && <p>Dernière mise à jour : {new Date(result.occurred_at).toLocaleString('fr-FR')}</p>}
       {selectedDevice && <p><Smartphone size={14} style={{display:'inline'}}/> Téléphone : {selectedDevice.name}</p>}
       {resultDetail && <p>Détail : {resultDetail}</p>}
       <p><ShieldCheck size={14} style={{display:'inline'}}/> « Soumis » signifie accepté par Android, pas livré par l’opérateur.</p>
