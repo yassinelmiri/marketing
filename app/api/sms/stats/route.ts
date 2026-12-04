@@ -54,12 +54,13 @@ export async function GET() {
     ),
     db.query(
       `SELECT r.id,r.phone_e164,r.status,r.created_at,r.submitted_at,r.error_message,
-              c.name AS campaign_name,c.source,d.name AS device_name
+              c.name AS campaign_name,c.source,d.name AS device_name,latest.created_at AS last_event_at
          FROM sms_campaign_recipients r
          JOIN sms_campaigns c ON c.id=r.campaign_id
          LEFT JOIN sms_devices d ON d.id=c.device_id
+         LEFT JOIN LATERAL (SELECT e.created_at FROM sms_message_events e WHERE e.recipient_id=r.id ORDER BY e.created_at DESC,e.id DESC LIMIT 1) latest ON TRUE
         WHERE ($1::boolean OR c.user_id=$2)
-        ORDER BY coalesce(r.submitted_at,r.created_at) DESC LIMIT 8`,
+        ORDER BY coalesce(latest.created_at,r.submitted_at,r.created_at) DESC LIMIT 8`,
       [isAdmin, user.id],
     ),
   ])
@@ -71,6 +72,7 @@ export async function GET() {
       ...row,
       phone_display: isAdmin ? row.phone_e164 : maskPhone(String(row.phone_e164 ?? '')),
       operation: row.source === 'individual' ? 'Envoi individuel' : row.campaign_name,
+      occurred_at: row.last_event_at ?? row.submitted_at ?? row.created_at,
     })),
     checkedAt: new Date().toISOString(),
   }, { headers: { 'Cache-Control': 'private, no-store' } })
