@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Activity, CheckCircle2, Pause, Play, Plus, ShieldCheck, StopCircle, Users, Wifi, WifiOff } from 'lucide-react'
 import type { ListeContact } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
+import { SmsIndividualSender } from './sms-individual-sender'
+import { SmsHistoryView } from './sms-history-view'
 
 type Device = { id:string; name:string; phone_number:string|null; app_version:string|null; status:string; capacity_per_minute:number; last_seen_at:string|null; online:boolean }
 type SmsTemplate = { id:number; name:string; content:string }
@@ -147,6 +149,8 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
     </div>
 
 
+    <SmsIndividualSender />
+
     {isAdmin && (
     <div className="workspace-panel">
       <div className="workspace-panel-header"><h2><ShieldCheck aria-hidden="true"/> Consentement SMS</h2></div>
@@ -215,5 +219,6 @@ export function SmsSenderView({listes,contactListCounts,active=true,isAdmin=fals
     </div>
     )}
 
+    <SmsHistoryView />
   </section>
 }
