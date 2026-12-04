@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
   if (!list.rowCount) return bad('Liste introuvable.', 404)
 
   const contacts = await db.query(
-    \`SELECT c.id,c.nom,c.prenom,chosen.phone_e164 AS phone,
+    `SELECT c.id,c.nom,c.prenom,chosen.phone_e164 AS phone,
             coalesce(sp.status,'PENDING') AS consent_status,
             (o.phone_e164 IS NOT NULL OR s.phone_e164 IS NOT NULL) AS suppressed
        FROM contacts c
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
        LEFT JOIN sms_opt_outs o ON o.phone_e164=chosen.phone_e164
        LEFT JOIN sms_suppressions s ON s.phone_e164=chosen.phone_e164
       WHERE lc.liste_id=$1
-      ORDER BY c.nom,c.prenom,c.id LIMIT 1000\`,
+      ORDER BY c.nom,c.prenom,c.id LIMIT 1000`,
     [listId],
   )
   return NextResponse.json({ contacts: contacts.rows }, { headers: { 'Cache-Control': 'private, no-store' } })
@@ -114,42 +114,42 @@ export async function POST(request: NextRequest) {
         await client.query('DELETE FROM sms_opt_outs WHERE phone_e164=$1', [phone])
         await client.query('DELETE FROM sms_suppressions WHERE phone_e164=$1', [phone])
         await client.query(
-          \`INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
+          `INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
            VALUES($1,'ALLOWED',$2,now())
            ON CONFLICT(phone_e164) DO UPDATE
-             SET status='ALLOWED',updated_by=EXCLUDED.updated_by,updated_at=now()\`,
+             SET status='ALLOWED',updated_by=EXCLUDED.updated_by,updated_at=now()`,
           [phone, auth.user.id],
         )
         await client.query(
-          \`INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
-           VALUES($1,'consent_granted','admin_action','',$2)\`,
+          `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
+           VALUES($1,'consent_granted','admin_action','',$2)`,
           [phone, auth.user.id],
         )
       } else {
         const reason = action === 'stop' ? 'STOP' : 'unsubscribe'
         await client.query(
-          \`INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
+          `INSERT INTO sms_permissions(phone_e164,status,updated_by,updated_at)
            VALUES($1,'OPTED_OUT',$2,now())
            ON CONFLICT(phone_e164) DO UPDATE
-             SET status='OPTED_OUT',updated_by=EXCLUDED.updated_by,updated_at=now()\`,
+             SET status='OPTED_OUT',updated_by=EXCLUDED.updated_by,updated_at=now()`,
           [phone, auth.user.id],
         )
         await client.query(
-          \`INSERT INTO sms_opt_outs(phone_e164,reason) VALUES($1,$2)
+          `INSERT INTO sms_opt_outs(phone_e164,reason) VALUES($1,$2)
            ON CONFLICT(phone_e164) DO UPDATE
-             SET reason=EXCLUDED.reason,created_at=now()\`,
+             SET reason=EXCLUDED.reason,created_at=now()`,
           [phone, reason],
         )
         // Keep the legacy suppression row in sync while older Android clients are in use.
         await client.query(
-          \`INSERT INTO sms_suppressions(phone_e164,reason,source) VALUES($1,$2,'admin_action')
+          `INSERT INTO sms_suppressions(phone_e164,reason,source) VALUES($1,$2,'admin_action')
            ON CONFLICT(phone_e164) DO UPDATE
-             SET reason=EXCLUDED.reason,source=EXCLUDED.source,created_at=now()\`,
+             SET reason=EXCLUDED.reason,source=EXCLUDED.source,created_at=now()`,
           [phone, reason],
         )
         await client.query(
-          \`INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
-           VALUES($1,$2,'admin_action','',$3)\`,
+          `INSERT INTO sms_phone_consent_events(phone_e164,event_type,source,proof,created_by)
+           VALUES($1,$2,'admin_action','',$3)`,
           [phone, action === 'stop' ? 'stop_received' : 'consent_revoked', auth.user.id],
         )
       }
