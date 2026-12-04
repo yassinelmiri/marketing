@@ -66,14 +66,14 @@ export async function POST(request: NextRequest) {
     await client.query('BEGIN')
     const device = auth.isAdmin
       ? await client.query(
-          `SELECT id FROM sms_devices WHERE id=$1 AND user_id=$2 AND status='active' AND token_expires_at>now()`,
+          `SELECT id FROM sms_devices WHERE id=$1 AND user_id=$2 AND status='active' AND token_expires_at>now() AND last_seen_at>now()-interval '2 minutes'`,
           [deviceId, auth.user.id],
         )
       : await client.query(
           `SELECT d.id FROM sms_devices d
              JOIN user_profiles owner ON owner.id=d.user_id
              LEFT JOIN roles role ON role.id=owner.role_id
-            WHERE d.status='active' AND d.token_expires_at>now()
+            WHERE d.status='active' AND d.token_expires_at>now() AND d.last_seen_at>now()-interval '2 minutes'
               AND (owner.role_id=1 OR lower(trim(coalesce(role.nom,''))) IN ('manager','gestionnaire'))
             ORDER BY d.last_seen_at DESC NULLS LAST,d.created_at DESC LIMIT 1`,
         )
@@ -196,7 +196,7 @@ export async function PATCH(request: NextRequest) {
         return bad('Cette campagne ne peut pas démarrer.', 409)
       }
       const device = await client.query(
-        `SELECT id FROM sms_devices WHERE id=$1 AND status='active' AND token_expires_at>now()`,
+        `SELECT id FROM sms_devices WHERE id=$1 AND status='active' AND token_expires_at>now() AND last_seen_at>now()-interval '2 minutes'`,
         [campaign.device_id],
       )
       if (!device.rowCount) {
