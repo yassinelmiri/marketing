@@ -23,9 +23,9 @@ export async function POST(request:NextRequest){
  const origin=sameOriginError(request); if(origin)return origin
  const auth=await authorize(); if('response' in auth)return auth.response
  let body:Record<string,unknown>; try{body=await request.json()}catch{return bad('Requête invalide.')}
- const raw=typeof body.phone==='string'?body.phone.trim().replace(/[\\s().-]/g,''):''
+ const raw=typeof body.phone==='string'?body.phone.trim().replace(/[\s().-]/g,''):''
  const phone=raw.startsWith('00')?'+'+raw.slice(2):raw
- if(!/^\\+[1-9]\\d{7,14}$/.test(phone))return bad('Numéro international invalide.')
+ if(!/^\+[1-9]\d{7,14}$/.test(phone))return bad('Numéro international invalide.')
  const requestedStatus=String(body.status??'');
  const action=requestedStatus?requestedStatus:(String(body.action??'')==='grant'?'ALLOWED':'PENDING');
  if(!['PENDING','ALLOWED','OPTED_OUT'].includes(action))return bad('Statut invalide.')
