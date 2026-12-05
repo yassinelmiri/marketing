@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     const found = await client.query<{ id: string; user_id: string }>(
       `SELECT id, user_id FROM sms_pairing_codes
         WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now()
-        FOR UPDATE LIMIT 1`,
+        LIMIT 1 FOR UPDATE`,
       [hashToken(code)],
     )
     const pairing = found.rows[0]
