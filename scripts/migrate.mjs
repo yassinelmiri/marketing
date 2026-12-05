@@ -21,6 +21,26 @@ const pool = new Pool({
 const migrationsDirectory = new URL('../db/migrations/', import.meta.url)
 const lockId = 73190420261203
 
+// Historical campaign/consent migrations are optional on fresh installs.
+// The current SMS feature intentionally retains only device pairing/presence.
+const legacySmsPrerequisites = {
+  '20261204100000_sms_individual_history_dashboard.sql': [
+    'sms_campaigns',
+    'sms_campaign_recipients',
+    'sms_message_events',
+  ],
+  '20261204120000_sms_phone_level_consent.sql': [
+    'sms_campaign_recipients',
+    'user_profiles',
+  ],
+  '20261204133000_sms_permissions_opt_out.sql': [
+    'sms_phone_consents',
+    'sms_contact_consents',
+    'sms_suppressions',
+    'contacts',
+  ],
+}
+
 try {
   const client = await pool.connect()
   try {
@@ -50,6 +70,32 @@ try {
           throw new Error(`Migration déjà appliquée mais son contenu a changé: ${name}`)
         }
         continue
+      }
+
+      const prerequisites = legacySmsPrerequisites[name]
+      if (prerequisites) {
+        const available = await client.query<{ count: number }>(
+          `SELECT count(*)::int AS count
+             FROM information_schema.tables
+            WHERE table_schema = 'public'
+              AND table_name = ANY($1::text[])`,
+          [prerequisites],
+        )
+        if (Number(available.rows[0]?.count ?? 0) !== prerequisites.length) {
+          await client.query('BEGIN')
+          try {
+            await client.query(
+              'INSERT INTO public.schema_migrations (name, checksum) VALUES ($1, $2)',
+              [name, checksum],
+            )
+            await client.query('COMMIT')
+            process.stdout.write(`Migration historique ignorée (tables SMS retirées): ${name}\\n`)
+          } catch (error) {
+            await client.query('ROLLBACK')
+            throw error
+          }
+          continue
+        }
       }
 
       await client.query('BEGIN')
