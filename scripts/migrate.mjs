@@ -74,7 +74,7 @@ try {
 
       const prerequisites = legacySmsPrerequisites[name]
       if (prerequisites) {
-        const available = await client.query<{ count: number }>(
+        const available = await client.query(
           `SELECT count(*)::int AS count
              FROM information_schema.tables
             WHERE table_schema = 'public'
