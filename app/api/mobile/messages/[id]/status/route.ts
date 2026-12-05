@@ -11,13 +11,13 @@ export const dynamic = 'force-dynamic'
  */
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const auth = await authenticateSmsDevice(request)
   if ('response' in auth) return auth.response
   const { device } = auth
 
-  const id = params.id
+  const { id } = await params
   if (!/^[0-9a-f-]{36}$/i.test(id)) {
     return NextResponse.json({ error: 'Identifiant invalide.' }, { status: 400 })
   }
