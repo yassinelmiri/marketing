@@ -1,0 +1,151 @@
+/* G-Marketing SMS visual polish — UI only; no sending or pairing logic changed. */
+.workspace-root .email-sender-page {
+  gap: 20px !important;
+}
+.workspace-root .email-sender-page .email-suite-heading {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(20px, 2.5vw, 30px);
+  border: 1px solid rgba(232,91,42,.24);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(232,91,42,.17), transparent 38%),
+    linear-gradient(135deg, #252627 0%, #191A1B 100%);
+  box-shadow: 0 14px 34px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.workspace-root .email-sender-page .email-suite-heading h1 {
+  color: #FAFAFA !important;
+  font-size: clamp(24px, 2.5vw, 32px);
+  letter-spacing: -.04em;
+}
+.workspace-root .email-sender-page .email-suite-eyebrow {
+  color: #F07843 !important;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .15em;
+}
+.workspace-root .email-sender-page .email-suite-heading-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 13px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 999px;
+  background: rgba(255,255,255,.04);
+  color: #E6E6E6;
+  font-size: 12px;
+  font-weight: 700;
+}
+.workspace-root .email-sender-page .email-stat-card {
+  min-height: 98px;
+  padding: 17px;
+  border-radius: 15px;
+}
+.workspace-root .email-sender-page .email-stat-card strong {
+  font-size: 25px;
+  letter-spacing: -.04em;
+}
+.workspace-root .email-sender-page .email-stat-icon.violet {
+  color: #F07843 !important;
+  background: rgba(232,91,42,.14) !important;
+}
+.workspace-root .email-sender-page > .workspace-panel {
+  padding: clamp(18px, 2vw, 25px) !important;
+  border-radius: 17px !important;
+}
+.workspace-root .email-sender-page .workspace-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--ui-border);
+  margin-bottom: 14px;
+}
+.workspace-root .email-sender-page .workspace-panel-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 750;
+}
+.workspace-root .email-sender-page .workspace-panel-header h2 svg {
+  color: var(--ui-accent-strong);
+}
+.workspace-root .email-sender-page .form-grid {
+  gap: 15px;
+}
+.workspace-root .email-sender-page .form-grid label > span {
+  display: block;
+  margin-bottom: 7px;
+  color: #D8D8D8 !important;
+  font-size: 12px;
+  font-weight: 700;
+}
+.workspace-root .email-sender-page textarea {
+  min-height: 112px;
+  resize: vertical;
+  line-height: 1.6;
+}
+.workspace-root .email-sender-page .workspace-primary {
+  min-height: 42px;
+  padding-inline: 17px;
+}
+.workspace-root .sms-devices-settings .sms-devices-panel {
+  overflow: hidden;
+  border-radius: 18px !important;
+}
+.workspace-root .sms-devices-settings .sms-devices-title-icon {
+  color: #F07843;
+  background: rgba(232,91,42,.13);
+  border: 1px solid rgba(232,91,42,.22);
+  border-radius: 13px;
+}
+.workspace-root .sms-devices-settings .sms-pairing-code {
+  border: 1px solid rgba(232,91,42,.28);
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(232,91,42,.12), rgba(255,255,255,.025));
+}
+.workspace-root .sms-devices-settings .sms-pairing-code p {
+  color: #FF9A70 !important;
+  font-weight: 850;
+  letter-spacing: .12em;
+}
+.workspace-root .sms-devices-settings .sms-device-card {
+  border-color: var(--ui-border) !important;
+  background: linear-gradient(145deg, #292A2B, #1D1E1F) !important;
+  border-radius: 15px !important;
+}
+.workspace-root .sms-devices-settings .sms-device-status.is-online {
+  color: #42C98A !important;
+}
+.workspace-root .sms-devices-settings .sms-device-status.is-offline {
+  color: #E8B653 !important;
+}
+@media (max-width: 700px) {
+  .workspace-root .email-sender-page .email-suite-heading {
+    align-items: flex-start;
+    padding: 18px;
+  }
+  .workspace-root .email-sender-page .email-suite-heading-meta {
+    margin-top: 8px;
+  }
+  .workspace-root .email-sender-page .email-stats-grid {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 9px;
+  }
+  .workspace-root .email-sender-page .email-stat-card {
+    min-height: 86px;
+    padding: 12px;
+  }
+  .workspace-root .email-sender-page .email-stat-card strong {
+    font-size: 21px;
+  }
+}
+@media (max-width: 420px) {
+  .workspace-root .email-sender-page .email-stats-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .workspace-root .email-sender-page > .workspace-panel {
+    padding: 14px !important;
+  }
+}
