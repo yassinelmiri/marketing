@@ -81,7 +81,7 @@ export function SmsDevicesSettings({ active = true }: { active?: boolean }) {
             <span className="sms-devices-title-icon"><Smartphone aria-hidden="true" /></span>
             <div>
               <h2>Appareils SMS</h2>
-              <p>Gérez les téléphones Android utilisés pour envoyer les SMS.</p>
+              <p>Gérez le jumelage et la connexion des téléphones Android.</p>
             </div>
           </div>
           <button type="button" className="workspace-secondary sms-refresh-button" onClick={() => void refresh()}>
@@ -90,7 +90,7 @@ export function SmsDevicesSettings({ active = true }: { active?: boolean }) {
         </div>
         <div className="sms-devices-intro">
           <span className="sms-devices-live-dot" />
-          <p>Les SMS sont envoyés depuis la carte SIM du téléphone associé. Actualisation auto toutes les 15s.</p>
+          <p>Le téléphone envoie uniquement un signal de présence au serveur. Actualisation auto toutes les 15s.</p>
         </div>
         <div className="sms-devices-actions">
           <button type="button" className="workspace-primary" onClick={() => void generatePairing()} disabled={busy}>
@@ -111,7 +111,7 @@ export function SmsDevicesSettings({ active = true }: { active?: boolean }) {
           </div>
         )}
         <div className="sms-devices-list-heading">
-          <h3>Téléphones associés</h3>
+          <h3>Téléphones jumelés</h3>
           <span>{devices.length} appareil{devices.length > 1 ? 's' : ''}</span>
         </div>
         <div className="sms-devices-grid">
@@ -119,7 +119,7 @@ export function SmsDevicesSettings({ active = true }: { active?: boolean }) {
             <div className="sms-device-empty">
               <span><Smartphone /></span>
               <strong>Aucun téléphone associé</strong>
-              <p>Associez un téléphone Android pour commencer.</p>
+              <p>Associez un téléphone Android pour tester sa connexion au serveur.</p>
             </div>
           ) : devices.map(device => (
             <article className="sms-device-card" key={device.id}>
@@ -142,8 +142,8 @@ export function SmsDevicesSettings({ active = true }: { active?: boolean }) {
                 <strong>G-Marketing · {device.app_version ? 'v' + device.app_version : 'version inconnue'}</strong>
                 <span>Dernière activité</span>
                 <strong>{device.last_seen_at ? new Date(device.last_seen_at).toLocaleString('fr-FR') : 'Jamais'}</strong>
-                <span>Capacité indicative</span>
-                <strong>{device.capacity_per_minute} SMS/min</strong>
+                <span>État de connexion</span>
+                <strong>{device.online ? 'Signal récent' : 'Aucun signal récent'}</strong>
               </div>
               {device.status !== 'revoked' && (
                 <button type="button" className="sms-device-revoke" onClick={() => void revokeDevice(device.id)}>
