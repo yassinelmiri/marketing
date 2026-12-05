@@ -89,7 +89,7 @@ try {
               [name, checksum],
             )
             await client.query('COMMIT')
-            process.stdout.write(`Migration historique ignorée (tables SMS retirées): ${name}\\n`)
+            process.stdout.write(`Migration historique ignorée (tables SMS retirées): ${name}\n`)
           } catch (error) {
             await client.query('ROLLBACK')
             throw error
