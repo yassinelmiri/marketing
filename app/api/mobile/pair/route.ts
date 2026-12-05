@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     const device = await client.query<{ id: string }>(
       `INSERT INTO sms_devices
         (user_id, name, phone_number, app_version, status, token_hash, token_expires_at, last_seen_at)
-       VALUES ($1, $2, $3, $4, 'active', $5, $6, now())
+       VALUES ($1, $2, $3, $4, 'pending', $5, $6, now())
        RETURNING id`,
       [pairing.user_id, name, phoneNumber, appVersion, tokenHash, expiresAt],
     )
