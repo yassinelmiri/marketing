@@ -5,7 +5,6 @@ import { hashToken } from '@/lib/auth'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** Authenticated presence check; never reads or sends SMS. A valid first heartbeat activates pending devices. */
 export async function POST(request: NextRequest) {
   const header = request.headers.get('authorization') ?? ''
   const match = /^Bearer\s+(.+)$/i.exec(header)
@@ -15,7 +14,7 @@ export async function POST(request: NextRequest) {
 
   const tokenHash = hashToken(match[1].trim())
   let body: Record<string, unknown> = {}
-  try { body = await request.json() } catch { /* Optional metadata only. */ }
+  try { body = await request.json() } catch { /* optional */ }
 
   const appVersion = typeof body.appVersion === 'string' ? body.appVersion.slice(0, 40) : null
   const result = await db.query<{ id: string; last_seen_at: string }>(

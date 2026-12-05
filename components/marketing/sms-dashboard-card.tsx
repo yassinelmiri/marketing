@@ -16,9 +16,9 @@ export function SmsDashboardCard({ onOpen }: { onOpen: () => void }) {
     let active = true
     const refresh = async () => {
       try {
-        const response = await fetch('/api/sms/connection-test', { cache: 'no-store' })
-        const payload = await response.json().catch(() => ({}))
-        if (active && response.ok) {
+        const r = await fetch('/api/sms/connection-test', { cache: 'no-store' })
+        const payload = await r.json().catch(() => ({}))
+        if (active && r.ok) {
           setConnection({
             connected: Boolean(payload.connected),
             deviceName: payload.deviceName ?? null,
@@ -49,10 +49,10 @@ export function SmsDashboardCard({ onOpen }: { onOpen: () => void }) {
           <MessageSquare />
         </span>
         <span>SMS</span>
-        <small>{connection?.connected ? 'Téléphone connecté' : 'Interface uniquement'}</small>
+        <small>{connection?.connected ? 'Téléphone connecté' : 'Aucun téléphone'}</small>
       </div>
       <strong className="kpi-module-value">0</strong>
-      <span className="kpi-module-caption">Formulaires de préparation · envoi désactivé</span>
+      <span className="kpi-module-caption">SMS via le téléphone Android</span>
       <div className="kpi-module-pairs">
         <div>
           <b><Activity size={13} style={{ display: 'inline', marginRight: 4, verticalAlign: '-2px' }} />0</b>

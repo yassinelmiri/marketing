@@ -4,7 +4,7 @@ import { hashToken } from '@/lib/auth'
 
 export type SmsDevice = {
   id: string
-  user_id: string
+  user_id: number          // bigint في DB
   name: string
   status: string
   token_expires_at: string
@@ -12,8 +12,9 @@ export type SmsDevice = {
 }
 
 /**
- * المصادقة عبر Authorization: Bearer <device_token>
- * تعيد { device } أو { response } عند الفشل.
+ * يقرأ Authorization: Bearer <token>
+ * يعيد { device } عند النجاح أو { response } عند الفشل.
+ * يحدّث last_seen_at تلقائيًا.
  */
 export async function authenticateSmsDevice(request: NextRequest) {
   const header = request.headers.get('authorization') ?? ''
@@ -28,7 +29,7 @@ export async function authenticateSmsDevice(request: NextRequest) {
     `SELECT id, user_id, name, status, token_expires_at, capacity_per_minute
        FROM sms_devices
       WHERE token_hash = $1
-        AND status = 'active'
+        AND status IN ('active', 'pending')
         AND token_expires_at > now()
       LIMIT 1`,
     [tokenHash],
@@ -38,8 +39,14 @@ export async function authenticateSmsDevice(request: NextRequest) {
     return { response: NextResponse.json({ error: 'Appareil non autorisé.' }, { status: 401 }) } as const
   }
 
-  // تحديث presence
-  await db.query(`UPDATE sms_devices SET last_seen_at = now() WHERE id = $1`, [device.id])
+  // إذا أول اتصال → فعّله + حدّث presence
+  await db.query(
+    `UPDATE sms_devices
+        SET status = 'active',
+            last_seen_at = now()
+      WHERE id = $1`,
+    [device.id],
+  )
 
   return { device } as const
 }

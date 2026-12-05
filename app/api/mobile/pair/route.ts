@@ -6,7 +6,7 @@ import { hashToken } from '@/lib/auth'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** One-time pairing. A device becomes active only after its credentials are created. */
+/** اقتران لمرة واحدة. الجهاز يصبح active بعد أول heartbeat أو claim. */
 export async function POST(request: NextRequest) {
   let body: Record<string, unknown>
   try { body = await request.json() } catch {
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
 
   try {
     await client.query('BEGIN')
-    const found = await client.query<{ id: string; user_id: string }>(
+    const found = await client.query<{ id: string; user_id: number }>(
       `SELECT id, user_id FROM sms_pairing_codes
         WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now()
         LIMIT 1 FOR UPDATE`,
