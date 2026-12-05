@@ -52,7 +52,7 @@ export function SmsDashboardCard({ onOpen }: { onOpen: () => void }) {
         <small>{connection?.connected ? 'Téléphone connecté' : 'Interface uniquement'}</small>
       </div>
       <strong className="kpi-module-value">0</strong>
-      <span className="kpi-module-caption">SMS envoyés depuis cette interface</span>
+      <span className="kpi-module-caption">Formulaires de préparation · envoi désactivé</span>
       <div className="kpi-module-pairs">
         <div>
           <b><Activity size={13} style={{ display: 'inline', marginRight: 4, verticalAlign: '-2px' }} />0</b>
