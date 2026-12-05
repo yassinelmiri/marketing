@@ -35,20 +35,38 @@ export function SmsDashboardCard({ onOpen }: { onOpen: () => void }) {
   }, [])
 
   return (
-    <article className="kpi-module-card kpi-glass-card" role="button" tabIndex={0}
-      aria-label="Ouvrir le module SMS" style={{ cursor: 'pointer' }}
+    <article
+      className="kpi-module-card kpi-glass-card"
+      role="button"
+      tabIndex={0}
+      aria-label="Ouvrir le module SMS"
+      style={{ cursor: 'pointer' }}
       onClick={onOpen}
-      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen() } }}>
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}
+    >
       <div className="kpi-module-heading">
-        <span className="kpi-module-icon" style={{ background: 'rgba(139,92,246,.13)', color: '#8b5cf6' }}><MessageSquare /></span>
+        <span className="kpi-module-icon" style={{ background: 'rgba(139,92,246,.13)', color: '#8b5cf6' }}>
+          <MessageSquare />
+        </span>
         <span>SMS</span>
         <small>{connection?.connected ? 'Téléphone connecté' : 'Interface uniquement'}</small>
       </div>
       <strong className="kpi-module-value">0</strong>
       <span className="kpi-module-caption">SMS envoyés depuis cette interface</span>
       <div className="kpi-module-pairs">
-        <div><b><Activity size={13} style={{ display: 'inline', marginRight: 4, verticalAlign: '-2px' }} />0</b><span>En attente</span></div>
-        <div><b>{connection?.connected ? <Smartphone size={13} style={{ display: 'inline', marginRight: 4, verticalAlign: '-2px' }} /> : <WifiOff size={13} style={{ display: 'inline', marginRight: 4, verticalAlign: '-2px' }} />}{connection?.connected ? '1' : '0'}</b><span>Téléphone connecté</span></div>
+        <div>
+          <b><Activity size={13} style={{ display: 'inline', marginRight: 4, verticalAlign: '-2px' }} />0</b>
+          <span>En attente</span>
+        </div>
+        <div>
+          <b>
+            {connection?.connected
+              ? <Smartphone size={13} style={{ display: 'inline', marginRight: 4, verticalAlign: '-2px' }} />
+              : <WifiOff size={13} style={{ display: 'inline', marginRight: 4, verticalAlign: '-2px' }} />}
+            {connection?.connected ? '1' : '0'}
+          </b>
+          <span>Téléphone connecté</span>
+        </div>
       </div>
       <p className="kpi-system-note" style={{ marginTop: 10 }}>
         {connection?.connected ? connection.deviceName || 'Android connecté' : 'Aucun téléphone connecté ou connexion non vérifiée'}

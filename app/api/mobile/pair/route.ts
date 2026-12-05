@@ -3,36 +3,59 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { hashToken } from '@/lib/auth'
 
-export const runtime='nodejs'
-export const dynamic='force-dynamic'
-const bad=(message:string,status=400)=>NextResponse.json({error:message},{status})
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
-export async function POST(request:NextRequest){
-  let body:Record<string,unknown>;try{body=await request.json()}catch{return bad('Requête invalide.')}
-  const code=typeof body.pairingCode==='string'?body.pairingCode.trim():''
-  const name=typeof body.deviceName==='string'?body.deviceName.trim().slice(0,120):'Android device'
-  const appVersion=typeof body.appVersion==='string'?body.appVersion.slice(0,40):null
-  if(code.length<24||code.length>128)return bad('Code de jumelage invalide.')
-  const client=await db.connect()
-  const accessToken=randomBytes(48).toString('base64url')
-  const expiresAt=new Date(Date.now()+90*24*60*60*1000)
-  try{
-    await client.query('BEGIN')
-    const pairing=await client.query(
-      `SELECT id,user_id FROM sms_pairing_codes
-        WHERE code_hash=$1 AND used_at IS NULL AND expires_at>now()
-        FOR UPDATE`,[hashToken(code)],
-    )
-    if(!pairing.rowCount){await client.query('ROLLBACK');return bad('Code invalide, expiré ou déjà utilisé.',401)}
-    const userId=pairing.rows[0].user_id
-    const device=await client.query(
-      `INSERT INTO sms_devices(user_id,name,app_version,token_hash,token_expires_at,status,last_seen_at)
-       VALUES($1,$2,$3,$4,$5,'active',now()) RETURNING id`,
-      [userId,name||'Android device',appVersion,hashToken(accessToken),expiresAt],
-    )
-    await client.query('UPDATE sms_pairing_codes SET used_at=now() WHERE id=$1',[pairing.rows[0].id])
-    await client.query('COMMIT')
-    return NextResponse.json({deviceId:device.rows[0].id,accessToken,expiresAt:expiresAt.toISOString()},{status:201})
-  }catch(error){await client.query('ROLLBACK');console.error('[sms/pair]',error);return bad('Impossible d’associer cet appareil.',500)}
-  finally{client.release()}
+/**
+ * POST /api/mobile/pair
+ * Body: { code, name, phoneNumber?, appVersion? }
+ * Response: { token, deviceId, expiresAt }
+ */
+export async function POST(request: NextRequest) {
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch {
+    return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
+  }
+
+  const code = String(body.code ?? '').trim()
+  const name = String(body.name ?? '').trim() || 'Android'
+  const phoneNumber = body.phoneNumber ? String(body.phoneNumber).trim() : null
+  const appVersion = body.appVersion ? String(body.appVersion).trim() : null
+
+  if (!code) return NextResponse.json({ error: 'Code requis.' }, { status: 400 })
+
+  const codeHash = hashToken(code)
+
+  // ابحث عن code صالح
+  const found = await db.query<{ id: string; user_id: string }>(
+    `SELECT id, user_id FROM sms_pairing_codes
+      WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now()
+      LIMIT 1`,
+    [codeHash],
+  )
+  const pairing = found.rows[0]
+  if (!pairing) {
+    return NextResponse.json({ error: 'Code invalide ou expiré.' }, { status: 400 })
+  }
+
+  // أنشئ device token جديد
+  const token = randomBytes(32).toString('base64url')
+  const tokenHash = hashToken(token)
+  const expiresAt = new Date(Date.now() + 365 * 24 * 3600 * 1000) // سنة
+
+  const device = await db.query<{ id: string }>(
+    `INSERT INTO sms_devices(user_id, name, phone_number, app_version, token_hash, token_expires_at, last_seen_at)
+     VALUES ($1, $2, $3, $4, $5, $6, now())
+     RETURNING id`,
+    [pairing.user_id, name, phoneNumber, appVersion, tokenHash, expiresAt],
+  )
+  const deviceId = device.rows[0].id
+
+  // استهلك الـ code
+  await db.query(
+    `UPDATE sms_pairing_codes SET used_at = now(), device_id = $2 WHERE id = $1`,
+    [pairing.id, deviceId],
+  )
+
+  return NextResponse.json({ token, deviceId, expiresAt })
 }
