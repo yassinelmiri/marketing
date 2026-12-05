@@ -17,8 +17,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
   }
 
-  const code = String(body.code ?? '').trim()
-  const name = String(body.name ?? '').trim() || 'Android'
+  // Accept both the Android app contract and the legacy dashboard contract.
+  const code = String(body.pairingCode ?? body.code ?? '').trim()
+  const name = String(body.deviceName ?? body.name ?? '').trim() || 'Android'
   const phoneNumber = body.phoneNumber ? String(body.phoneNumber).trim() : null
   const appVersion = body.appVersion ? String(body.appVersion).trim() : null
 
@@ -57,5 +58,7 @@ export async function POST(request: NextRequest) {
     [pairing.id, deviceId],
   )
 
-  return NextResponse.json({ token, deviceId, expiresAt })
+  // accessToken/deviceId match the Android application's expected response.
+  // Keep token as a backwards-compatible alias for older clients.
+  return NextResponse.json({ deviceId, accessToken: token, token, expiresAt })
 }
