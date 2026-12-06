@@ -72,7 +72,6 @@
 
 /* Neutraliser les anciens fonds mauves et unifier les surfaces sur le thème SMS */
 .social-page{--social-ink:var(--text-strong,#202938);--social-muted:var(--muted,#667085);--social-line:var(--border,#e5e7eb);--social-surface:var(--surface,#fff);--social-soft:var(--surface-2,#f8fafc)}
-.social-page :is(.social-hero,.social-admin-tools,.social-project-area,.social-project-head,.social-panel,.social-performance,.social-create,.social-project-card,.social-day-card,.social-report-card,.social-issue-card,.social-evaluation-period,.social-empty,.social-loading){background:var(--surface,#fff)!important}
 .social-page :is(.social-hero,.social-admin-tools,.social-project-area,.social-project-head,.social-panel,.social-performance,.social-create,.social-project-card,.social-day-card,.social-report-card,.social-issue-card,.social-evaluation-period,.social-empty,.social-loading){border-color:var(--border,#e5e7eb)}
 .social-page .social-hero:after{display:none}
 .social-page :is(.social-count,.social-avatar,.social-project-mark,.social-empty-icon,.social-stat-icon,.social-day-head small,.social-task-type,.social-platform-picker label.selected,.social-add-task,.social-tabs){background:var(--blue-50,#eff6ff)!important;color:var(--blue-600,#1d4ed8)}
