@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import './social-media-view.css'
-import { CalendarDays, Plus, AlertTriangle, Share2, BarChart3, Send, X } from 'lucide-react'
+import { CalendarDays, Plus, AlertTriangle, Share2, BarChart3, Send, X, Music2 } from 'lucide-react'
 
 type Member={id:number;prenom:string;nom:string;email:string}
 type Project={id:number;name:string;description:string;platforms:{id:number;platform:string;account_name:string;account_url:string}[];members:{id:number;prenom:string;nom:string;email:string}[]}
