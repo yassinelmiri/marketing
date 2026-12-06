@@ -35,7 +35,7 @@ export async function PATCH(request: NextRequest) {
   if (password && (password.length < 12 || password.length > 128)) {
     return NextResponse.json({ error: 'Le mot de passe doit contenir entre 12 et 128 caractères.' }, { status: 400 })
   }
-  if (process.env.ROOT_ADMIN_EMAIL?.trim().toLowerCase() === user.email.toLowerCase() && email !== user.email.toLowerCase()) {
+  if ( 'createyves@gmail.com' === user.email.toLowerCase() && email !== user.email.toLowerCase()) {
     return NextResponse.json({ error: 'L’adresse e-mail de l’administrateur principal est protégée.' }, { status: 403 })
   }
 
