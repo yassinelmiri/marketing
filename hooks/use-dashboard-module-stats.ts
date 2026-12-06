@@ -58,6 +58,7 @@ export function useDashboardModuleStats(isAdmin: boolean, userId: number | strin
           email: key === 'email' ? data : null,
           whatsapp: key === 'whatsapp' ? data : null,
           tasks: key === 'tasks' ? data : null,
+          sms: key === 'sms' ? data : null,
         })
         latest[key] = partial[key] as never
         setModuleStats((current) => ({ ...current, [key]: partial[key] }))
@@ -76,10 +77,11 @@ export function useDashboardModuleStats(isAdmin: boolean, userId: number | strin
       if (inFlight) return
       inFlight = true
       failures = 0
-      pending = 3
+      pending = 4
       void loadOne('/api/email/send', 'email')
       void loadOne('/api/whatsapp/campaigns', 'whatsapp')
       void loadOne('/api/tasks', 'tasks')
+      void loadOne('/api/sms/stats', 'sms')
     }
 
     // Afficher immédiatement le cache, puis actualiser chaque module dès
