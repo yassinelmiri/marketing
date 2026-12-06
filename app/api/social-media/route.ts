@@ -64,7 +64,8 @@ export async function GET(request: NextRequest) {
          JOIN user_profiles u ON u.id=i.reported_by JOIN social_projects p ON p.id=i.project_id
          WHERE i.project_id=ANY($1::bigint[]) ORDER BY i.created_at DESC LIMIT 200`,[ids]),
       db.query(
-        `SELECT e.*,u.prenom,u.nom FROM social_evaluations e JOIN user_profiles u ON u.id=e.user_id
+        `SELECT e.*,u.prenom,u.nom,p.name AS project_name FROM social_evaluations e
+         JOIN user_profiles u ON u.id=e.user_id LEFT JOIN social_projects p ON p.id=e.project_id
          WHERE e.user_id=$1 OR $2::boolean ORDER BY e.period_start DESC LIMIT 300`,[auth.user.id,auth.manager]),
     ])
     const members = auth.manager
