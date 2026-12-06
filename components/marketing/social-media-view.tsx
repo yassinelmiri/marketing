@@ -24,6 +24,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[saving,setSaving]=useState(false)
  const [selectedProject,setSelectedProject]=useState<number|null>(null),[selectedMemberId,setSelectedMemberId]=useState<number|null>(null),[selectedDate,setSelectedDate]=useState(today())
  const [projectName,setProjectName]=useState(''),[projectDescription,setProjectDescription]=useState(''),[memberIds,setMemberIds]=useState<number[]>([]),[selectedPlatforms,setSelectedPlatforms]=useState<string[]>(['facebook','instagram']),[platformDetails,setPlatformDetails]=useState<Record<string,{account_name:string;account_url:string}>>({})
+ const [editingProject,setEditingProject]=useState(false)
  const [taskTitle,setTaskTitle]=useState(''),[taskMember,setTaskMember]=useState(''),[taskType,setTaskType]=useState('image'),[taskDescription,setTaskDescription]=useState('')
  const [reportDone,setReportDone]=useState(''),[reportMissed,setReportMissed]=useState(''),[reportDifficulty,setReportDifficulty]=useState('')
  const [issueTitle,setIssueTitle]=useState(''),[issueDescription,setIssueDescription]=useState('')
@@ -57,6 +58,27 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
   if(!projectName.trim())return
   const result=await post({action:'create_project',name:projectName,description:projectDescription,member_ids:memberIds,platforms:selectedPlatforms.map(platform=>({platform,...(platformDetails[platform]??{account_name:'',account_url:''})}))})
   if(result){setProjectName('');setProjectDescription('');setMemberIds([]);setPlatformDetails({});setSelectedMemberId(null);setSelectedProject(Number(result.project.id))}
+ }
+ async function startEditProject(){
+  if(!project)return
+  setProjectName(project.name);setProjectDescription(project.description||'')
+  setMemberIds(project.members.map(m=>Number(m.id)))
+  setSelectedPlatforms(project.platforms.map(p=>p.platform))
+  setPlatformDetails(Object.fromEntries(project.platforms.map(p=>[p.platform,{account_name:p.account_name||'',account_url:p.account_url||''}])))
+  setEditingProject(true)
+ }
+ async function saveProject(){
+  if(!project||!projectName.trim())return
+  setSaving(true);setError('')
+  try{
+   const r=await fetch('/api/social-media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    action:'update_project',project_id:project.id,name:projectName,description:projectDescription,
+    platforms:selectedPlatforms.map(platform=>({platform,...(platformDetails[platform]??{account_name:'',account_url:''})})),
+    ...(isAdmin?{member_ids:memberIds}:{})
+   })})
+   const d=await r.json();if(!r.ok)throw new Error(d.error||'Modification impossible.')
+   setEditingProject(false);await load()
+  }catch(e){setError(e instanceof Error?e.message:'Erreur de modification.')}finally{setSaving(false)}
  }
  async function createTask(){
   if(!project||!taskTitle.trim()||!taskMember)return
@@ -111,6 +133,18 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
      <div className="social-project-heading"><div><span className="social-kicker">PROJET SÉLECTIONNÉ</span><h2>{project.name}</h2><p>{project.description||'Suivi des publications et de la performance du projet.'}</p></div>
       <label className="social-date-picker"><CalendarDays size={17}/><span>Semaine du</span><input type="date" value={selectedDate} onChange={e=>setSelectedDate(e.target.value)}/></label>
      </div>
+     <div className="social-project-edit-toolbar"><span>Paramètres du projet</span><button type="button" className="workspace-primary" onClick={()=>void startEditProject()}>Modifier le projet</button></div>
+     {editingProject&&<div className="social-panel social-edit-project">
+      <div className="social-panel-heading"><div><span className="social-kicker">PARAMÈTRES</span><h3>Modifier {project.name}</h3><p>{isAdmin?'Vous pouvez modifier le projet, ses réseaux et les membres affectés.':'Vous pouvez modifier les informations et les comptes sociaux de ce projet.'}</p></div><button type="button" className="social-cancel-edit" onClick={()=>setEditingProject(false)}>Fermer</button></div>
+      <div className="form-grid">
+       <label><span>Nom du projet *</span><input value={projectName} onChange={e=>setProjectName(e.target.value)}/></label>
+       <label><span>Description</span><input value={projectDescription} onChange={e=>setProjectDescription(e.target.value)}/></label>
+       <div className="form-grid-full"><span>Réseaux sociaux</span><div className="social-platform-picker">{Object.entries(platformNames).map(([key,label])=><label key={key} className={selectedPlatforms.includes(key)?'selected':''}><input type="checkbox" checked={selectedPlatforms.includes(key)} onChange={()=>setSelectedPlatforms(v=>v.includes(key)?v.filter(x=>x!==key):[...v,key])}/><span>{label}</span></label>)}</div></div>
+       {selectedPlatforms.map(platform=><div className="social-account-row" key={platform}><strong>{platformNames[platform]}</strong><label><span>Nom du compte</span><input value={platformDetails[platform]?.account_name??''} onChange={e=>setPlatformDetails(v=>({...v,[platform]:{...(v[platform]??{account_name:'',account_url:''}),account_name:e.target.value}}))}/></label><label><span>Lien du compte</span><input type="url" value={platformDetails[platform]?.account_url??''} onChange={e=>setPlatformDetails(v=>({...v,[platform]:{...(v[platform]??{account_name:'',account_url:''}),account_url:e.target.value}}))} placeholder="https://..."/></label></div>)}
+       {isAdmin&&<div className="form-grid-full"><span>Membres affectés</span><div className="social-platform-picker">{data.members.map(m=><label key={m.id} className={memberIds.includes(m.id)?'selected':''}><input type="checkbox" checked={memberIds.includes(m.id)} onChange={()=>setMemberIds(v=>v.includes(m.id)?v.filter(x=>x!==m.id):[...v,m.id])}/><span>{m.prenom} {m.nom}</span></label>)}</div></div>}
+      </div>
+      <div className="social-form-actions"><button type="button" className="workspace-primary" disabled={saving||!projectName.trim()} onClick={()=>void saveProject()}>{saving?'Enregistrement…':'Enregistrer les modifications'}</button></div>
+     </div>}
      <div className="social-platform-links">{project.platforms.map(p=>{const Icon=platformIcons[p.platform]??Share2;const label=platformNames[p.platform]??p.platform;return p.account_url?<a key={p.id} href={p.account_url} target="_blank" rel="noreferrer"><Icon size={15}/><span>{p.account_name||label}</span><span className="social-external">↗</span></a>:<span key={p.id}><Icon size={15}/>{p.account_name||label}</span>})}</div>
      <div className="social-stats-grid">
       <article><span className="social-stat-icon stat-purple"><CalendarDays size={19}/></span><div><small>Tâches planifiées</small><strong>{visibleTasks.length}</strong><em>sur cette semaine</em></div></article>
