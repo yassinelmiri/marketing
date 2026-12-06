@@ -206,7 +206,7 @@ export async function PATCH(request: NextRequest) {
       if (!name) return fail('Le nom du projet est obligatoire.')
       const description=clean(body.description,3000)
       const selectedPlatforms=Array.isArray(body.platforms)?body.platforms.map((item)=>{
-        const entry=item&&typeof item==='object'?item as Record<string,unknown>:{platform:item}
+        const entry: Record<string,unknown> = item&&typeof item==='object'?item as Record<string,unknown>:{platform:item}
         return {platform:clean(entry.platform,24),account_name:clean(entry.account_name,160),account_url:safeUrl(entry.account_url)}
       }).filter((item)=>platforms.includes(item.platform as typeof platforms[number])).filter((item,index,all)=>all.findIndex((candidate)=>candidate.platform===item.platform)===index):[]
       const client=await db.connect()
