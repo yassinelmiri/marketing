@@ -86,3 +86,18 @@ CREATE INDEX IF NOT EXISTS social_agenda_tasks_date_idx ON social_agenda_tasks(t
 CREATE INDEX IF NOT EXISTS social_daily_reports_date_idx ON social_daily_reports(report_date,user_id);
 CREATE INDEX IF NOT EXISTS social_evaluations_period_idx ON social_evaluations(period_type,period_start,user_id);
 CREATE INDEX IF NOT EXISTS social_issues_status_idx ON social_issues(status,created_at DESC);
+
+-- Make the module assignable to members from Administration > Permissions.
+INSERT INTO public.permissions (nom,code,description)
+SELECT 'Social Media Management','social-media.access','Accès au module Social Media Management'
+WHERE NOT EXISTS (SELECT 1 FROM public.permissions WHERE code='social-media.access');
+
+-- Idempotency ledger used by the scheduled weekly/monthly questionnaire dispatcher.
+CREATE TABLE IF NOT EXISTS social_evaluation_dispatches (
+  user_id BIGINT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  period_type VARCHAR(12) NOT NULL CHECK (period_type IN ('weekly','monthly')),
+  period_start DATE NOT NULL,
+  period_end DATE NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY(user_id,period_type,period_start)
+);
