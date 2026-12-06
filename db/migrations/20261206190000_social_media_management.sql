@@ -101,3 +101,10 @@ CREATE TABLE IF NOT EXISTS social_evaluation_dispatches (
   sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY(user_id,period_type,period_start)
 );
+
+CREATE TABLE IF NOT EXISTS social_daily_reminder_dispatches (
+  user_id BIGINT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  report_date DATE NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY(user_id,report_date)
+);
