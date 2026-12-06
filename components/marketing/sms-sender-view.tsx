@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Activity, MessageSquare, Smartphone, Users, Wifi, WifiOff } from 'lucide-react'
 import type { ListeContact } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
@@ -67,6 +67,12 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
       })
     } catch { /* ignore */ }
   }
+
+  useEffect(() => {
+    void refreshStats()
+    const timer = window.setInterval(() => { void refreshStats() }, 5000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   async function sendIndividual() {
     if (!individualPhone.trim() || !individualMessage.trim()) {
