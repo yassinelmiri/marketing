@@ -11,9 +11,9 @@ const PERMISSION_TO_PAGE: Record<string, ViewKey> = {
   'whatsapp.access': 'whatsapp',
   'email.access': 'email',
   'sms.access': 'sms',
+  'social-media.access': 'social-media',
 }
 
-/** Resolve les pages accessibles depuis les permissions du rôle et les dérogations utilisateur. */
 export function resolveWorkspacePermissions(
   roleId: number,
   roleLinks: PermissionLink[] = [],
@@ -25,10 +25,7 @@ export function resolveWorkspacePermissions(
   const isAdmin = roleId === 1 || normalizedRoleName === 'manager' || normalizedRoleName === 'gestionnaire'
   const inheritedIds = new Set(roleLinks.map(({ permission_id }) => Number(permission_id)))
   const overrides = new Map(userLinks.map(({ permission_id, granted }) => [Number(permission_id), granted]))
-
-  const pagePermissions = new Set<ViewKey>(
-    isAdmin ? GRANTABLE_PAGES.map(({ key }) => key) : ['dashboard'],
-  )
+  const pagePermissions = new Set<ViewKey>(isAdmin ? GRANTABLE_PAGES.map(({ key }) => key) : ['dashboard'])
 
   if (!isAdmin) {
     for (const permission of permissions) {
@@ -38,10 +35,8 @@ export function resolveWorkspacePermissions(
       if (granted && page) pagePermissions.add(page)
     }
   }
-
   pagePermissions.add('dashboard')
   pagePermissions.add('settings')
   pagePermissions.add('tasks')
-
   return [...pagePermissions]
 }
