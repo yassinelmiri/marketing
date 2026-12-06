@@ -51,6 +51,10 @@ CREATE TABLE IF NOT EXISTS social_daily_reports (
   completed_text TEXT NOT NULL DEFAULT '',
   incomplete_text TEXT NOT NULL DEFAULT '',
   difficulties TEXT NOT NULL DEFAULT '',
+  post_views BIGINT NOT NULL DEFAULT 0 CHECK (post_views >= 0),
+  post_shares BIGINT NOT NULL DEFAULT 0 CHECK (post_shares >= 0),
+  followers BIGINT NOT NULL DEFAULT 0 CHECK (followers >= 0),
+  visitors BIGINT NOT NULL DEFAULT 0 CHECK (visitors >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE(user_id,project_id,report_date)
@@ -108,3 +112,10 @@ CREATE TABLE IF NOT EXISTS social_daily_reminder_dispatches (
   sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY(user_id,report_date)
 );
+
+
+-- Extend existing installations with daily social performance indicators.
+ALTER TABLE social_daily_reports ADD COLUMN IF NOT EXISTS post_views BIGINT NOT NULL DEFAULT 0 CHECK (post_views >= 0);
+ALTER TABLE social_daily_reports ADD COLUMN IF NOT EXISTS post_shares BIGINT NOT NULL DEFAULT 0 CHECK (post_shares >= 0);
+ALTER TABLE social_daily_reports ADD COLUMN IF NOT EXISTS followers BIGINT NOT NULL DEFAULT 0 CHECK (followers >= 0);
+ALTER TABLE social_daily_reports ADD COLUMN IF NOT EXISTS visitors BIGINT NOT NULL DEFAULT 0 CHECK (visitors >= 0);
