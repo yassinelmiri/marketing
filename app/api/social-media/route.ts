@@ -172,15 +172,17 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'evaluation') {
+      const projectId=Number(body.project_id)
       const type=clean(body.period_type,12), start=body.period_start, end=body.period_end
-      if (!['weekly','monthly'].includes(type)||!validDate(start)||!validDate(end)||String(end)<String(start)) return fail('Période invalide.')
+      if (!Number.isSafeInteger(projectId)||projectId<=0||!['weekly','monthly'].includes(type)||!validDate(start)||!validDate(end)||String(end)<String(start)) return fail('Projet ou période invalide.')
+      if (!await canAccessProject(projectId,auth.user.id,auth.manager)) return fail('Accès au projet refusé.',403)
       const answers=body.answers && typeof body.answers==='object'&&!Array.isArray(body.answers)?body.answers:{}
       const result=await db.query(
-        `INSERT INTO social_evaluations(user_id,period_type,period_start,period_end,answers,submitted_at)
-         VALUES($1,$2,$3,$4,$5::jsonb,now())
-         ON CONFLICT(user_id,period_type,period_start) DO UPDATE SET answers=EXCLUDED.answers,period_end=EXCLUDED.period_end,submitted_at=now()
+        `INSERT INTO social_evaluations(user_id,project_id,period_type,period_start,period_end,answers,submitted_at)
+         VALUES($1,$2,$3,$4,$5,$6::jsonb,now())
+         ON CONFLICT(user_id,project_id,period_type,period_start) DO UPDATE SET answers=EXCLUDED.answers,period_end=EXCLUDED.period_end,submitted_at=now()
          RETURNING *`,
-        [auth.user.id,type,start,end,JSON.stringify(answers)])
+        [auth.user.id,projectId,type,start,end,JSON.stringify(answers)])
       return NextResponse.json({evaluation:result.rows[0]},{status:201})
     }
     return fail('Action inconnue.')
@@ -277,14 +279,16 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({issue:result.rows[0]})
     }
     if (body.action==='update_evaluation') {
-      const found=await db.query('SELECT user_id FROM social_evaluations WHERE id=$1',[id])
+      const found=await db.query('SELECT user_id,project_id FROM social_evaluations WHERE id=$1',[id])
       const row=found.rows[0]
       if (!row) return fail('Évaluation introuvable.',404)
       if (!auth.manager && Number(row.user_id)!==auth.user.id) return fail('Modification réservée à son auteur.',403)
+      const projectId=Number(row.project_id??body.project_id)
+      if (!Number.isSafeInteger(projectId)||projectId<=0||!await canAccessProject(projectId,auth.user.id,auth.manager)) return fail('Accès au projet refusé.',403)
       const type=clean(body.period_type,12),start=body.period_start,end=body.period_end
       if (!['weekly','monthly'].includes(type)||!validDate(start)||!validDate(end)||String(end)<String(start)) return fail('Période invalide.')
       const answers=body.answers&&typeof body.answers==='object'&&!Array.isArray(body.answers)?body.answers:{}
-      const result=await db.query('UPDATE social_evaluations SET period_type=$2,period_start=$3,period_end=$4,answers=$5::jsonb,submitted_at=now() WHERE id=$1 RETURNING *',[id,type,start,end,JSON.stringify(answers)])
+      const result=await db.query('UPDATE social_evaluations SET project_id=$2,period_type=$3,period_start=$4,period_end=$5,answers=$6::jsonb,submitted_at=now() WHERE id=$1 RETURNING *',[id,projectId,type,start,end,JSON.stringify(answers)])
       return NextResponse.json({evaluation:result.rows[0]})
     }
     return fail('Action inconnue.')
@@ -324,10 +328,11 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({success:true})
     }
     if(action==='delete_evaluation'){
-      const found=await db.query('SELECT user_id FROM social_evaluations WHERE id=$1',[id])
+      const found=await db.query('SELECT user_id,project_id FROM social_evaluations WHERE id=$1',[id])
       const row=found.rows[0]
       if(!row)return fail('Évaluation introuvable.',404)
       if(!auth.manager&&Number(row.user_id)!==auth.user.id)return fail('Suppression réservée à son auteur.',403)
+      if(row.project_id!==null&&!await canAccessProject(Number(row.project_id),auth.user.id,auth.manager))return fail('Accès au projet refusé.',403)
       await db.query('DELETE FROM social_evaluations WHERE id=$1',[id])
       return NextResponse.json({success:true})
     }
