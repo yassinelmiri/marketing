@@ -479,3 +479,226 @@
 .social-page .social-project-checkmark{
   color:#fff!important;
 }
+
+
+/* Refonte UX — alignement sur le Tableau de bord */
+.social-page{
+  --social-ink:#172033;
+  --social-muted:#64748b;
+  --social-line:#e2e8f0;
+  --social-surface:#fff;
+  --social-soft:#f8fafc;
+  --social-accent:#2563eb;
+  gap:16px;
+  color:#1f2937;
+}
+.social-page .social-hero{
+  align-items:center;
+  padding:20px 24px;
+  border:1px solid #dbeafe;
+  border-radius:16px;
+  background:linear-gradient(135deg,#fff 0%,#f8fbff 100%);
+  box-shadow:0 3px 14px rgba(15,23,42,.035);
+}
+.social-page .social-eyebrow,.social-page .social-kicker{color:#2563eb}
+.social-page .social-hero h1{color:#172033;font-size:clamp(22px,2.5vw,28px)}
+.social-page .social-hero p{color:#64748b}
+.social-page .social-role{border-color:#dbeafe;background:#eff6ff;color:#1d4ed8}
+.social-page .social-role-dot{background:#16a34a}
+.social-page .social-date{color:#64748b}
+.social-page .social-admin-tools,
+.social-page .social-project-area,
+.social-page .social-project-head,
+.social-page .social-panel,
+.social-page .social-performance{
+  padding:17px 19px;
+  border:1px solid #e2e8f0;
+  border-radius:14px;
+  background:#fff;
+  box-shadow:0 3px 14px rgba(15,23,42,.035);
+}
+.social-page .social-section-title{margin-bottom:12px}
+.social-page .social-section-title h2,
+.social-page .social-section-title h3{color:#172033;font-size:16px}
+.social-page .social-count{background:#eff6ff;color:#1d4ed8}
+.social-page .social-member-filter{
+  display:flex;
+  flex-wrap:nowrap;
+  gap:8px;
+  overflow-x:auto;
+  padding:2px 1px 5px;
+  scrollbar-width:thin;
+}
+.social-page .social-member-filter button{
+  flex:0 0 auto;
+  border-color:#e2e8f0;
+  background:#fff;
+  color:#334155;
+}
+.social-page .social-member-filter button:hover,
+.social-page .social-member-filter button.is-active{
+  border-color:#93c5fd;
+  background:#eff6ff;
+  color:#1d4ed8;
+}
+.social-page .social-avatar{background:#eff6ff;color:#1d4ed8}
+.social-page .social-create{
+  border:1px solid #dbeafe;
+  border-radius:12px;
+  background:#fff;
+}
+.social-page .social-create-trigger{padding:12px 15px}
+.social-page .social-create-icon,
+.social-page .social-project-mark,
+.social-page .social-empty-icon{
+  background:#eff6ff;
+  color:#2563eb;
+}
+.social-page .social-create-action{color:#1d4ed8}
+.social-page .social-project-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:9px}
+.social-page .social-project-card{
+  padding:11px 12px;
+  border-color:#e2e8f0;
+  border-radius:11px;
+  background:#fff;
+}
+.social-page .social-project-card:hover{border-color:#93c5fd;background:#f8fbff}
+.social-page .social-project-card.is-active{
+  border-color:#60a5fa;
+  background:#eff6ff;
+  box-shadow:inset 0 0 0 1px #bfdbfe;
+}
+.social-page .social-project-info strong{color:#172033}
+.social-page .social-project-info small{color:#64748b}
+.social-page .social-project-arrow{color:#2563eb}
+.social-page .social-project-head{padding:18px}
+.social-page .social-project-heading h2{color:#172033;font-size:20px}
+.social-page .social-project-heading p{color:#64748b}
+.social-page .social-date-picker{border-color:#e2e8f0;background:#fff;color:#475569}
+.social-page .social-date-picker input{color:#172033}
+.social-page .social-platform-links a,
+.social-page .social-platform-links>span{
+  border-color:#dbeafe;
+  background:#f8fbff;
+  color:#1d4ed8;
+}
+.social-page .social-tabs{
+  gap:5px;
+  padding:4px;
+  border-color:#e2e8f0;
+  border-radius:11px;
+  background:#f8fafc;
+}
+.social-page .social-tabs button{
+  padding:9px 12px;
+  border-radius:8px;
+  color:#64748b;
+}
+.social-page .social-tabs button.is-active{
+  background:#fff;
+  color:#1d4ed8;
+  box-shadow:0 1px 4px rgba(15,23,42,.10);
+}
+.social-page .social-calendar-grid{gap:8px;margin:12px 0 16px}
+.social-page .social-calendar-day{
+  min-height:116px;
+  padding:10px;
+  border-color:#e2e8f0;
+  border-radius:10px;
+  background:#fff;
+}
+.social-page .social-calendar-day:hover{border-color:#93c5fd;background:#f8fbff}
+.social-page .social-calendar-day.is-selected,
+.social-page .social-calendar-day.is-today{
+  border-color:#60a5fa;
+  background:#eff6ff;
+}
+.social-page .social-calendar-date{color:#475569}
+.social-page .social-calendar-day>strong{color:#1d4ed8}
+.social-page .social-calendar-mini-list>span{
+  border-left-color:#3b82f6;
+  background:#f1f5f9;
+  color:#334155;
+}
+.social-page .social-calendar-record-counts{color:#1d4ed8}
+.social-page .social-agenda-records{
+  gap:12px;
+  margin:12px 0 0;
+  padding:14px;
+  border-color:#e2e8f0;
+  border-radius:12px;
+  background:#f8fafc;
+}
+.social-page .social-agenda-records>.social-section-title p{color:#64748b}
+.social-page .social-agenda-category-grid{gap:9px}
+.social-page .social-agenda-category-card{
+  padding:11px 12px;
+  border-color:#e2e8f0;
+  border-radius:10px;
+  background:#fff;
+  color:#172033;
+}
+.social-page .social-agenda-category-card:hover{border-color:#93c5fd;background:#f8fbff;box-shadow:none;transform:none}
+.social-page .social-agenda-category-card.is-active{
+  border-color:#60a5fa;
+  background:#eff6ff;
+  box-shadow:inset 0 0 0 1px #bfdbfe;
+}
+.social-page .social-agenda-category-icon{background:#eff6ff;color:#2563eb}
+.social-page .social-agenda-category-card>b{background:#f1f5f9;color:#334155}
+.social-page .social-agenda-category-card.is-active>b{background:#dbeafe;color:#1d4ed8}
+.social-page .social-agenda-category-open{color:#1d4ed8}
+.social-page .social-agenda-category-detail{
+  gap:10px;
+  padding:13px;
+  border-color:#e2e8f0;
+  background:#fff;
+}
+.social-page .social-agenda-detail-top>button{
+  border-color:#bfdbfe;
+  background:#eff6ff;
+  color:#1d4ed8;
+}
+.social-page .social-record-title-button:hover{color:#1d4ed8}
+.social-page .social-page .workspace-primary,
+.social-page .workspace-primary{
+  border-radius:9px;
+  background:#2563eb;
+}
+.social-page .workspace-primary:hover{background:#1d4ed8}
+.social-page :is(input,select,textarea){
+  border-color:#d1d5db;
+  border-radius:9px;
+  color:#172033;
+}
+.social-page :is(input,select,textarea):focus{
+  border-color:#60a5fa;
+  box-shadow:0 0 0 3px rgba(37,99,235,.10);
+}
+.social-page .social-subsection{margin-top:18px;padding-top:15px}
+.social-page .social-report-card,
+.social-page .social-issue-card,
+.social-page .social-agenda-detail-card{border-color:#e2e8f0;background:#fff}
+.social-page .social-empty,
+.social-page .social-loading{border-color:#dbeafe;background:#f8fbff}
+.social-page .social-empty h2{color:#172033}
+.social-page .social-empty p,
+.social-page .social-loading{color:#64748b}
+/* Les listes globales de rapports/problèmes/évaluations faisaient doublon avec le détail par jour. */
+.social-page .social-agenda-member-content{display:none}
+@media(max-width:850px){
+  .social-page .social-agenda-category-grid{grid-template-columns:1fr}
+  .social-page .social-calendar-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:700px){
+  .social-page .social-hero{align-items:flex-start;flex-direction:column;padding:18px}
+  .social-page .social-admin-tools,.social-page .social-project-area,
+  .social-page .social-project-head,.social-page .social-panel,
+  .social-page .social-performance{padding:14px}
+  .social-page .social-calendar-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .social-page .social-project-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:430px){
+  .social-page .social-project-grid{grid-template-columns:1fr}
+  .social-page .social-calendar-grid{grid-template-columns:1fr 1fr}
+}
