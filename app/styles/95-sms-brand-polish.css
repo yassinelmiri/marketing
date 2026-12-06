@@ -111,3 +111,22 @@
   .workspace-root .sms-campaign .wa-connect-row .sms-test-button,
   .workspace-root .sms-campaign .sms-form-actions .wa-action-button { width: 100%; }
 }
+
+/* Keep one consistent horizontal gutter and center the SMS workspace. */
+.workspace-root .sms-campaign {
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 2.4vw, 34px);
+  box-sizing: border-box;
+}
+.workspace-root .sms-campaign > * {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+@media (max-width: 560px) {
+  .workspace-root .sms-campaign {
+    padding-inline: 14px;
+  }
+}
