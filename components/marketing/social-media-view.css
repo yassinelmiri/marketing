@@ -25,3 +25,46 @@
 @media(max-width:700px){.social-hero{align-items:flex-start;flex-direction:column;padding:21px}.social-hero-side{align-items:flex-start}.social-project-heading,.social-panel-heading{flex-direction:column}.social-date-picker{width:100%;justify-content:space-between}.social-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.social-week-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.social-account-row{grid-template-columns:1fr}.social-report-form,.social-issue-form{grid-template-columns:1fr}.social-report-form label,.social-report-form label:first-child,.social-report-form label:nth-child(3){grid-column:auto}.social-issue-card{flex-direction:column}.social-evaluation-period{align-items:flex-start;flex-direction:column}.social-evaluation-period>span{padding:0}.social-tabs{justify-content:flex-start}.social-tabs button{flex:0 0 auto}.social-create-action{font-size:0}.social-create-action svg{width:18px;height:18px}.social-project-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:430px){.social-project-grid{grid-template-columns:1fr}.social-stats-grid{grid-template-columns:1fr 1fr}.social-stats-grid article{padding:10px;gap:8px}.social-stat-icon{width:32px;height:32px;flex-basis:32px}.social-stats-grid strong{font-size:19px}.social-week-grid{grid-template-columns:1fr}.social-day-card{min-height:0}.social-admin-tools,.social-project-area,.social-performance,.social-panel,.social-project-head{padding:15px}.social-date{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.social-page *{animation:none!important;transition:none!important}}
+
+
+/* Harmonisation avec la page Envoi SMS : palette bleue, surfaces claires et composants sobres */
+.social-page{--social-ink:var(--text-strong,#202938);--social-muted:var(--muted,#667085);--social-line:var(--border,#e5e7eb);--social-surface:var(--surface,#fff);--social-soft:var(--surface-2,#f8fafc);--social-accent:var(--blue,#2563eb);color:var(--text,#344054);gap:16px}
+.social-hero{border:1px solid var(--border,#e5e7eb);border-radius:14px;background:var(--surface,#fff);box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.social-hero:after{display:none}
+.social-eyebrow,.social-kicker{color:var(--blue,#2563eb)}
+.social-hero h1{color:var(--text-strong,#202938)}
+.social-role{border-color:var(--border,#e5e7eb);color:var(--blue-600,#1d4ed8)}
+.social-admin-tools,.social-project-area,.social-project-head,.social-panel,.social-performance{border-color:var(--border,#e5e7eb);border-radius:14px;box-shadow:0 2px 10px rgba(16,24,40,.035)}
+.social-count{background:var(--blue-50,#eff6ff);color:var(--blue-600,#1d4ed8)}
+.social-member-filter button:hover,.social-member-filter button.is-active{border-color:var(--blue,#2563eb);background:var(--blue-50,#eff6ff);color:var(--blue-600,#1d4ed8)}
+.social-avatar,.social-avatar-all{background:var(--blue-50,#eff6ff);color:var(--blue-600,#1d4ed8)}
+.social-create{border-color:var(--border,#e5e7eb);border-radius:12px}
+.social-create-icon,.social-project-mark,.social-empty-icon{background:var(--blue-50,#eff6ff);color:var(--blue-600,#1d4ed8)}
+.social-create-action,.social-platform-picker label.selected,.social-add-task summary{color:var(--blue-600,#1d4ed8)}
+.social-platform-picker label.selected{border-color:var(--blue,#2563eb);background:var(--blue-50,#eff6ff)}
+.social-platform-picker input,.social-task input{accent-color:var(--blue,#2563eb)}
+.social-account-row{border-color:var(--border,#e5e7eb);background:var(--surface-2,#f8fafc)}
+.social-account-row>strong{color:var(--text-strong,#202938)}
+.social-project-card.is-active{border-color:var(--blue,#2563eb);background:var(--blue-50,#eff6ff);box-shadow:inset 0 0 0 1px var(--blue,#2563eb)}
+.social-project-mark{background:var(--blue-50,#eff6ff);color:var(--blue-600,#1d4ed8)}
+.social-platform-links a,.social-platform-links>span{border-color:var(--border,#e5e7eb);background:var(--surface-2,#f8fafc);color:var(--blue-600,#1d4ed8)}
+.social-stats-grid article{border-color:var(--border,#e5e7eb);background:var(--surface,#fff)}
+.social-stat-icon,.stat-purple,.stat-green,.stat-blue,.stat-orange{background:var(--blue-50,#eff6ff);color:var(--blue-600,#1d4ed8)}
+.social-progress-cell strong{color:var(--blue-600,#1d4ed8)}
+.social-progress-cell>span{background:var(--surface-2,#eef2f6)}
+.social-progress-cell i{background:var(--blue,#2563eb)}
+.social-tabs{border-color:var(--border,#e5e7eb);background:var(--surface-2,#f8fafc)}
+.social-tabs button.is-active{color:var(--blue-600,#1d4ed8)}
+.social-week-actions button:hover{border-color:var(--blue,#2563eb);color:var(--blue-600,#1d4ed8)}
+.social-day-card.is-today{border-color:var(--blue,#2563eb);background:var(--blue-50,#eff6ff)}
+.social-day-head small,.social-task-type{background:var(--blue-50,#eff6ff);color:var(--blue-600,#1d4ed8)}
+.social-add-task{border-color:var(--border,#d0d5dd);background:var(--surface-2,#f8fafc)}
+.social-report-card,.social-issue-card{border-color:var(--border,#e5e7eb);background:var(--surface,#fff)}
+.social-evaluation-period{border-color:var(--border,#e5e7eb);background:var(--surface-2,#f8fafc)}
+.social-page input:focus,.social-page select:focus,.social-page textarea:focus{border-color:var(--blue,#2563eb);box-shadow:0 0 0 3px var(--blue-50,#eff6ff)}
+.social-page .workspace-primary{background:var(--blue,#2563eb);border-radius:8px}
+.social-page .workspace-primary:hover{background:var(--blue-600,#1d4ed8)}
+.social-admin-tools{padding:14px 16px}
+.social-member-filter{gap:8px}
+.social-member-filter button{min-height:42px}
+@media(max-width:700px){.social-admin-tools{padding:12px}.social-member-filter button{flex:1 1 100%}}
