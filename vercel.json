@@ -6,11 +6,7 @@
     },
     {
       "path": "/api/cron/social-evaluations",
-      "schedule": "0 8 * * *"
-    },
-    {
-      "path": "/api/cron/social-evaluations",
-      "schedule": "0 17 * * *"
+      "schedule": "0 8,17 * * *"
     }
   ]
 }
