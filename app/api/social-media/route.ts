@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic'
 const platforms = ['facebook','instagram','tiktok','linkedin','x'] as const
 const contentTypes = ['image','video','share','other'] as const
 const clean = (value: unknown, max = 2000) => String(value ?? '').trim().slice(0,max)
+const safeUrl = (value: unknown) => { try { const url = new URL(clean(value,1000)); return ['https:','http:'].includes(url.protocol) ? url.toString() : '' } catch { return '' } }
 const validDate = (value: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ''))
 const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
 
@@ -93,7 +94,7 @@ export async function POST(request: NextRequest) {
       const memberIds = Array.isArray(body.member_ids) ? [...new Set(body.member_ids.map(Number).filter((n) => Number.isSafeInteger(n)&&n>0))] : []
       const selectedPlatforms = Array.isArray(body.platforms) ? body.platforms.map((item) => {
         const entry = item && typeof item === 'object' ? item as Record<string,unknown> : { platform: item }
-        return { platform: clean(entry.platform,24), account_name: clean(entry.account_name,160), account_url: clean(entry.account_url,1000) }
+        return { platform: clean(entry.platform,24), account_name: clean(entry.account_name,160), account_url: safeUrl(entry.account_url) }
       }).filter((item) => platforms.includes(item.platform as typeof platforms[number])).filter((item,index,all)=>all.findIndex((candidate)=>candidate.platform===item.platform)===index) : []
       if (!name) return fail('Le nom du projet est obligatoire.')
       const client = await db.connect()
