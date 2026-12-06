@@ -262,3 +262,38 @@
 .social-page .social-task-detail-body>div{padding:12px;border:1px solid var(--border,#e5e7eb);border-radius:9px;background:var(--surface-2,#f8fafc)}
 @media(max-width:900px){.social-page .social-calendar-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){.social-page .social-calendar-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.social-page .social-modal-form .social-metric-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Social records and consistent form controls */
+.social-page .social-modal-form input:not([type="checkbox"]):not([type="radio"]),
+.social-page .social-modal-form select,
+.social-page .social-modal-form textarea,
+.social-page .form-grid input:not([type="checkbox"]):not([type="radio"]),
+.social-page .form-grid select,
+.social-page .form-grid textarea,
+.social-page .social-date-picker input{
+  display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;
+}
+.social-page .social-modal-form>label,
+.social-page .social-report-form>label,
+.social-page .social-issue-form>label,
+.social-page .social-evaluation-period>label,
+.social-page .social-metric-inputs>label,
+.social-page .form-grid>label,
+.social-page .social-account-row>label{width:100%;min-width:0;box-sizing:border-box}
+.social-page .social-modal-form textarea{resize:vertical}
+.social-page .social-modal-form .social-metric-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.social-page .social-modal-form .social-metric-inputs>label{min-width:0}
+.social-page .social-record-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0}
+.social-page .social-record-actions button{border:1px solid #e5e7eb;border-radius:8px;padding:6px 10px;background:#fff;color:#475467;font-size:11px;font-weight:650;cursor:pointer}
+.social-page .social-record-actions button:hover{border-color:#f97316;color:#c2410c;background:#fff7ed}
+.social-page .social-record-actions button.danger{color:#b42318;border-color:#fecdca}
+.social-page .social-record-actions button.danger:hover{background:#fff1f0;border-color:#fda29b}
+.social-page .social-agenda-records{display:grid;gap:9px;margin:14px 0 18px;padding:15px;border:1px solid var(--border,#e5e7eb);border-radius:13px;background:var(--surface-2,#fafafa)}
+.social-page .social-agenda-records .social-section-title{margin-bottom:4px}
+.social-page .social-agenda-records h4{margin:0;font-size:14px}
+.social-page .social-agenda-record-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 13px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:#fff}
+.social-page .social-agenda-record-card>span{color:var(--muted,#667085);font-size:11px}
+.social-page .social-record-title-button{border:0;background:transparent;padding:0;color:var(--text-strong,#202938);font-size:12px;font-weight:750;text-align:left;cursor:pointer}
+.social-page .social-record-title-button:hover{color:#ea580c;text-decoration:underline}
+.social-page .social-agenda-record-card .social-record-actions{margin:0}
+@media(max-width:600px){.social-page .social-modal-form .social-metric-inputs{grid-template-columns:minmax(0,1fr)}.social-page .social-agenda-record-card{align-items:flex-start;flex-direction:column}}
