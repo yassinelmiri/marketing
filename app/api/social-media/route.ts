@@ -44,7 +44,10 @@ export async function GET(request: NextRequest) {
       db.query('SELECT * FROM social_project_platforms WHERE project_id=ANY($1::bigint[]) ORDER BY platform',[ids]),
       db.query(
         `SELECT m.project_id,u.id,u.prenom,u.nom,u.email FROM social_project_members m
-         JOIN user_profiles u ON u.id=m.user_id WHERE m.project_id=ANY($1::bigint[]) ORDER BY u.prenom,u.nom`,[ids]),
+         JOIN user_profiles u ON u.id=m.user_id LEFT JOIN roles r ON r.id=u.role_id
+         WHERE m.project_id=ANY($1::bigint[]) AND u.role_id<>1
+           AND lower(trim(coalesce(r.nom,''))) NOT IN ('admin','administrateur','manager','gestionnaire')
+         ORDER BY u.prenom,u.nom`,[ids]),
       db.query(
         `SELECT t.*,u.prenom,u.nom,p.name AS project_name FROM social_agenda_tasks t
          JOIN user_profiles u ON u.id=t.user_id JOIN social_projects p ON p.id=t.project_id
@@ -66,7 +69,10 @@ export async function GET(request: NextRequest) {
          WHERE e.user_id=$1 OR $2::boolean ORDER BY e.period_start DESC LIMIT 300`,[auth.user.id,auth.manager]),
     ])
     const members = auth.manager
-      ? await db.query('SELECT id,prenom,nom,email FROM user_profiles WHERE is_active=true ORDER BY prenom,nom')
+      ? await db.query(`SELECT u.id,u.prenom,u.nom,u.email FROM user_profiles u LEFT JOIN roles r ON r.id=u.role_id
+          WHERE u.is_active=true AND u.role_id<>1
+            AND lower(trim(coalesce(r.nom,''))) NOT IN ('admin','administrateur','manager','gestionnaire')
+          ORDER BY u.prenom,u.nom`)
       : { rows: [] }
     return NextResponse.json({
       projects: projects.rows.map((p) => ({...p,platforms:platformRows.rows.filter((x) => Number(x.project_id)===Number(p.id)),members:memberRows.rows.filter((x) => Number(x.project_id)===Number(p.id))})),
@@ -192,6 +198,41 @@ export async function PATCH(request: NextRequest) {
   const id=Number(body.id)
   if (!Number.isSafeInteger(id)||id<=0) return fail('Identifiant invalide.')
   try {
+    if (body.action==='update_project') {
+      const projectId=Number(body.project_id)
+      if (!Number.isSafeInteger(projectId)||projectId<=0) return fail('Projet invalide.')
+      if (!await canAccessProject(projectId,auth.user.id,auth.manager)) return fail('Vous devez être affecté à ce projet pour le modifier.',403)
+      const name=clean(body.name,160)
+      if (!name) return fail('Le nom du projet est obligatoire.')
+      const description=clean(body.description,3000)
+      const selectedPlatforms=Array.isArray(body.platforms)?body.platforms.map((item)=>{
+        const entry=item&&typeof item==='object'?item as Record<string,unknown>:{platform:item}
+        return {platform:clean(entry.platform,24),account_name:clean(entry.account_name,160),account_url:safeUrl(entry.account_url)}
+      }).filter((item)=>platforms.includes(item.platform as typeof platforms[number])).filter((item,index,all)=>all.findIndex((candidate)=>candidate.platform===item.platform)===index):[]
+      const client=await db.connect()
+      try{
+        await client.query('BEGIN')
+        await client.query('UPDATE social_projects SET name=$2,description=$3,updated_at=now() WHERE id=$1',[projectId,name,description])
+        await client.query('DELETE FROM social_project_platforms WHERE project_id=$1',[projectId])
+        for(const platform of selectedPlatforms) await client.query(
+          'INSERT INTO social_project_platforms(project_id,platform,account_name,account_url) VALUES($1,$2,$3,$4)',
+          [projectId,platform.platform,platform.account_name,platform.account_url])
+        if(auth.manager&&Array.isArray(body.member_ids)){
+          const memberIds=[...new Set(body.member_ids.map(Number).filter((n)=>Number.isSafeInteger(n)&&n>0))]
+          if(memberIds.length){
+            const valid=await client.query(`SELECT u.id FROM user_profiles u LEFT JOIN roles r ON r.id=u.role_id
+              WHERE u.id=ANY($1::bigint[]) AND u.is_active=true AND u.role_id<>1
+                AND lower(trim(coalesce(r.nom,''))) NOT IN ('admin','administrateur','manager','gestionnaire')`,[memberIds])
+            if(valid.rowCount!==memberIds.length) throw new Error('Un ou plusieurs membres sont invalides.')
+          }
+          await client.query('DELETE FROM social_project_members WHERE project_id=$1',[projectId])
+          for(const memberId of memberIds) await client.query(
+            'INSERT INTO social_project_members(project_id,user_id,assigned_by) VALUES($1,$2,$3)',[projectId,memberId,auth.user.id])
+        }
+        await client.query('COMMIT')
+        return NextResponse.json({success:true})
+      }catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}
+    }
     if (body.action==='toggle_task') {
       const status=body.status==='done'?'done':'todo'
       const found=await db.query('SELECT project_id,user_id FROM social_agenda_tasks WHERE id=$1',[id])
