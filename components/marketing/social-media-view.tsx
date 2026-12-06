@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarDays, CheckCircle2, Circle, Plus, AlertTriangle, Image as ImageIcon, Video, Share2, Instagram, Facebook, Linkedin, Music2, BarChart3, Send } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Circle, Plus, AlertTriangle, Image as ImageIcon, Video, Share2, Music2, BarChart3, Send } from 'lucide-react'
 
 type Member={id:number;prenom:string;nom:string;email:string}
 type Project={id:number;name:string;description:string;platforms:{id:number;platform:string;account_name:string;account_url:string}[];members:{id:number;prenom:string;nom:string;email:string}[]}
@@ -10,7 +10,7 @@ type Issue={id:number;project_id:number;title:string;description:string;status:s
 type Report={id:number;project_id:number|null;user_id:number;report_date:string;completed_text:string;incomplete_text:string;difficulties:string;prenom:string;nom:string;project_name:string|null}
 type Payload={projects:Project[];members:Member[];tasks:Task[];issues:Issue[];reports:Report[];evaluations:any[]}
 const platformNames:Record<string,string>={facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',linkedin:'LinkedIn',x:'X'}
-const platformIcons:Record<string,any>={facebook:Facebook,instagram:Instagram,tiktok:Music2,linkedin:Linkedin,x:Share2}
+const platformIcons:Record<string,any>={facebook:Share2,instagram:Share2,tiktok:Music2,linkedin:Share2,x:Share2}
 const typeNames:Record<string,string>={image:'Image',video:'Vidéo',share:'Partage',other:'Autre'}
 const typeIcons:Record<string,any>={image:ImageIcon,video:Video,share:Share2,other:Circle}
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Casablanca'})
