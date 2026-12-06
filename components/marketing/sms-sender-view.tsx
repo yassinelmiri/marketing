@@ -130,102 +130,89 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
   ]
 
   return (
-    <section className="workspace-section email-suite email-sender-page" style={{ display: 'grid', gap: 18 }}>
-      <header className="email-suite-heading">
-        <div>
-          <span className="email-suite-eyebrow">CENTRE DE MESSAGERIE</span>
-          <h1>Marketing SMS</h1>
-          <p>Envoi via le téléphone Android associé.</p>
+    <section className="workspace-section wa-campaign sms-campaign">
+      <div className="wa-hero">
+        <div className="wa-hero-icon sms-hero-icon"><Smartphone aria-hidden="true" /></div>
+        <div className="wa-hero-copy">
+          <span className="wa-eyebrow">MESSAGERIE · ENVOI VIA SIM</span>
+          <h2>Envoi SMS</h2>
+          <p>Envoyez vos messages individuellement ou à une liste de contacts depuis le téléphone Android associé.</p>
         </div>
-        <div className="email-suite-heading-meta">
-          {connection?.connected ? <Wifi size={16} /> : <WifiOff size={16} />}
-          <span>
-            {connection ? (connection.connected ? 'Téléphone connecté' : 'Téléphone déconnecté') : 'Connexion non vérifiée'}
-          </span>
-        </div>
-      </header>
+        <span className="wa-mode-pill"><span className={connection?.connected ? 'is-connected' : ''} />{connection ? (connection.connected ? 'Téléphone connecté' : 'Téléphone hors ligne') : 'Connexion à vérifier'}</span>
+      </div>
 
-      <div className="email-stats-grid">
+      <div className="sms-stats-grid">
         {tiles.map((tile, i) => (
-          <div className="email-stat-card email-suite-stat" key={tile.label}>
-            <span className={'email-stat-icon ' + ['blue', 'amber', 'red', 'violet'][i]}>
-              <Activity size={19} />
+          <div className="workspace-panel wa-panel sms-stat-card" key={tile.label}>
+            <span className={'sms-stat-icon sms-stat-icon-' + i}>
+              {i === 0 ? <Activity /> : i === 1 ? <Wifi /> : i === 2 ? <WifiOff /> : <Smartphone />}
             </span>
             <div><strong>{formatNumber(tile.value)}</strong><span>{tile.label}</span></div>
           </div>
         ))}
       </div>
 
-      <div className="workspace-panel">
-        <div className="workspace-panel-header">
-          <h2><Smartphone aria-hidden="true" /> Connexion du téléphone</h2>
-          {connection && <span className="workspace-muted">{connection.connected ? 'Connecté' : 'Déconnecté'}</span>}
+      <div className="workspace-panel wa-panel wa-connection-panel">
+        <div className="wa-panel-heading">
+          <div><span className="wa-step">01</span><div><h3>Connexion du téléphone</h3><p>Vérifiez que le téléphone Android communique avec le serveur.</p></div></div>
+          <Smartphone aria-hidden="true" />
         </div>
-        <p className="workspace-muted">Vérifie que le téléphone Android associé communique avec le serveur.</p>
-        <div className="workspace-import-actions" style={{ alignItems: 'center', gap: 12 }}>
-          <button type="button" className="workspace-primary" onClick={() => void testConnection()} disabled={checking}>
-            <Activity size={16} /> {checking ? 'Vérification…' : 'Test connexion'}
-          </button>
-          {connection && (
-            <span className="workspace-muted">
-              {connection.deviceName || 'Aucun appareil'}
-              {connection.appVersion ? ' · v' + connection.appVersion : ''}
-              {connection.lastSeenAt ? ' · Dernier signal : ' + new Date(connection.lastSeenAt).toLocaleString('fr-FR') : ''}
+        <div className="wa-connect-row">
+          <div>
+            <strong>{connection?.deviceName || 'Téléphone Android'}</strong>
+            <span>
+              {connection
+                ? connection.connected
+                  ? 'Téléphone connecté et prêt à recevoir les messages.'
+                  : connection.message || 'Aucun téléphone Android actif pour le moment.'
+                : 'Lancez un test pour vérifier la connexion avec votre téléphone.'}
+              {connection?.appVersion ? ' · Version ' + connection.appVersion : ''}
+              {connection?.lastSeenAt ? ' · Dernier signal : ' + new Date(connection.lastSeenAt).toLocaleString('fr-FR') : ''}
             </span>
-          )}
+          </div>
+          <button type="button" className="workspace-primary wa-action-button sms-test-button" onClick={() => void testConnection()} disabled={checking}>
+            <Activity size={16} /> {checking ? 'Vérification…' : 'Tester la connexion'}
+          </button>
         </div>
-        {connection?.message && <p className="workspace-muted" style={{ marginTop: 12 }}>{connection.message}</p>}
       </div>
 
-      <div className="workspace-panel">
-        <div className="workspace-panel-header"><h2><MessageSquare aria-hidden="true" /> Envoi individuel</h2></div>
-        <p className="workspace-muted">Le message sera ajouté à la file, puis envoyé par le téléphone.</p>
+      <div className="workspace-panel wa-panel sms-form-panel">
+        <div className="wa-panel-heading">
+          <div><span className="wa-step">02</span><div><h3>Envoi individuel</h3><p>Envoyez un SMS à un seul destinataire.</p></div></div>
+          <MessageSquare aria-hidden="true" />
+        </div>
         <div className="form-grid">
           <label>
             <span>Numéro du destinataire</span>
-            <input
-              value={individualPhone}
-              onChange={e => setIndividualPhone(e.target.value)}
-              placeholder="+2126XXXXXXXX"
-              autoComplete="tel"
-              inputMode="tel"
-            />
+            <input value={individualPhone} onChange={e => setIndividualPhone(e.target.value)} placeholder="+2126XXXXXXXX" autoComplete="tel" inputMode="tel" />
           </label>
           <label>
-            <span>Message SMS</span>
+            <span>Nombre de caractères</span>
             <input value={individualMessage.length + ' / 1000 caractères'} readOnly aria-label="Nombre de caractères" />
           </label>
           <label className="form-grid-full">
             <span>Contenu du message</span>
-            <textarea
-              rows={4}
-              maxLength={1000}
-              value={individualMessage}
-              onChange={e => setIndividualMessage(e.target.value)}
-              placeholder="Écris ton message…"
-            />
+            <textarea rows={4} maxLength={1000} value={individualMessage} onChange={e => setIndividualMessage(e.target.value)} placeholder="Écrivez votre message…" />
           </label>
         </div>
-        <div className="workspace-import-actions" style={{ marginTop: 14 }}>
-          <button type="button" className="workspace-primary" onClick={() => void sendIndividual()} disabled={sending}>
-            {sending ? 'Envoi…' : 'Envoyer'}
+        <div className="sms-form-actions">
+          <button type="button" className="workspace-primary wa-action-button" onClick={() => void sendIndividual()} disabled={sending}>
+            {sending ? 'Ajout en cours…' : 'Envoyer le SMS'}
           </button>
         </div>
       </div>
 
-      <div className="workspace-panel">
-        <div className="workspace-panel-header"><h2><Users aria-hidden="true" /> Envoi par liste</h2></div>
-        <p className="workspace-muted">Chaque contact recevra le message via le téléphone Android.</p>
+      <div className="workspace-panel wa-panel sms-form-panel">
+        <div className="wa-panel-heading">
+          <div><span className="wa-step">03</span><div><h3>Envoi par liste</h3><p>Préparez une campagne SMS à partir d’une liste CRM.</p></div></div>
+          <Users aria-hidden="true" />
+        </div>
         <div className="form-grid">
           <label>
             <span>Liste de contacts</span>
             <select value={listId} onChange={e => setListId(e.target.value)}>
               <option value="">— Sélectionner une liste —</option>
-              {listes.map(l => (
-                <option key={l.id} value={l.id}>
-                  {l.nom} ({contactListCounts[l.id] ?? 0} contacts)
-                </option>
-              ))}
+              {listes.map(l => <option key={l.id} value={l.id}>{l.nom} ({contactListCounts[l.id] ?? 0} contacts)</option>)}
             </select>
           </label>
           <label>
@@ -233,19 +220,13 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
             <input readOnly value={listId ? formatNumber(contactListCounts[Number(listId)] ?? 0) : '—'} />
           </label>
           <label className="form-grid-full">
-            <span>Message SMS</span>
-            <textarea
-              rows={4}
-              maxLength={1000}
-              value={listMessage}
-              onChange={e => setListMessage(e.target.value)}
-              placeholder="Écris ton message…"
-            />
+            <span>Contenu du message</span>
+            <textarea rows={4} maxLength={1000} value={listMessage} onChange={e => setListMessage(e.target.value)} placeholder="Écrivez votre message…" />
           </label>
         </div>
-        <div className="workspace-import-actions" style={{ marginTop: 14 }}>
-          <button type="button" className="workspace-primary" onClick={() => void sendList()} disabled={sending}>
-            {sending ? 'Envoi…' : 'Créer la campagne'}
+        <div className="sms-form-actions">
+          <button type="button" className="workspace-primary wa-action-button" onClick={() => void sendList()} disabled={sending}>
+            {sending ? 'Création en cours…' : 'Créer la campagne SMS'}
           </button>
         </div>
       </div>
