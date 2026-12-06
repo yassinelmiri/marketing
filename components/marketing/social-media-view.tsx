@@ -52,6 +52,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
  const orderedReports=[...projectReports].sort((x,y)=>String(x.report_date).localeCompare(String(y.report_date)))
  const metricMax=(key:typeof metricSeries[number]['key'])=>Math.max(1,...orderedReports.map(r=>Number(r[key]||0)))
  const metricTrend=(key:typeof metricSeries[number]['key'])=>{if(orderedReports.length<2)return 0;const previous=Number(orderedReports[orderedReports.length-2][key]||0),current=Number(orderedReports[orderedReports.length-1][key]||0);return current-previous}
+ useEffect(()=>{const ownReport=projectReports.find(r=>Number(r.user_id)===userId&&r.report_date===selectedDate);if(ownReport){setReportDone(ownReport.completed_text||'');setReportMissed(ownReport.incomplete_text||'');setReportDifficulty(ownReport.difficulties||'');setReportMetrics({post_views:String(ownReport.post_views||0),post_shares:String(ownReport.post_shares||0),followers:String(ownReport.followers||0),visitors:String(ownReport.visitors||0)})}else{setReportDone('');setReportMissed('');setReportDifficulty('');setReportMetrics({post_views:'0',post_shares:'0',followers:'0',visitors:'0'})}},[project?.id,selectedDate,data.reports,userId])
  async function post(body:Record<string,unknown>){
   setSaving(true);setError('')
   try{const r=await fetch('/api/social-media',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Enregistrement impossible.');await load();return d}
