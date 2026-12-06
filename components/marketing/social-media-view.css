@@ -297,3 +297,5 @@
 .social-page .social-record-title-button:hover{color:#ea580c;text-decoration:underline}
 .social-page .social-agenda-record-card .social-record-actions{margin:0}
 @media(max-width:600px){.social-page .social-modal-form .social-metric-inputs{grid-template-columns:minmax(0,1fr)}.social-page .social-agenda-record-card{align-items:flex-start;flex-direction:column}}
+
+.social-page .social-calendar-record-counts{display:block;color:#c2410c;font-size:10px;font-weight:700;line-height:1.45}
