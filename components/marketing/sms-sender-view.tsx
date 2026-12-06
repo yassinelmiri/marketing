@@ -88,7 +88,7 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
       })
       const data = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(data.error || 'Envoi impossible.')
-      toast.success('SMS en file d’attente', 'Le téléphone Android le prendra dans quelques secondes.')
+      toast.success('SMS ajouté à la file', 'Le téléphone Android le prendra dans quelques secondes.')
       setIndividualMessage('')
       void refreshStats()
     } catch (e) {
@@ -123,7 +123,7 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
   }
 
   const tiles = [
-    { label: 'SMS envoyés', value: stats.sent },
+    { label: 'Transmis au téléphone', value: stats.sent },
     { label: 'En attente', value: stats.pending },
     { label: 'Échecs', value: stats.failed },
     { label: 'Téléphone connecté', value: connection?.connected ? 1 : 0 },
