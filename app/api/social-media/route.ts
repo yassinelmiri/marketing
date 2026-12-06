@@ -48,12 +48,14 @@ export async function GET(request: NextRequest) {
         `SELECT t.*,u.prenom,u.nom,p.name AS project_name FROM social_agenda_tasks t
          JOIN user_profiles u ON u.id=t.user_id JOIN social_projects p ON p.id=t.project_id
          WHERE t.project_id=ANY($1::bigint[]) AND t.task_date BETWEEN $2::date AND $3::date
-         ORDER BY t.task_date,t.id`,[ids,from,to]),
+           AND ($4::boolean OR t.user_id=$5)
+         ORDER BY t.task_date,t.id`,[ids,from,to,auth.manager,auth.user.id]),
       db.query(
         `SELECT r.*,u.prenom,u.nom,p.name AS project_name FROM social_daily_reports r
          JOIN user_profiles u ON u.id=r.user_id LEFT JOIN social_projects p ON p.id=r.project_id
          WHERE (r.project_id=ANY($1::bigint[]) OR (r.project_id IS NULL AND r.user_id=$2))
-           AND r.report_date BETWEEN $3::date AND $4::date ORDER BY r.report_date DESC`,[ids,auth.user.id,from,to]),
+           AND r.report_date BETWEEN $3::date AND $4::date
+           AND ($5::boolean OR r.user_id=$2) ORDER BY r.report_date DESC`,[ids,auth.user.id,from,to,auth.manager]),
       db.query(
         `SELECT i.*,u.prenom,u.nom,p.name AS project_name FROM social_issues i
          JOIN user_profiles u ON u.id=i.reported_by JOIN social_projects p ON p.id=i.project_id
