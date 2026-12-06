@@ -44,9 +44,8 @@ export async function GET(request: NextRequest) {
       db.query('SELECT * FROM social_project_platforms WHERE project_id=ANY($1::bigint[]) ORDER BY platform',[ids]),
       db.query(
         `SELECT m.project_id,u.id,u.prenom,u.nom,u.email FROM social_project_members m
-         JOIN user_profiles u ON u.id=m.user_id LEFT JOIN roles r ON r.id=u.role_id
-         WHERE m.project_id=ANY($1::bigint[]) AND u.role_id<>1
-           AND lower(trim(coalesce(r.nom,''))) NOT IN ('admin','administrateur','manager','gestionnaire')
+         JOIN user_profiles u ON u.id=m.user_id
+         WHERE m.project_id=ANY($1::bigint[])
          ORDER BY u.prenom,u.nom`,[ids]),
       db.query(
         `SELECT t.*,u.prenom,u.nom,p.name AS project_name FROM social_agenda_tasks t
