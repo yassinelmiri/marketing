@@ -30,6 +30,7 @@ const MODULE_PERMISSIONS: ModulePermission[] = [
   { code: 'whatsapp.access', label: 'Bot WhatsApp', description: 'Accéder au module WhatsApp.' },
   { code: 'email.access', label: 'Envoi e-mail', description: 'Accéder au module d’envoi e-mail.' },
   { code: 'sms.access', label: 'Envoi SMS', description: 'Accéder au module d’envoi SMS.' },
+  { code: 'social-media.access', label: 'Social Media Management', description: 'Accéder aux projets, agendas et rapports des réseaux sociaux.' },
 ]
 
 const MODULE_PERMISSION_LABEL_BY_CODE = new Map(
