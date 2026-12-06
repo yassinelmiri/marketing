@@ -112,21 +112,23 @@
   .workspace-root .sms-campaign .sms-form-actions .wa-action-button { width: 100%; }
 }
 
-/* Keep one consistent horizontal gutter and center the SMS workspace. */
-.workspace-root .sms-campaign {
+/* Shared centered layout for WhatsApp campaigns and SMS sending. */
+.workspace-root .wa-campaign {
+  gap: 22px;
   width: 100%;
-  max-width: 1480px;
-  margin-inline: auto;
+  max-width: 1540px;
+  margin: 0 auto;
+  display: grid;
   padding-inline: clamp(16px, 2.4vw, 34px);
   box-sizing: border-box;
 }
-.workspace-root .sms-campaign > * {
+.workspace-root .wa-campaign > * {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
 }
 @media (max-width: 560px) {
-  .workspace-root .sms-campaign {
+  .workspace-root .wa-campaign {
     padding-inline: 14px;
   }
 }
