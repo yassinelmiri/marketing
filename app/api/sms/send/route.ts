@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
     await client.query(
       `INSERT INTO sms_messages(user_id, campaign_id, to_number, body)
        SELECT $1, $2, phone, $3
-         FROM unnest($4::text[]) AS phone`,
+         FROM unnest($4::text[]) AS numbers(phone)`,
       [user.id, campaignId, text, phones],
     )
 
