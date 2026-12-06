@@ -92,7 +92,7 @@
 .social-page .social-member-daily-report{margin:16px 0;border:1px solid var(--border,#e5e7eb);padding:20px}
 .social-page .social-report-state{display:inline-flex;align-items:center;border-radius:999px;padding:7px 11px;font-size:12px;font-weight:700;white-space:nowrap}
 .social-page .social-report-state.is-sent{background:#ecfdf3;color:#027a48}
-.social-page .social-report-state.is-pending{background:#fff7ed;color:#c2410c}
+.social-page .social-report-state.is-pending{background:var(--surface-2,#f8fafc);color:#c2410c}
 .social-page .social-metric-inputs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .social-page .social-metric-inputs label{display:grid;gap:6px}
 .social-page .social-metric-inputs label span{font-size:12px;font-weight:650;color:var(--text-strong,#202938)}
@@ -234,7 +234,7 @@
 .social-page .workspace-primary{background:#f97316!important;border-color:#f97316!important;color:#fff!important}
 .social-page .workspace-primary:hover{background:#ea580c!important;border-color:#ea580c!important}
 .social-page :is(.social-count,.social-avatar,.social-project-mark,.social-empty-icon,.social-stat-icon,.social-day-head small,.social-task-type,.social-platform-picker label.selected){background:#fff1e8!important;color:#c2410c!important}
-.social-page .social-project-card.is-active,.social-page .social-day-card.is-today,.social-page .social-calendar-day.is-selected{border-color:#f97316!important;background:#fff7ed!important}
+.social-page .social-project-card.is-active,.social-page .social-day-card.is-today,.social-page .social-calendar-day.is-selected{border-color:#f97316!important;background:var(--surface,#fff)!important}
 .social-page .social-tabs button.is-active{color:#c2410c!important;box-shadow:inset 0 -2px #f97316!important}
 .social-page .social-progress-cell i,.social-page .social-chart-bar-wrap i{background:#f97316!important}
 .social-page .social-modal-form,.social-page .social-modal-form .social-report-form,.social-page .social-issue-form{width:100%;min-width:0;box-sizing:border-box}
@@ -249,7 +249,7 @@
 .social-page .social-calendar-date{font-size:11px;font-weight:750;text-transform:capitalize;color:var(--text-strong,#202938)}
 .social-page .social-calendar-day>strong{font-size:11px;color:#c2410c}
 .social-page .social-calendar-mini-list{display:grid;gap:5px;min-width:0}
-.social-page .social-calendar-mini-list>span{display:block;overflow:hidden;padding:5px 6px;border-left:3px solid #f97316;border-radius:5px;background:#fff7ed;color:#7c2d12;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.social-page .social-calendar-mini-list>span{display:block;overflow:hidden;padding:5px 6px;border-left:3px solid #f97316;border-radius:5px;background:var(--surface-2,#f8fafc);color:#7c2d12;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
 .social-page .social-calendar-mini-list small{font-size:10px;color:var(--muted,#667085)}
 .social-page .social-calendar-selected-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin:8px 0 18px}
 .social-page .social-calendar-selected-list h4{grid-column:1/-1;margin:0 0 3px;color:var(--text-strong,#202938);font-size:13px}
@@ -285,7 +285,7 @@
 .social-page .social-modal-form .social-metric-inputs>label{min-width:0}
 .social-page .social-record-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0}
 .social-page .social-record-actions button{border:1px solid #e5e7eb;border-radius:8px;padding:6px 10px;background:#fff;color:#475467;font-size:11px;font-weight:650;cursor:pointer}
-.social-page .social-record-actions button:hover{border-color:#f97316;color:#c2410c;background:#fff7ed}
+.social-page .social-record-actions button:hover{border-color:#f97316;color:#c2410c;background:var(--surface-2,#f8fafc)}
 .social-page .social-record-actions button.danger{color:#b42318;border-color:#fecdca}
 .social-page .social-record-actions button.danger:hover{background:#fff1f0;border-color:#fda29b}
 .social-page .social-agenda-records{display:grid;gap:9px;margin:14px 0 18px;padding:15px;border:1px solid var(--border,#e5e7eb);border-radius:13px;background:var(--surface-2,#fafafa)}
@@ -299,3 +299,28 @@
 @media(max-width:600px){.social-page .social-modal-form .social-metric-inputs{grid-template-columns:minmax(0,1fr)}.social-page .social-agenda-record-card{align-items:flex-start;flex-direction:column}}
 
 .social-page .social-calendar-record-counts{display:block;color:#c2410c;font-size:10px;font-weight:700;line-height:1.45}
+
+/* Project creation/editing popup */
+.social-page .social-create{padding:0}
+.social-page .social-create-trigger{display:flex;width:100%;align-items:center;gap:12px;padding:15px 18px;border:0;background:transparent;text-align:left;cursor:pointer}
+.social-page .social-create-trigger>span:nth-child(2){display:block}
+.social-page .social-create-trigger strong,.social-page .social-create-trigger small{display:block}
+.social-page .social-create-trigger strong{font-size:13px;color:var(--text-strong,#202938)}
+.social-page .social-create-trigger small{margin-top:3px;color:var(--muted,#667085);font-size:11px}
+.social-page .social-project-modal{width:min(760px,100%)}
+.social-page .social-project-modal .social-modal-form{gap:16px}
+.social-page .social-project-modal .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%;min-width:0}
+.social-page .social-project-modal .form-grid>label,.social-page .social-project-modal .form-grid-full{min-width:0}
+.social-page .social-project-modal .form-grid>label{display:flex;flex-direction:column;gap:6px}
+.social-page .social-project-modal .form-grid>label>span,.social-page .social-project-modal .form-grid-full>span{display:block;margin:0 0 6px;color:var(--text,#334155);font-size:12px;font-weight:600}
+.social-page .social-project-modal .form-grid-full{grid-column:1/-1}
+.social-page .social-project-modal .social-account-row{grid-column:1/-1;display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr);gap:12px;min-width:0}
+.social-page .social-project-modal .social-account-row label{display:flex;flex-direction:column;gap:6px;min-width:0}
+.social-page .social-project-modal .social-account-row label span{margin:0}
+.social-page .social-project-modal :is(input,select,textarea){width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.social-page .social-project-modal .social-modal-actions{margin:0 -24px -22px}
+@media(max-width:700px){
+ .social-page .social-project-modal .form-grid{grid-template-columns:minmax(0,1fr)}
+ .social-page .social-project-modal .form-grid-full,.social-page .social-project-modal .social-account-row{grid-column:1}
+ .social-page .social-project-modal .social-account-row{grid-template-columns:minmax(0,1fr)}
+}
