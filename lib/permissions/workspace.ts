@@ -38,5 +38,6 @@ export function resolveWorkspacePermissions(
   pagePermissions.add('dashboard')
   pagePermissions.add('settings')
   pagePermissions.add('tasks')
+  pagePermissions.add('social-media')
   return [...pagePermissions]
 }
