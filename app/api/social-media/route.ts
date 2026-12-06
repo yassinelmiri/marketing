@@ -91,7 +91,10 @@ export async function POST(request: NextRequest) {
       if (!auth.manager) return fail('Accès refusé.',403)
       const name = clean(body.name,160)
       const memberIds = Array.isArray(body.member_ids) ? [...new Set(body.member_ids.map(Number).filter((n) => Number.isSafeInteger(n)&&n>0))] : []
-      const selectedPlatforms = Array.isArray(body.platforms) ? [...new Set(body.platforms.map((p) => clean(p,24)).filter((p) => platforms.includes(p as typeof platforms[number])))] : []
+      const selectedPlatforms = Array.isArray(body.platforms) ? body.platforms.map((item) => {
+        const entry = item && typeof item === 'object' ? item as Record<string,unknown> : { platform: item }
+        return { platform: clean(entry.platform,24), account_name: clean(entry.account_name,160), account_url: clean(entry.account_url,1000) }
+      }).filter((item) => platforms.includes(item.platform as typeof platforms[number])).filter((item,index,all)=>all.findIndex((candidate)=>candidate.platform===item.platform)===index) : []
       if (!name) return fail('Le nom du projet est obligatoire.')
       const client = await db.connect()
       try {
@@ -103,7 +106,9 @@ export async function POST(request: NextRequest) {
           if (valid.rowCount !== memberIds.length) throw new Error('Un ou plusieurs membres sont invalides.')
           for (const userId of memberIds) await client.query('INSERT INTO social_project_members(project_id,user_id,assigned_by) VALUES($1,$2,$3)',[project.id,userId,auth.user.id])
         }
-        for (const platform of selectedPlatforms) await client.query('INSERT INTO social_project_platforms(project_id,platform) VALUES($1,$2)',[project.id,platform])
+        for (const platform of selectedPlatforms) await client.query(
+          'INSERT INTO social_project_platforms(project_id,platform,account_name,account_url) VALUES($1,$2,$3,$4)',
+          [project.id,platform.platform,platform.account_name,platform.account_url])
         await client.query('COMMIT')
         return NextResponse.json({project},{status:201})
       } catch(error) { await client.query('ROLLBACK'); throw error } finally { client.release() }
