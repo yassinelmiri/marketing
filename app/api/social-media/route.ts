@@ -252,9 +252,88 @@ export async function PATCH(request: NextRequest) {
       if (!result.rowCount) return fail('Signalement introuvable.',404)
       return NextResponse.json({success:true})
     }
+    if (body.action==='update_report') {
+      const found=await db.query('SELECT user_id,project_id FROM social_daily_reports WHERE id=$1',[id])
+      const row=found.rows[0]
+      if (!row) return fail('Rapport introuvable.',404)
+      if (!auth.manager && Number(row.user_id)!==auth.user.id) return fail('Modification réservée à l’auteur du rapport.',403)
+      if (row.project_id!==null && !await canAccessProject(Number(row.project_id),auth.user.id,auth.manager)) return fail('Accès au projet refusé.',403)
+      const result=await db.query(
+        `UPDATE social_daily_reports SET completed_text=$2,incomplete_text=$3,difficulties=$4,post_views=$5,post_shares=$6,followers=$7,visitors=$8,updated_at=now() WHERE id=$1 RETURNING *`,
+        [id,clean(body.completed_text,5000),clean(body.incomplete_text,5000),clean(body.difficulties,5000),
+         Math.max(0,Math.floor(Number(body.post_views)||0)),Math.max(0,Math.floor(Number(body.post_shares)||0)),
+         Math.max(0,Math.floor(Number(body.followers)||0)),Math.max(0,Math.floor(Number(body.visitors)||0))])
+      return NextResponse.json({report:result.rows[0]})
+    }
+    if (body.action==='update_issue') {
+      const found=await db.query('SELECT reported_by,project_id FROM social_issues WHERE id=$1',[id])
+      const row=found.rows[0]
+      if (!row) return fail('Signalement introuvable.',404)
+      if (!auth.manager && Number(row.reported_by)!==auth.user.id) return fail('Modification réservée à son auteur.',403)
+      if (!await canAccessProject(Number(row.project_id),auth.user.id,auth.manager)) return fail('Accès au projet refusé.',403)
+      const title=clean(body.title,200),description=clean(body.description,5000)
+      if (!title||!description) return fail('Titre et description obligatoires.')
+      const result=await db.query('UPDATE social_issues SET title=$2,description=$3,updated_at=now() WHERE id=$1 RETURNING *',[id,title,description])
+      return NextResponse.json({issue:result.rows[0]})
+    }
+    if (body.action==='update_evaluation') {
+      const found=await db.query('SELECT user_id FROM social_evaluations WHERE id=$1',[id])
+      const row=found.rows[0]
+      if (!row) return fail('Évaluation introuvable.',404)
+      if (!auth.manager && Number(row.user_id)!==auth.user.id) return fail('Modification réservée à son auteur.',403)
+      const type=clean(body.period_type,12),start=body.period_start,end=body.period_end
+      if (!['weekly','monthly'].includes(type)||!validDate(start)||!validDate(end)||String(end)<String(start)) return fail('Période invalide.')
+      const answers=body.answers&&typeof body.answers==='object'&&!Array.isArray(body.answers)?body.answers:{}
+      const result=await db.query('UPDATE social_evaluations SET period_type=$2,period_start=$3,period_end=$4,answers=$5::jsonb,submitted_at=now() WHERE id=$1 RETURNING *',[id,type,start,end,JSON.stringify(answers)])
+      return NextResponse.json({evaluation:result.rows[0]})
+    }
     return fail('Action inconnue.')
   } catch(error) {
     console.error('[social-media] PATCH failed:',error)
     return fail('Modification impossible.',500)
+  }
+}
+
+
+export async function DELETE(request: NextRequest) {
+  const origin=sameOriginError(request,{missing:'Origin manquant.',forbidden:'Origin refusé.'})
+  if(origin)return origin
+  const auth=await access()
+  if(!auth)return fail('Connexion requise.',401)
+  let body:Record<string,unknown>
+  try{body=await request.json()}catch{return fail('Requête invalide.')}
+  const id=Number(body.id),action=clean(body.action,40)
+  if(!Number.isSafeInteger(id)||id<=0)return fail('Identifiant invalide.')
+  try{
+    if(action==='delete_report'){
+      const found=await db.query('SELECT user_id,project_id FROM social_daily_reports WHERE id=$1',[id])
+      const row=found.rows[0]
+      if(!row)return fail('Rapport introuvable.',404)
+      if(!auth.manager&&Number(row.user_id)!==auth.user.id)return fail('Suppression réservée à l’auteur du rapport.',403)
+      if(row.project_id!==null&&!await canAccessProject(Number(row.project_id),auth.user.id,auth.manager))return fail('Accès au projet refusé.',403)
+      await db.query('DELETE FROM social_daily_reports WHERE id=$1',[id])
+      return NextResponse.json({success:true})
+    }
+    if(action==='delete_issue'){
+      const found=await db.query('SELECT reported_by,project_id FROM social_issues WHERE id=$1',[id])
+      const row=found.rows[0]
+      if(!row)return fail('Signalement introuvable.',404)
+      if(!auth.manager&&Number(row.reported_by)!==auth.user.id)return fail('Suppression réservée à son auteur.',403)
+      if(!await canAccessProject(Number(row.project_id),auth.user.id,auth.manager))return fail('Accès au projet refusé.',403)
+      await db.query('DELETE FROM social_issues WHERE id=$1',[id])
+      return NextResponse.json({success:true})
+    }
+    if(action==='delete_evaluation'){
+      const found=await db.query('SELECT user_id FROM social_evaluations WHERE id=$1',[id])
+      const row=found.rows[0]
+      if(!row)return fail('Évaluation introuvable.',404)
+      if(!auth.manager&&Number(row.user_id)!==auth.user.id)return fail('Suppression réservée à son auteur.',403)
+      await db.query('DELETE FROM social_evaluations WHERE id=$1',[id])
+      return NextResponse.json({success:true})
+    }
+    return fail('Action inconnue.')
+  }catch(error){
+    console.error('[social-media] DELETE failed:',error)
+    return fail('Suppression impossible.',500)
   }
 }
