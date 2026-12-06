@@ -55,7 +55,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
  async function createProject(){
   if(!projectName.trim())return
   const result=await post({action:'create_project',name:projectName,description:projectDescription,member_ids:memberIds,platforms:selectedPlatforms.map(platform=>({platform,...(platformDetails[platform]??{account_name:'',account_url:''})}))})
-  if(result){setProjectName('');setProjectDescription('');setMemberIds([]);setSelectedProject(Number(result.project.id))}
+  if(result){setProjectName('');setProjectDescription('');setMemberIds([]);setPlatformDetails({});setSelectedMemberId(null);setSelectedProject(Number(result.project.id))}
  }
  async function createTask(){
   if(!project||!taskTitle.trim()||!taskMember)return
