@@ -9,6 +9,8 @@ type Project={id:number;name:string;description:string;platforms:{id:number;plat
 type Task={id:number;project_id:number;user_id:number;task_date:string;title:string;description:string;content_type:string;status:string;prenom:string;nom:string;project_name:string}
 type Issue={id:number;project_id:number;title:string;description:string;status:string;prenom:string;nom:string;project_name:string;created_at:string}
 type Report={id:number;project_id:number|null;user_id:number;report_date:string;completed_text:string;incomplete_text:string;difficulties:string;post_views:number;post_shares:number;followers:number;visitors:number;prenom:string;nom:string;project_name:string|null}
+type MetricKey='post_views'|'post_shares'|'followers'|'visitors'
+type DailyMetricPoint={date:string}&Record<MetricKey,number>
 type Payload={projects:Project[];members:Member[];tasks:Task[];issues:Issue[];reports:Report[];evaluations:any[]}
 const platformNames:Record<string,string>={facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',linkedin:'LinkedIn',x:'X'}
 const platformIcons:Record<string,any>={facebook:Share2,instagram:Share2,tiktok:Music2,linkedin:Share2,x:Share2}
@@ -49,7 +51,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
  const projectIssues=data.issues.filter(i=>Number(i.project_id)===Number(project?.id))
  const projectEvaluations=data.evaluations.filter((e:any)=>assignedMembers.some(m=>Number(m.id)===Number(e.user_id)) || Number(e.user_id)===userId)
  const metricSeries=[{key:'post_views',label:'Vues'},{key:'post_shares',label:'Partages'},{key:'followers',label:'Abonnés'},{key:'visitors',label:'Visiteurs'}] as const
- const dailyMetricPoints=[...new Set(projectReports.map(r=>r.report_date))].sort().map(date=>{const rows=projectReports.filter(r=>r.report_date===date);return {date,...Object.fromEntries(metricSeries.map(metric=>[metric.key,rows.reduce((sum,row)=>sum+Number(row[metric.key]||0),0)]))}})
+ const dailyMetricPoints:DailyMetricPoint[]=[...new Set(projectReports.map(r=>r.report_date))].sort().map(date=>{const rows=projectReports.filter(r=>r.report_date===date);return {date,...Object.fromEntries(metricSeries.map(metric=>[metric.key,rows.reduce((sum,row)=>sum+Number(row[metric.key]||0),0)]))} as DailyMetricPoint})
  const metricMax=(key:typeof metricSeries[number]['key'])=>Math.max(1,...dailyMetricPoints.map(point=>Number(point[key]||0)))
  const metricTrend=(key:typeof metricSeries[number]['key'])=>{if(dailyMetricPoints.length<2)return 0;const previous=Number(dailyMetricPoints[dailyMetricPoints.length-2][key]||0),current=Number(dailyMetricPoints[dailyMetricPoints.length-1][key]||0);return current-previous}
  useEffect(()=>{const ownReport=projectReports.find(r=>Number(r.user_id)===userId&&r.report_date===selectedDate);if(ownReport){setReportDone(ownReport.completed_text||'');setReportMissed(ownReport.incomplete_text||'');setReportDifficulty(ownReport.difficulties||'');setReportMetrics({post_views:String(ownReport.post_views||0),post_shares:String(ownReport.post_shares||0),followers:String(ownReport.followers||0),visitors:String(ownReport.visitors||0)})}else{setReportDone('');setReportMissed('');setReportDifficulty('');setReportMetrics({post_views:'0',post_shares:'0',followers:'0',visitors:'0'})}},[project?.id,selectedDate,data.reports,userId])
