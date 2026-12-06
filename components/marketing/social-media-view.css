@@ -703,3 +703,123 @@
   .social-page .social-calendar-grid{grid-template-columns:1fr 1fr}
 }
 
+
+
+/* Social Media — alignement final avec le Dashboard, sans uniformiser tous les fonds */
+.social-page {
+  --social-ink: var(--text-strong, #172033);
+  --social-muted: var(--muted, #64748b);
+  --social-line: var(--border, #e2e8f0);
+  --social-accent: var(--blue, #2563eb);
+  gap: 18px;
+  color: var(--text, #334155);
+}
+.social-page .social-hero {
+  padding: 8px 2px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.social-page .social-hero:after { display: none; }
+.social-page .social-eyebrow,
+.social-page .social-kicker { color: var(--blue, #2563eb); }
+.social-page .social-hero h1,
+.social-page .social-project-heading h2 { color: var(--text-strong, #172033); }
+.social-page .social-hero p,
+.social-page .social-project-heading p,
+.social-page .social-date { color: var(--muted, #64748b); }
+.social-page .social-role {
+  border-color: var(--border, #e2e8f0);
+  background: var(--surface, #fff);
+  color: var(--blue-600, #1d4ed8);
+}
+.social-page .social-admin-tools,
+.social-page .social-project-area,
+.social-page .social-project-head,
+.social-page .social-panel,
+.social-page .social-performance {
+  border-color: var(--border, #e2e8f0);
+  border-radius: var(--r-lg, 14px);
+  background: var(--surface, #fff);
+  box-shadow: var(--sh-sm, 0 2px 8px rgba(15,23,42,.04));
+}
+.social-page .social-create {
+  border-color: var(--border, #e2e8f0);
+  background: var(--surface, #fff);
+}
+.social-page .social-create-icon,
+.social-page .social-project-mark,
+.social-page .social-empty-icon,
+.social-page .social-avatar {
+  background: var(--blue-50, #eff6ff);
+  color: var(--blue, #2563eb);
+}
+.social-page .social-count {
+  background: var(--blue-50, #eff6ff);
+  color: var(--blue-600, #1d4ed8);
+}
+.social-page .social-project-card,
+.social-page .social-agenda-category-card,
+.social-page .social-agenda-detail-card,
+.social-page .social-report-card,
+.social-page .social-issue-card,
+.social-page .social-calendar-day {
+  border-color: var(--border, #e2e8f0);
+  border-radius: var(--r-md, 10px);
+  background: var(--surface, #fff);
+  box-shadow: none;
+}
+.social-page .social-calendar-day.is-selected,
+.social-page .social-calendar-day.is-today,
+.social-page .social-project-card.is-active,
+.social-page .social-agenda-category-card.is-active {
+  border-color: #93c5fd;
+  background: var(--blue-50, #eff6ff);
+  box-shadow: inset 0 0 0 1px rgba(147,197,253,.35);
+}
+.social-page .social-agenda-records {
+  border-color: var(--border, #e2e8f0);
+  background: var(--surface-2, #f8fafc);
+}
+.social-page .social-agenda-category-detail {
+  border-color: var(--border, #e2e8f0);
+  background: var(--surface, #fff);
+}
+.social-page .social-tabs {
+  border-color: var(--border, #e2e8f0);
+  background: var(--surface-2, #f8fafc);
+}
+.social-page .social-tabs button.is-active {
+  color: var(--blue-600, #1d4ed8);
+  background: var(--surface, #fff);
+}
+.social-page .social-platform-links a,
+.social-page .social-platform-links > span {
+  border-color: var(--border, #e2e8f0);
+  background: var(--surface-2, #f8fafc);
+  color: var(--blue-600, #1d4ed8);
+}
+.social-page .social-project-card:hover,
+.social-page .social-agenda-category-card:hover,
+.social-page .social-calendar-day:hover {
+  border-color: #93c5fd;
+}
+.social-page .social-project-info strong,
+.social-page .social-section-title h2,
+.social-page .social-section-title h3,
+.social-page .social-panel-heading h3 { color: var(--text-strong, #172033); }
+.social-page .social-project-info small,
+.social-page .social-section-title p,
+.social-page .social-panel-heading p { color: var(--muted, #64748b); }
+.social-page .social-modal {
+  border-color: var(--border, #e2e8f0);
+  background: var(--surface, #fff);
+  color: var(--text, #334155);
+}
+.social-page .workspace-primary { background: var(--blue, #2563eb); }
+.social-page .workspace-primary:hover { background: var(--blue-600, #1d4ed8); }
+@media (max-width: 700px) {
+  .social-page { gap: 14px; }
+  .social-page .social-hero { padding: 4px 0; }
+}
