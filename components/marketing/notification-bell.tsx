@@ -58,6 +58,7 @@ export function NotificationBell({ userId, onNavigate }: { userId: number; onNav
     if (type.includes('whatsapp')) return 'whatsapp'
     if (type.includes('email') || type.includes('campaign')) return 'email'
     if (type.includes('sms')) return 'sms'
+    if (type.includes('social')) return 'social-media'
     if (type.includes('contact') || type.includes('list')) return 'listes'
     if (type.includes('scrap')) return 'scraping'
     if (type.includes('prospect')) return 'prospection'
