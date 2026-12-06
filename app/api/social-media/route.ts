@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
         [projectId,auth.user.id,title,description])
       const managers=await db.query(
         `SELECT u.id FROM user_profiles u JOIN roles r ON r.id=u.role_id
-         WHERE u.is_active=true AND (lower(trim(r.nom)) IN ('admin','administrateur','manager','gestionnaire'))`)
+         WHERE u.is_active=true AND (u.role_id=1 OR lower(trim(r.nom)) IN ('admin','administrateur','manager','gestionnaire'))`)
       for (const row of managers.rows) {
         await db.query('INSERT INTO notifications(user_id,type,title,body) VALUES($1,$2,$3,$4)',
           [row.id,'social_issue','Nouveau problème signalé',title])
