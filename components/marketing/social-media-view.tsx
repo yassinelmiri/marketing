@@ -10,7 +10,8 @@ type Issue={id:number;project_id:number;title:string;description:string;status:s
 type Report={id:number;project_id:number|null;user_id:number;report_date:string;completed_text:string;incomplete_text:string;difficulties:string;post_views:number;post_shares:number;followers:number;visitors:number;prenom:string;nom:string;project_name:string|null}
 type MetricKey='post_views'|'post_shares'|'followers'|'visitors'
 type DailyMetricPoint={date:string}&Record<MetricKey,number>
-type AgendaTask={id:number;project_id:number;user_id:number;task_date:string;title:string;description:string;content_type:string;status:string;prenom?:string;nom?:string;project_name?:string}\ntype Payload={projects:Project[];members:Member[];tasks:AgendaTask[];issues:Issue[];reports:Report[];evaluations:any[]}
+type AgendaTask={id:number;project_id:number;user_id:number;task_date:string;title:string;description:string;content_type:string;status:string;prenom?:string;nom?:string;project_name?:string}
+type Payload={projects:Project[];members:Member[];tasks:AgendaTask[];issues:Issue[];reports:Report[];evaluations:any[]}
 const platformNames:Record<string,string>={facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',linkedin:'LinkedIn',x:'X'}
 const platformIcons:Record<string,any>={facebook:Share2,instagram:Share2,tiktok:Music2,linkedin:Share2,x:Share2}
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Casablanca'})
@@ -29,8 +30,10 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
  const [issueTitle,setIssueTitle]=useState(''),[issueDescription,setIssueDescription]=useState('')
  const [evaluationAnswers,setEvaluationAnswers]=useState({objectifs:'',points_forts:'',amelioration:''}),[evaluationPeriod,setEvaluationPeriod]=useState<'weekly'|'monthly'>('weekly')
  const [tab,setTab]=useState<'agenda'|'reports'|'issues'|'evaluation'>('agenda')
- const [activePopup,setActivePopup]=useState<'reports'|'issues'|'evaluation'|null>(null)\n const [selectedAgendaTask,setSelectedAgendaTask]=useState<AgendaTask|null>(null)
- const start=weekStart(selectedDate),end=addDays(start,6)\n const weekDays=Array.from({length:7},(_,index)=>addDays(start,index))
+ const [activePopup,setActivePopup]=useState<'reports'|'issues'|'evaluation'|null>(null)
+ const [selectedAgendaTask,setSelectedAgendaTask]=useState<AgendaTask|null>(null)
+ const start=weekStart(selectedDate),end=addDays(start,6)
+ const weekDays=Array.from({length:7},(_,index)=>addDays(start,index))
  async function load(){
   setLoading(true);setError('')
   try{const r=await fetch('/api/social-media?from='+start+'&to='+end,{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Chargement impossible.');setData(d);if(!selectedProject&&d.projects[0])setSelectedProject(Number(d.projects[0].id))}
@@ -40,7 +43,8 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
  const visibleProjects=selectedMemberId===null?data.projects:data.projects.filter(p=>p.members.some(m=>String(m.id)===String(selectedMemberId)))
  const project=visibleProjects.find(p=>Number(p.id)===Number(selectedProject))??visibleProjects[0]??null
  const assignedMembers=project?.members??[]
- const projectReports=data.reports.filter(r=>Number(r.project_id)===Number(project?.id))\n const projectTasks=data.tasks.filter(task=>Number(task.project_id)===Number(project?.id)&&(!isAdmin?Number(task.user_id)===userId:true))
+ const projectReports=data.reports.filter(r=>Number(r.project_id)===Number(project?.id))
+ const projectTasks=data.tasks.filter(task=>Number(task.project_id)===Number(project?.id)&&(!isAdmin?Number(task.user_id)===userId:true))
  const projectIssues=data.issues.filter(i=>Number(i.project_id)===Number(project?.id))
  const projectEvaluations=data.evaluations.filter((e:any)=>assignedMembers.some(m=>Number(m.id)===Number(e.user_id)) || Number(e.user_id)===userId)
  const metricSeries=[{key:'post_views',label:'Vues'},{key:'post_shares',label:'Partages'},{key:'followers',label:'Abonnés'},{key:'visitors',label:'Visiteurs'}] as const
