@@ -147,3 +147,26 @@
 .social-page .social-member-daily-report .social-report-state.is-sent{border-color:#abefc6}
 .social-page .social-member-daily-report .social-report-state.is-pending{border-color:#fedf89}
 @media(max-width:700px){.social-page .social-member-daily-report{padding:15px}.social-page .social-member-daily-report>.social-panel-heading{flex-direction:column}.social-page .social-member-daily-report .social-report-form{grid-template-columns:1fr}.social-page .social-member-daily-report .social-report-form>label{grid-column:1/-1!important}.social-page .social-member-daily-report .social-metric-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}.social-page .social-member-daily-report .social-report-form>button{width:100%;justify-self:stretch}}
+
+/* Social Media Management: agenda et formulaires en fenêtres modales */
+.social-page .social-agenda-member-content{display:grid;gap:18px;margin-top:18px}
+.social-page .social-agenda-feed-section{padding:18px;border:1px solid var(--border,#e5e7eb);border-radius:13px;background:var(--surface,#fff)}
+.social-page .social-agenda-feed-section .social-section-title{margin-bottom:12px}
+.social-page .social-agenda-feed-section .social-muted{margin:0;padding:8px 0}
+.social-page .social-modal-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.52);backdrop-filter:blur(3px)}
+.social-page .social-modal{width:min(720px,100%);max-height:min(88vh,900px);overflow:auto;padding:24px;border:1px solid var(--border,#e5e7eb);border-radius:18px;background:var(--surface,#fff);box-shadow:0 24px 70px rgba(15,23,42,.24);animation:social-modal-in .18s ease-out}
+.social-page .social-modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:20px;padding-bottom:17px;border-bottom:1px solid var(--border,#e5e7eb)}
+.social-page .social-modal-header h2{margin:5px 0;font-size:21px;letter-spacing:-.025em;color:var(--text-strong,#202938)}
+.social-page .social-modal-header p{margin:0;color:var(--muted,#667085);font-size:12px}
+.social-page .social-modal-close{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid var(--border,#e5e7eb);border-radius:9px;background:var(--surface,#fff);color:var(--muted,#667085);cursor:pointer}
+.social-page .social-modal-close:hover{background:var(--surface-2,#f8fafc);color:var(--text-strong,#202938)}
+.social-page .social-modal-form{display:grid;gap:15px}
+.social-page .social-modal-form .social-report-form{display:grid;grid-template-columns:1fr;gap:13px}
+.social-page .social-modal-form .social-report-form label{grid-column:1/-1}
+.social-page .social-modal-form .social-report-form textarea,.social-page .social-modal-form .social-issue-form textarea{min-height:88px}
+.social-page .social-modal-form .social-metric-inputs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.social-page .social-modal-actions{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:9px;padding-top:5px}
+.social-page .social-modal-actions .workspace-primary{min-width:160px}
+@keyframes social-modal-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:700px){.social-page .social-modal-backdrop{align-items:flex-end;padding:8px}.social-page .social-modal{max-height:92vh;padding:17px;border-radius:17px 17px 12px 12px}.social-page .social-modal-form .social-metric-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}.social-page .social-modal-actions{flex-direction:column-reverse;align-items:stretch}.social-page .social-modal-actions button{width:100%}}
+@media(prefers-reduced-motion:reduce){.social-page .social-modal{animation:none}}
