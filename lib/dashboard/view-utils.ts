@@ -4,6 +4,7 @@ export type DashboardModuleStats = {
   email: { campaigns: number; sent: number; failed: number; opened: number; clicked: number; running: number; todaySent: number; yesterdaySent: number; loaded: boolean }
   whatsapp: { campaigns: number; recipients: number; sent: number; failed: number; running: number; todaySent: number; yesterdaySent: number; loaded: boolean }
   tasks: { total: number; open: number; done: number; late: number; loaded: boolean }
+  sms: { sent: number; pending: number; failed: number; total: number; loaded: boolean }
 }
 
 type NumericValue = number | string | null | undefined
@@ -24,6 +25,7 @@ export function createEmptyDashboardModuleStats(): DashboardModuleStats {
     email: { campaigns: 0, sent: 0, failed: 0, opened: 0, clicked: 0, running: 0, todaySent: 0, yesterdaySent: 0, loaded: false },
     whatsapp: { campaigns: 0, recipients: 0, sent: 0, failed: 0, running: 0, todaySent: 0, yesterdaySent: 0, loaded: false },
     tasks: { total: 0, open: 0, done: 0, late: 0, loaded: false },
+    sms: { sent: 0, pending: 0, failed: 0, total: 0, loaded: false },
   }
 }
 
@@ -31,6 +33,7 @@ export function buildDashboardModuleStats(data: {
   email: { campaigns?: ApiRecord[]; daily_stats?: { today_sent?: number; yesterday_sent?: number } } | null
   whatsapp: { campaigns?: ApiRecord[]; daily_stats?: { today_sent?: number; yesterday_sent?: number } } | null
   tasks: { tasks?: ApiRecord[] } | null
+  sms: { sent?: NumericValue; pending?: NumericValue; failed?: NumericValue } | null
 }, now = Date.now()): DashboardModuleStats {
   const emailCampaigns = data.email?.campaigns ?? []
   const whatsappCampaigns = data.whatsapp?.campaigns ?? []
@@ -86,6 +89,13 @@ export function buildDashboardModuleStats(data: {
       total: tasks.length,
       ...taskStats,
       loaded: Boolean(data.tasks),
+    },
+    sms: {
+      sent: Number(data.sms?.sent ?? 0),
+      pending: Number(data.sms?.pending ?? 0),
+      failed: Number(data.sms?.failed ?? 0),
+      total: Number(data.sms?.sent ?? 0) + Number(data.sms?.pending ?? 0) + Number(data.sms?.failed ?? 0),
+      loaded: Boolean(data.sms),
     },
   }
 }
