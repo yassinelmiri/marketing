@@ -30,6 +30,8 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
   const [individualMessage, setIndividualMessage] = useState('')
   const [listId, setListId] = useState('')
   const [listMessage, setListMessage] = useState('')
+  const [sending, setSending] = useState(false)
+  const [stats, setStats] = useState({ sent: 0, pending: 0, failed: 0 })
 
   async function testConnection() {
     setChecking(true)
@@ -53,12 +55,71 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
     }
   }
 
+  async function refreshStats() {
+    try {
+      const r = await fetch('/api/sms/stats', { cache: 'no-store' })
+      if (!r.ok) return
+      const data = await r.json()
+      setStats({
+        sent: Number(data.sent ?? 0),
+        pending: Number(data.pending ?? 0),
+        failed: Number(data.failed ?? 0),
+      })
+    } catch { /* ignore */ }
+  }
 
+  async function sendIndividual() {
+    if (!individualPhone.trim() || !individualMessage.trim()) {
+      toast.error('Formulaire incomplet', 'Renseigne le numéro et le message.')
+      return
+    }
+    setSending(true)
+    try {
+      const r = await fetch('/api/sms/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: individualPhone.trim(), body: individualMessage.trim() }),
+      })
+      const data = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(data.error || 'Envoi impossible.')
+      toast.success('SMS en file d’attente', 'Le téléphone Android le prendra dans quelques secondes.')
+      setIndividualMessage('')
+      void refreshStats()
+    } catch (e) {
+      toast.error('Envoi impossible', e instanceof Error ? e.message : 'Erreur inconnue.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function sendList() {
+    if (!listId || !listMessage.trim()) {
+      toast.error('Formulaire incomplet', 'Sélectionne une liste et rédige le message.')
+      return
+    }
+    setSending(true)
+    try {
+      const r = await fetch('/api/sms/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listId: Number(listId), body: listMessage.trim() }),
+      })
+      const data = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(data.error || 'Envoi impossible.')
+      toast.success('Campagne créée', `${data.total ?? 0} messages en file d’attente.`)
+      setListMessage('')
+      void refreshStats()
+    } catch (e) {
+      toast.error('Envoi impossible', e instanceof Error ? e.message : 'Erreur inconnue.')
+    } finally {
+      setSending(false)
+    }
+  }
 
   const tiles = [
-    { label: 'SMS envoyés', value: 0 },
-    { label: 'En attente', value: 0 },
-    { label: 'Échecs', value: 0 },
+    { label: 'SMS envoyés', value: stats.sent },
+    { label: 'En attente', value: stats.pending },
+    { label: 'Échecs', value: stats.failed },
     { label: 'Téléphone connecté', value: connection?.connected ? 1 : 0 },
   ]
 
@@ -112,7 +173,7 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
 
       <div className="workspace-panel">
         <div className="workspace-panel-header"><h2><MessageSquare aria-hidden="true" /> Envoi individuel</h2></div>
-        <p className="workspace-muted">Prépare ton message ici. L’envoi SMS est désactivé dans cette version.</p>
+        <p className="workspace-muted">Le message sera ajouté à la file, puis envoyé par le téléphone.</p>
         <div className="form-grid">
           <label>
             <span>Numéro du destinataire</span>
@@ -140,15 +201,15 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
           </label>
         </div>
         <div className="workspace-import-actions" style={{ marginTop: 14 }}>
-          <button type="button" className="workspace-primary" disabled aria-disabled="true" title="Envoi désactivé">
-            Envoi désactivé
+          <button type="button" className="workspace-primary" onClick={() => void sendIndividual()} disabled={sending}>
+            {sending ? 'Envoi…' : 'Envoyer'}
           </button>
         </div>
       </div>
 
       <div className="workspace-panel">
         <div className="workspace-panel-header"><h2><Users aria-hidden="true" /> Envoi par liste</h2></div>
-        <p className="workspace-muted">Prépare un message pour une liste. L’envoi SMS est désactivé dans cette version.</p>
+        <p className="workspace-muted">Chaque contact recevra le message via le téléphone Android.</p>
         <div className="form-grid">
           <label>
             <span>Liste de contacts</span>
@@ -177,8 +238,8 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
           </label>
         </div>
         <div className="workspace-import-actions" style={{ marginTop: 14 }}>
-          <button type="button" className="workspace-primary" disabled aria-disabled="true" title="Envoi désactivé">
-            Envoi désactivé
+          <button type="button" className="workspace-primary" onClick={() => void sendList()} disabled={sending}>
+            {sending ? 'Envoi…' : 'Créer la campagne'}
           </button>
         </div>
       </div>
