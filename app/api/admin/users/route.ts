@@ -16,6 +16,7 @@ const MODULE_PERMISSION_CODES = [
   'email.access',
   'sms.access',
   'listes.read',
+  'social-media.access',
 ] as const
 
 function text(value: unknown, max: number) {
