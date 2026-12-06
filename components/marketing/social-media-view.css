@@ -702,3 +702,15 @@
   .social-page .social-project-grid{grid-template-columns:1fr}
   .social-page .social-calendar-grid{grid-template-columns:1fr 1fr}
 }
+
+
+/* Fond général de la page — même toile gris très clair que le Tableau de bord.
+   Les cartes et panneaux restent blancs pour conserver la hiérarchie visuelle. */
+.workspace-root .workspace-main:has(.social-page),
+.workspace-root .workspace-content:has(.social-page){
+  background:#f8fafc!important;
+}
+.workspace-root .social-page{
+  background:#f8fafc!important;
+  color:#1f2937;
+}
