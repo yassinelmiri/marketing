@@ -68,3 +68,21 @@
 .social-member-filter{gap:8px}
 .social-member-filter button{min-height:42px}
 @media(max-width:700px){.social-admin-tools{padding:12px}.social-member-filter button{flex:1 1 100%}}
+
+
+/* Neutraliser les anciens fonds mauves et unifier les surfaces sur le thème SMS */
+.social-page{--social-ink:var(--text-strong,#202938);--social-muted:var(--muted,#667085);--social-line:var(--border,#e5e7eb);--social-surface:var(--surface,#fff);--social-soft:var(--surface-2,#f8fafc)}
+.social-page :is(.social-hero,.social-admin-tools,.social-project-area,.social-project-head,.social-panel,.social-performance,.social-create,.social-project-card,.social-day-card,.social-report-card,.social-issue-card,.social-evaluation-period,.social-empty,.social-loading){background:var(--surface,#fff)!important}
+.social-page :is(.social-hero,.social-admin-tools,.social-project-area,.social-project-head,.social-panel,.social-performance,.social-create,.social-project-card,.social-day-card,.social-report-card,.social-issue-card,.social-evaluation-period,.social-empty,.social-loading){border-color:var(--border,#e5e7eb)}
+.social-page .social-hero:after{display:none}
+.social-page :is(.social-count,.social-avatar,.social-project-mark,.social-empty-icon,.social-stat-icon,.social-day-head small,.social-task-type,.social-platform-picker label.selected,.social-add-task,.social-tabs){background:var(--blue-50,#eff6ff)!important;color:var(--blue-600,#1d4ed8)}
+.social-page :is(.social-project-card.is-active,.social-day-card.is-today){background:var(--blue-50,#eff6ff)!important;border-color:var(--blue,#2563eb)}
+.social-page .social-account-row{background:var(--surface-2,#f8fafc)!important}
+.social-page .social-tabs button.is-active{background:var(--surface,#fff)!important;color:var(--blue-600,#1d4ed8)}
+.social-page .social-progress-cell i{background:var(--blue,#2563eb)}
+.social-page .social-project-edit-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px}
+.social-page .social-project-edit-toolbar>span{font-size:12px;font-weight:700;color:var(--text-strong,#202938)}
+.social-page .social-edit-project{margin:12px 0;padding:20px}
+.social-page .social-cancel-edit{border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:8px 12px;background:var(--surface,#fff);color:var(--text,#344054);cursor:pointer}
+.social-page .social-platform-picker label{background:var(--surface,#fff)}
+.social-page .social-platform-picker label.selected{background:var(--blue-50,#eff6ff)}
