@@ -133,13 +133,13 @@
   }
 }
 
-/* Envoi e-mail — same centered workspace rhythm and green visual accents. */
+/* Envoi e-mail — match the orange/graphite WhatsApp and SMS visual system. */
 .workspace-root .email-sender-page {
-  --ui-accent: #087443;
-  --ui-accent-strong: #16a05d;
-  --ui-accent-soft: rgba(22,160,93,.14);
-  --ui-accent-border: rgba(22,160,93,.32);
-  --ui-focus: rgba(22,160,93,.22);
+  --ui-accent: #E85B2A;
+  --ui-accent-strong: #F07843;
+  --ui-accent-soft: rgba(232,91,42,.13);
+  --ui-accent-border: rgba(232,91,42,.30);
+  --ui-focus: rgba(232,91,42,.22);
   gap: 22px !important;
   width: 100%;
   max-width: 1540px;
@@ -154,43 +154,31 @@
   box-sizing: border-box;
 }
 .workspace-root .email-sender-page .email-suite-heading {
-  border-color: rgba(22,160,93,.28);
-  background:
-    radial-gradient(ellipse at 92% 0%, rgba(22,160,93,.19), transparent 38%),
-    linear-gradient(120deg, rgba(8,116,67,.18), rgba(255,255,255,.025));
+  border-color: var(--ui-border);
+  background: linear-gradient(120deg, rgba(232,91,42,.12), rgba(255,255,255,.025));
 }
-.workspace-root .email-sender-page .email-suite-eyebrow,
-.workspace-root .email-sender-page .email-panel-header h2 svg,
-.workspace-root .email-sender-page .email-stat-open-hint {
-  color: #4ade80 !important;
+.workspace-root .email-sender-page .email-suite-eyebrow {
+  color: var(--ui-accent-strong) !important;
 }
 .workspace-root .email-sender-page .email-suite-tabs button.active,
 .workspace-root .email-sender-page .email-suite-tabs button[aria-selected="true"] {
-  color: #86efac !important;
-  background: rgba(22,160,93,.15) !important;
-  border-color: rgba(22,160,93,.34) !important;
+  color: var(--ui-accent-strong) !important;
+  background: var(--ui-accent-soft) !important;
+  border-color: var(--ui-accent-border) !important;
 }
 .workspace-root .email-sender-page .workspace-primary,
 .workspace-root .email-sender-page .email-primary-button {
   color: #fff !important;
-  background: linear-gradient(135deg, #087443, #16a05d) !important;
-  border-color: rgba(22,160,93,.45) !important;
-  box-shadow: 0 7px 20px rgba(8,116,67,.2) !important;
-}
-.workspace-root .email-sender-page .workspace-primary:hover:not(:disabled),
-.workspace-root .email-sender-page .email-primary-button:hover:not(:disabled) {
-  background: linear-gradient(135deg, #066338, #12864e) !important;
+  background: linear-gradient(135deg, var(--ui-accent-strong), #D94D20) !important;
+  border-color: rgba(255,255,255,.12) !important;
+  box-shadow: 0 7px 20px rgba(232,91,42,.14) !important;
 }
 .workspace-root .email-sender-page :is(input,select,textarea):focus {
-  border-color: #16a05d !important;
-  box-shadow: 0 0 0 3px rgba(22,160,93,.2) !important;
+  border-color: var(--ui-accent) !important;
+  box-shadow: 0 0 0 3px var(--ui-focus) !important;
 }
 .workspace-root .email-sender-page .email-table tbody tr:hover {
-  background: rgba(22,160,93,.055) !important;
-}
-.workspace-root .email-sender-page .email-suite-live-dot {
-  background: #22c55e !important;
-  box-shadow: 0 0 12px rgba(34,197,94,.35) !important;
+  background: rgba(232,91,42,.045) !important;
 }
 @media (max-width: 560px) {
   .workspace-root .email-sender-page {
