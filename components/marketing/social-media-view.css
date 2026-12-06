@@ -227,3 +227,38 @@
  .social-page .social-modal-form .social-metric-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){.social-page .social-modal{animation:none}}
+
+/* Orange brand correction + consistent modal fields + weekly agenda cards */
+.social-page{--social-accent:#f97316;--social-orange:#f97316;--social-orange-dark:#ea580c}
+.social-page .social-eyebrow,.social-page .social-kicker{color:#f97316!important}
+.social-page .workspace-primary{background:#f97316!important;border-color:#f97316!important;color:#fff!important}
+.social-page .workspace-primary:hover{background:#ea580c!important;border-color:#ea580c!important}
+.social-page :is(.social-count,.social-avatar,.social-project-mark,.social-empty-icon,.social-stat-icon,.social-day-head small,.social-task-type,.social-platform-picker label.selected){background:#fff1e8!important;color:#c2410c!important}
+.social-page .social-project-card.is-active,.social-page .social-day-card.is-today,.social-page .social-calendar-day.is-selected{border-color:#f97316!important;background:#fff7ed!important}
+.social-page .social-tabs button.is-active{color:#c2410c!important;box-shadow:inset 0 -2px #f97316!important}
+.social-page .social-progress-cell i,.social-page .social-chart-bar-wrap i{background:#f97316!important}
+.social-page .social-modal-form,.social-page .social-modal-form .social-report-form,.social-page .social-issue-form{width:100%;min-width:0;box-sizing:border-box}
+.social-page .social-modal-form label{display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-width:0;box-sizing:border-box}
+.social-page .social-modal-form :is(input,select,textarea){display:block;width:100%!important;max-width:100%;min-width:0!important;box-sizing:border-box}
+.social-page .social-modal-form .social-metric-inputs{width:100%;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.social-page .social-modal-form .social-metric-inputs label{width:100%;min-width:0}
+.social-page .social-modal-form .social-metric-inputs input{width:100%!important;min-width:0!important;box-sizing:border-box}
+.social-page .social-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;margin:18px 0}
+.social-page .social-calendar-day{display:flex;flex-direction:column;align-items:stretch;gap:9px;min-width:0;min-height:128px;padding:11px;border:1px solid var(--border,#e5e7eb);border-radius:11px;background:var(--surface,#fff);text-align:left;color:var(--text,#344054);cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.social-page .social-calendar-day:hover{border-color:#f97316;transform:translateY(-1px)}
+.social-page .social-calendar-date{font-size:11px;font-weight:750;text-transform:capitalize;color:var(--text-strong,#202938)}
+.social-page .social-calendar-day>strong{font-size:11px;color:#c2410c}
+.social-page .social-calendar-mini-list{display:grid;gap:5px;min-width:0}
+.social-page .social-calendar-mini-list>span{display:block;overflow:hidden;padding:5px 6px;border-left:3px solid #f97316;border-radius:5px;background:#fff7ed;color:#7c2d12;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.social-page .social-calendar-mini-list small{font-size:10px;color:var(--muted,#667085)}
+.social-page .social-calendar-selected-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin:8px 0 18px}
+.social-page .social-calendar-selected-list h4{grid-column:1/-1;margin:0 0 3px;color:var(--text-strong,#202938);font-size:13px}
+.social-page .social-calendar-task-card{display:grid;justify-items:start;gap:7px;min-width:0;padding:12px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--surface,#fff);text-align:left;cursor:pointer}
+.social-page .social-calendar-task-card:hover{border-color:#f97316;background:#fffaf5}
+.social-page .social-calendar-task-card strong{font-size:12px;color:var(--text-strong,#202938)}
+.social-page .social-calendar-task-card small{font-size:11px;color:var(--muted,#667085)}
+.social-page .social-task-detail-body{display:grid;gap:12px;padding:20px 24px;color:var(--text,#344054);font-size:13px}
+.social-page .social-task-detail-body p{margin:0;line-height:1.6}
+.social-page .social-task-detail-body>div{padding:12px;border:1px solid var(--border,#e5e7eb);border-radius:9px;background:var(--surface-2,#f8fafc)}
+@media(max-width:900px){.social-page .social-calendar-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.social-page .social-calendar-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.social-page .social-modal-form .social-metric-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}}
