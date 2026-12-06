@@ -143,12 +143,15 @@ export async function POST(request: NextRequest) {
       if (projectId!==null&&!await canAccessProject(projectId,auth.user.id,auth.manager)) return fail('Accès au projet refusé.',403)
       if (auth.manager && body.user_id && Number(body.user_id)!==auth.user.id) return fail('Un rapport doit être soumis par son auteur.',403)
       const result=await db.query(
-        `INSERT INTO social_daily_reports(user_id,project_id,report_date,completed_text,incomplete_text,difficulties)
-         VALUES($1,$2,$3,$4,$5,$6)
+        `INSERT INTO social_daily_reports(user_id,project_id,report_date,completed_text,incomplete_text,difficulties,post_views,post_shares,followers,visitors)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
          ON CONFLICT(user_id,project_id,report_date) DO UPDATE SET completed_text=EXCLUDED.completed_text,
-          incomplete_text=EXCLUDED.incomplete_text,difficulties=EXCLUDED.difficulties,updated_at=now()
+          incomplete_text=EXCLUDED.incomplete_text,difficulties=EXCLUDED.difficulties,post_views=EXCLUDED.post_views,
+          post_shares=EXCLUDED.post_shares,followers=EXCLUDED.followers,visitors=EXCLUDED.visitors,updated_at=now()
          RETURNING *`,
-        [auth.user.id,projectId,date,clean(body.completed_text,5000),clean(body.incomplete_text,5000),clean(body.difficulties,5000)])
+        [auth.user.id,projectId,date,clean(body.completed_text,5000),clean(body.incomplete_text,5000),clean(body.difficulties,5000),
+         Math.max(0,Math.floor(Number(body.post_views)||0)),Math.max(0,Math.floor(Number(body.post_shares)||0)),
+         Math.max(0,Math.floor(Number(body.followers)||0)),Math.max(0,Math.floor(Number(body.visitors)||0))])
       return NextResponse.json({report:result.rows[0]},{status:201})
     }
 
@@ -196,7 +199,7 @@ export async function PATCH(request: NextRequest) {
   let body:Record<string,unknown>
   try { body=await request.json() } catch { return fail('Requête invalide.') }
   const id=Number(body.id)
-  if (!Number.isSafeInteger(id)||id<=0) return fail('Identifiant invalide.')
+  if (body.action!=='update_project'&&(!Number.isSafeInteger(id)||id<=0)) return fail('Identifiant invalide.')
   try {
     if (body.action==='update_project') {
       const projectId=Number(body.project_id)
