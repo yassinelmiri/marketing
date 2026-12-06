@@ -68,7 +68,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
  const evaluationStart=evaluationPeriod==='weekly'?start:selectedDate.slice(0,7)+'-01'
  const evaluationEnd=evaluationPeriod==='weekly'?end:new Date(Number(selectedDate.slice(0,4)),Number(selectedDate.slice(5,7)),0).toLocaleDateString('en-CA')
  async function submitEvaluation(){const result=await post({action:'evaluation',period_type:evaluationPeriod,period_start:evaluationStart,period_end:evaluationEnd,answers:evaluationAnswers});if(result)setEvaluationAnswers({objectifs:'',points_forts:'',amelioration:''})}
- return <section className="workspace-section social-page">
+ return <section className="workspace-section social-page" aria-label="Gestion des réseaux sociaux">
   <header className="social-hero">
    <div className="social-hero-copy">
     <span className="social-eyebrow">ESPACE DE PILOTAGE · RÉSEAUX SOCIAUX</span>
