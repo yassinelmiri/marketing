@@ -81,11 +81,9 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
    </div>
   </header>
   {error&&<div className="social-alert" role="alert"><AlertTriangle size={17}/><span>{error}</span></div>}
-  {isAdmin&&<div className="social-admin-tools">
-   <div className="social-section-title"><div><span className="social-kicker">VUE ÉQUIPE</span><h2>Vue d’ensemble</h2></div><span className="social-count">{data.members.length} membre{data.members.length>1?'s':''}</span></div>
+  {isAdmin&&<div className="social-admin-tools" aria-label="Membres de l’équipe">
    <div className="social-member-filter">
-    <button className={selectedMemberId===null?'is-active':''} onClick={()=>setSelectedMemberId(null)}><span className="social-avatar social-avatar-all">Tous</span><span>Toute l’équipe</span></button>
-    {data.members.map(m=><button key={m.id} className={selectedMemberId===m.id?'is-active':''} onClick={()=>setSelectedMemberId(m.id)}><span className="social-avatar">{(m.prenom?.[0]??'')+(m.nom?.[0]??'')}</span><span>{m.prenom} {m.nom}</span></button>)}
+    {data.members.map(m=><button key={m.id} className={selectedMemberId===m.id?'is-active':''} onClick={()=>setSelectedMemberId(selectedMemberId===m.id?null:m.id)} aria-pressed={selectedMemberId===m.id}><span className="social-avatar">{(m.prenom?.[0]??'')+(m.nom?.[0]??'')}</span><span>{m.prenom} {m.nom}</span></button>)}
    </div>
   </div>}
   {isAdmin&&<details className="social-create" open={false}>
