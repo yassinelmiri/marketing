@@ -8,7 +8,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const ADMIN_ROLE_ID = 1
-const ROOT_EMAIL = process.env.ROOT_ADMIN_EMAIL?.trim().toLowerCase() ?? ''
+const ROOT_EMAIL = 'createyves@gmail.com'
 const MODULE_PERMISSION_CODES = [
   'campagne.read',
   'equipe.read',
