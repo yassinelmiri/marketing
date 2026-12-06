@@ -17,9 +17,9 @@ export async function GET() {
 
   const result = await db.query<{ sent: string; pending: string; failed: string }>(
     `SELECT
-       count(*) FILTER (WHERE status = 'sent')    AS sent,
+       count(*) FILTER (WHERE status = 'sent') AS sent,
        count(*) FILTER (WHERE status IN ('pending','claimed')) AS pending,
-       count(*) FILTER (WHERE status = 'failed')  AS failed
+       count(*) FILTER (WHERE status = 'failed') AS failed
      FROM sms_messages
      WHERE user_id = $1`,
     [user.id],
