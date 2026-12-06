@@ -63,7 +63,9 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
  }
  async function submitReport(){if(!project)return;const result=await post({action:'daily_report',project_id:project.id,report_date:selectedDate,completed_text:reportDone,incomplete_text:reportMissed,difficulties:reportDifficulty});if(result){setReportDone('');setReportMissed('');setReportDifficulty('')}}
  async function submitIssue(){if(!project)return;const result=await post({action:'create_issue',project_id:project.id,title:issueTitle,description:issueDescription});if(result){setIssueTitle('');setIssueDescription('');setTab('issues')}}
- const evaluationStart=evaluationPeriod==='weekly'?start:selectedDate.slice(0,7)+'-01'\n const evaluationEnd=evaluationPeriod==='weekly'?end:new Date(Number(selectedDate.slice(0,4)),Number(selectedDate.slice(5,7)),0).toLocaleDateString('en-CA')\n async function submitEvaluation(){const result=await post({action:'evaluation',period_type:evaluationPeriod,period_start:evaluationStart,period_end:evaluationEnd,answers:evaluationAnswers});if(result)setEvaluationAnswers({objectifs:'',points_forts:'',amelioration:''})}
+ const evaluationStart=evaluationPeriod==='weekly'?start:selectedDate.slice(0,7)+'-01'
+ const evaluationEnd=evaluationPeriod==='weekly'?end:new Date(Number(selectedDate.slice(0,4)),Number(selectedDate.slice(5,7)),0).toLocaleDateString('en-CA')
+ async function submitEvaluation(){const result=await post({action:'evaluation',period_type:evaluationPeriod,period_start:evaluationStart,period_end:evaluationEnd,answers:evaluationAnswers});if(result)setEvaluationAnswers({objectifs:'',points_forts:'',amelioration:''})}
  return <section className="workspace-section">
   <div className="taskz-heading"><div><span className="settings-eyebrow">CONTENU · ÉQUIPE · PERFORMANCE</span><h2>Social Media Management</h2><p>Organisez les publications, les agendas et le suivi de chaque projet.</p></div><div className="taskz-actions"><span className="taskz-status taskz-status-done">{isAdmin?'Administration':'Espace membre'}</span></div></div>
   {error&&<div className="taskz-error">{error}</div>}
