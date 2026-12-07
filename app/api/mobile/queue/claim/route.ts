@@ -13,8 +13,7 @@ export async function POST(request: NextRequest) {
     `WITH candidate AS (
        SELECT id
          FROM sms_messages
-        WHERE user_id = $1
-          AND (
+        WHERE (
             status = 'pending'
             OR (status = 'claimed' AND claimed_at < now() - interval '2 minutes')
           )
