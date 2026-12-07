@@ -37,10 +37,10 @@ export async function POST(request: NextRequest, context: Context) {
               error_message = CASE WHEN $1 = 'failed' THEN $2 ELSE NULL END,
               updated_at = now()
         WHERE id = $3
-          AND device_id = $5
+          AND device_id = $4
           AND status = 'claimed'
         RETURNING campaign_id`,
-      [status, errorMessage, id, auth.device.user_id, auth.device.id],
+      [status, errorMessage, id, auth.device.id],
     )
 
     if (!updated.rowCount) {
