@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { getCurrentUser, hasPermission } from '@/lib/auth'
-import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
+import { getCurrentUser } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
 
 export const runtime = 'nodejs'
@@ -14,11 +13,6 @@ export async function POST(request: NextRequest) {
 
   const user = await getCurrentUser()
   if (!user) return bad('Connexion requise.', 401)
-  const full = await hasFullWorkspaceAccess(user.role_id)
-  if (!full && !(await hasPermission(user, 'sms.access'))) {
-    return bad('Accès SMS refusé.', 403)
-  }
-
   let body: Record<string, unknown>
   try { body = await request.json() } catch { return bad('Requête invalide.') }
 
