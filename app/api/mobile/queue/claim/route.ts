@@ -23,13 +23,13 @@ export async function POST(request: NextRequest) {
      )
      UPDATE sms_messages AS message
         SET status = 'claimed',
-            device_id = $2,
+            device_id = $1,
             claimed_at = now(),
             updated_at = now()
        FROM candidate
       WHERE message.id = candidate.id
       RETURNING message.id, message.to_number, message.body, message.campaign_id`,
-    [auth.device.user_id, auth.device.id],
+    [auth.device.id],
   )
 
   const message = result.rows[0] ?? null
