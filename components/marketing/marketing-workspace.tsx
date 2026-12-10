@@ -12,6 +12,7 @@ import { AdminUsersView } from './admin-users-view'
 import { WhatsAppBotView } from './whatsapp-bot-view'
 import { EmailSenderView } from './email-sender-view'
 import { SmsSenderView } from './sms-sender-view'
+import { SocialMediaView } from './social-media-view'
 import { SettingsView } from './settings-view'
 import { NotificationBell } from './notification-bell'
 import { TasksView } from './tasks-view'
@@ -688,6 +689,10 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
 
           {visitedViews.includes('email') && (
             <div hidden={activeView !== 'email'}><EmailSenderView listes={listes} contactListCounts={contactListCounts} isAdmin={isAdmin} userId={currentUser.id} /></div>
+          )}
+
+          {visitedViews.includes('social-media') && (
+            <div hidden={activeView !== 'social-media'}><SocialMediaView userId={currentUser.id} isAdmin={isAdmin} /></div>
           )}
 
           {visitedViews.includes('sms') && (
