@@ -9,7 +9,8 @@ type MetaToken = { access_token: string; expires_in?: number }
 type MetaPage = { id: string; name: string; access_token: string; link?: string; instagram_business_account?: { id: string; username?: string } }
 
 export async function GET(request: NextRequest) {
-  const origin = process.env.APP_URL || request.nextUrl.origin
+  const baseUrl = process.env.APP_URL || request.nextUrl.origin
+  const origin = new URL(baseUrl).origin
   const workspaceUrl = new URL('/workspace', origin)
   const error = request.nextUrl.searchParams.get('error_description') || request.nextUrl.searchParams.get('error')
   if (error) {
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
   try {
     const appId = process.env.META_APP_ID
     const appSecret = process.env.META_APP_SECRET
-    const redirectUri = process.env.META_REDIRECT_URI || `${origin}/api/social/meta/callback`
+    const redirectUri = process.env.META_REDIRECT_URI || new URL('/api/social/meta/callback', origin).toString()
     if (!appId || !appSecret) throw new Error('Configuration Meta manquante.')
     const tokenUrl = new URL(`https://graph.facebook.com/${metaGraphVersion()}/oauth/access_token`)
     tokenUrl.searchParams.set('client_id', appId)
