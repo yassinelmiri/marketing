@@ -1,6 +1,6 @@
 import {
   BarChart3, LayoutDashboard, Mail, MessageCircle, Settings, ShieldCheck, Smartphone,
-  Users, Globe, ListTodo, Search, Share2,
+  Users, Globe, ListTodo, Search,
 } from 'lucide-react'
 import type { ViewKey } from '@/lib/permissions'
 
@@ -19,7 +19,6 @@ export const NAV_ITEMS: NavigationItem[] = [
   { key: 'campagnes', label: 'Campagnes', icon: BarChart3, section: 'Campagnes' },
   { key: 'listes', label: 'Listes & contacts', icon: Users, section: 'Campagnes' },
   { key: 'scraping', label: 'Scraping', icon: Globe, section: 'Campagnes' },
-  { key: 'social-media', label: 'Social Media Management', icon: Share2, section: 'Réseaux sociaux' },
   { key: 'email', label: 'E-mail', icon: Mail, section: 'Communication' },
   { key: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, section: 'Communication' },
   { key: 'sms', label: 'SMS', icon: Smartphone, section: 'Communication' },
@@ -34,7 +33,6 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
   listes: { title: 'Listes & contacts', subtitle: 'Ajoutez des contacts, classez-les dans des listes et retrouvez facilement leurs informations.' },
   scraping: { title: 'Scraping', subtitle: 'Collectez, suivez et exportez des données publiques avec un traitement local asynchrone.' },
   tasks: { title: 'Gestion des tâches', subtitle: 'Créez des tâches, attribuez un responsable et suivez chaque étape jusqu’à la réalisation.' },
-  'social-media': { title: 'Social Media Management', subtitle: 'Pilotez les projets, les publications, les agendas et les performances de votre équipe.' },
   whatsapp: { title: 'Campagnes WhatsApp', subtitle: 'Importez vos contacts, préparez vos messages et suivez les envois manuels via WhatsApp Web.' },
   email: { title: 'Envoi e-mail', subtitle: 'Configurez vos expéditeurs, choisissez une liste et consultez l’historique des envois.' },
   sms: { title: 'Envoi SMS', subtitle: 'Gérez vos téléphones Android, les consentements, les modèles et les campagnes envoyées via carte SIM.' },
