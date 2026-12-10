@@ -48,3 +48,15 @@ export async function metaGraphGet<T = Record<string, unknown>>(path: string, ac
   }
   return data as T
 }
+
+export async function metaGraphPost<T = Record<string, unknown>>(path: string, accessToken: string, fields: Record<string, string>): Promise<T> {
+  const url = new URL(`https://graph.facebook.com/${metaGraphVersion()}/${path.replace(/^\//, '')}`)
+  const body = new URLSearchParams({ ...fields, access_token: accessToken })
+  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, cache: 'no-store' })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || (data as { error?: { message?: string } }).error) {
+    const message = (data as { error?: { message?: string } }).error?.message
+    throw new Error(message || `Meta Graph API a répondu HTTP ${response.status}.`)
+  }
+  return data as T
+}
