@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowUpRight, BarChart3, CalendarClock, CheckCircle2, CircleAlert, Facebook, Instagram, Linkedin, Plus, RefreshCw, ShieldCheck, Users, Video, X, Eye, MousePointerClick, Wallet, Megaphone } from 'lucide-react'
+import { Activity, ArrowUpRight, BarChart3, CalendarClock, CheckCircle2, CircleAlert, Camera, BriefcaseBusiness, Globe, Plus, RefreshCw, ShieldCheck, Users, Video, X, Eye, MousePointerClick, Wallet, Megaphone } from 'lucide-react'
 
 type Project = { id:number; name:string; description:string; color:string; is_active:boolean; member_count:number; connection_count:number }
 type Member = { project_id:number; user_id:number }
@@ -10,11 +10,11 @@ type User = { id:number; prenom:string; nom:string; email:string }
 type Insights = { totals:{impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}; errors:string[]; range:string; connectedAccounts:number; currency?:string|null }
 type AdCampaign = { id:string; name:string; objective:string; status:string; connectionId:number; accountName:string }
 
-const platformMeta:Record<string,{label:string;icon:typeof Facebook;color:string}> = {
-  facebook:{label:'Facebook Page',icon:Facebook,color:'#1877f2'},
-  instagram:{label:'Instagram',icon:Instagram,color:'#d9468f'},
+const platformMeta:Record<string,{label:string;icon:typeof Globe;color:string}> = {
+  facebook:{label:'Facebook Page',icon:Globe,color:'#1877f2'},
+  instagram:{label:'Instagram',icon:Camera,color:'#d9468f'},
   meta_ads:{label:'Meta Ads',icon:BarChart3,color:'#1877f2'},
-  linkedin:{label:'LinkedIn',icon:Linkedin,color:'#0a66c2'},
+  linkedin:{label:'LinkedIn',icon:BriefcaseBusiness,color:'#0a66c2'},
   tiktok:{label:'TikTok',icon:Video,color:'#111827'},
 }
 
@@ -172,7 +172,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
       {insights&&insights.connectedAccounts>0?<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,marginTop:16}}>
         {[{label:'Impressions',value:insights.totals.impressions,icon:Eye},{label:'Couverture',value:insights.totals.reach,icon:Users},{label:'Clics',value:insights.totals.clicks,icon:MousePointerClick},{label:'Dépenses',value:insights.totals.spend.toFixed(2)+' '+(insights.currency||''),icon:Wallet},{label:'CTR',value:insights.totals.ctr.toFixed(2)+'%',icon:Activity},{label:'CPC',value:insights.totals.cpc.toFixed(2),icon:BarChart3}].map(item=>{const Icon=item.icon;return <div key={item.label} style={{padding:14,border:'1px solid var(--border,#334155)',borderRadius:12}}><span style={{display:'flex',justifyContent:'space-between',color:'var(--muted-foreground,#94a3b8)',fontSize:12}}>{item.label}<Icon size={15}/></span><strong style={{display:'block',fontSize:23,marginTop:8}}>{typeof item.value==='number'?new Intl.NumberFormat('fr-FR').format(item.value):item.value}</strong></div>})}
       </div>:<p style={{color:'var(--muted-foreground,#94a3b8)',marginTop:14}}>{adAccounts.length?'Les statistiques seront affichées après la première synchronisation Meta.':'Connectez un compte publicitaire Meta pour afficher des chiffres réels.'}</p>}
-      {insights?.errors?.length>0&&<p style={{color:'#d97706',fontSize:12,marginTop:10}}>{insights.errors.join(' · ')}</p>}
+      {insights && insights.errors.length > 0 && <p style={{color:'#d97706',fontSize:12,marginTop:10}}>{insights.errors.join(' · ')}</p>}
       <div style={{borderTop:'1px solid var(--border,#334155)',marginTop:22,paddingTop:20}}>
         <div style={{display:'flex',gap:10,alignItems:'center'}}><Megaphone size={19}/><h3 style={{margin:0}}>Créer une campagne Meta</h3></div>
         <p style={{color:'var(--muted-foreground,#94a3b8)',fontSize:13}}>La campagne sera créée directement dans le compte publicitaire et restera en pause par sécurité.</p>
