@@ -2744,9 +2744,9 @@
   background: linear-gradient(180deg, #60a5fa, #3b82f6);
 }
 .workspace-root .data-overview-card:hover {
-  transform: translateY(-2px);
-  border-color: #3b82f6;
-  box-shadow: 0 12px 28px rgba(29, 78, 216, 0.13);
+  transform: none;
+  border-color: var(--border);
+  box-shadow: 0 7px 24px rgba(0, 0, 0, 0.08);
 }
 .workspace-root .data-overview-card > span {
   color: var(--muted);
