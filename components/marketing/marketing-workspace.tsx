@@ -18,7 +18,6 @@ import { TasksView } from './tasks-view'
 import { ProspectionView } from './prospection-view'
 import { ScrapingView } from './scraping-view'
 import { BackgroundJobsIndicator } from './background-jobs-indicator'
-import { SocialMediaView } from './social-media-view'
 
 import {
   type Campagne,
@@ -682,11 +681,6 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
             <div hidden={activeView !== 'tasks'}><TasksView user={currentUser} isAdmin={isAdmin} /></div>
           )}
 
-          {visitedViews.includes('social-media') && (
-            <div hidden={activeView !== 'social-media'}>
-              <SocialMediaView userId={currentUser.id} isAdmin={isAdmin} />
-            </div>
-          )}
 
           {visitedViews.includes('whatsapp') && (
             <div hidden={activeView !== 'whatsapp'}><WhatsAppBotView /></div>
