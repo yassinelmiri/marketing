@@ -44,6 +44,21 @@ export async function POST(request:NextRequest){
   if(!admin&&!(await hasPermission(user,'social-media.access')))return NextResponse.json({error:'Accès refusé.'},{status:403})
   let body:Record<string,unknown>
   try{body=await request.json()}catch{return NextResponse.json({error:'Requête invalide.'},{status:400})}
+  if(body.action==='pause'){
+    const projectId=Number(body.projectId),connectionId=Number(body.connectionId)
+    const campaignId=typeof body.campaignId==='string'?body.campaignId.trim():''
+    if(!Number.isSafeInteger(projectId)||projectId<=0||!Number.isSafeInteger(connectionId)||connectionId<=0||!/^\\d{5,40}$/.test(campaignId))return NextResponse.json({error:'Paramètres de mise en pause invalides.'},{status:400})
+    if(!(await authorize(projectId,user.id,admin)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
+    const accountResult=await db.query("SELECT encrypted_access_token FROM social_connections WHERE id=$1 AND project_id=$2 AND platform='meta_ads' AND status='connected' LIMIT 1",[connectionId,projectId])
+    const account=accountResult.rows[0]
+    if(!account)return NextResponse.json({error:'Compte publicitaire introuvable.'},{status:404})
+    try{
+      const token=decryptMetaToken(account.encrypted_access_token)
+      await metaGraphPost(campaignId,token,{status:'PAUSED'})
+      await db.query("UPDATE social_ad_campaigns SET status='PAUSED',updated_at=now() WHERE project_id=$1 AND connection_id=$2 AND external_campaign_id=$3",[projectId,connectionId,campaignId])
+      return NextResponse.json({success:true,status:'PAUSED'})
+    }catch(error){return NextResponse.json({error:error instanceof Error?error.message:'Mise en pause Meta impossible.'},{status:502})}
+  }
   const projectId=Number(body.projectId),connectionId=Number(body.connectionId)
   const name=typeof body.name==='string'?body.name.trim().slice(0,240):''
   const objective=String(body.objective??'')
