@@ -7,7 +7,7 @@ type Project = { id:number; name:string; description:string; color:string; is_ac
 type Member = { project_id:number; user_id:number }
 type Connection = { id:number; project_id:number; platform:string; provider_account_id:string; account_name:string; account_url:string; status:string; token_expires_at:string|null; last_checked_at:string|null; metadata:Record<string,unknown> }
 type User = { id:number; prenom:string; nom:string; email:string }
-type Insights = { totals:{impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}; errors:string[]; range:string }
+type Insights = { totals:{impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}; errors:string[]; range:string; connectedAccounts:number; currency?:string|null }
 type AdCampaign = { id:string; name:string; objective:string; status:string; connectionId:number; accountName:string }
 
 const platformMeta:Record<string,{label:string;icon:typeof Facebook;color:string}> = {
@@ -104,6 +104,21 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
     finally{setSaving(false)}
   }
 
+  async function createMetaCampaign(){
+    if(!selectedProject||!adAccountId||!campaignName.trim())return
+    setSaving(true);setError('')
+    try{
+      const response=await fetch('/api/social/meta/campaigns',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({projectId:selectedProject,connectionId:adAccountId,name:campaignName,objective:campaignObjective})})
+      const data=await response.json()
+      if(!response.ok)throw new Error(data.error||'Création de campagne impossible.')
+      setNotice('Campagne créée dans Meta et laissée en pause. Ajoutez ensuite un ensemble publicitaire et une création avant toute diffusion.')
+      setCampaignName('')
+      const list=await fetch('/api/social/meta/campaigns?projectId='+selectedProject,{cache:'no-store'}).then(r=>r.json())
+      setAdCampaigns(Array.isArray(list.campaigns)?list.campaigns:[])
+    }catch(e){setError(e instanceof Error?e.message:'Création Meta impossible.')}
+    finally{setSaving(false)}
+  }
+
   async function pauseMetaCampaign(campaign:AdCampaign){
     if(!selectedProject||!window.confirm('Mettre cette campagne en pause dans Meta ?'))return
     setSaving(true);setError('')
@@ -153,9 +168,9 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
       </div>}
     </>}
     <div className="workspace-panel" style={{padding:22,marginTop:18}}>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><div style={{display:'flex',gap:10,alignItems:'center'}}><BarChart3 size={20}/><h3 style={{margin:0}}>Performance Meta Ads · 30 derniers jours</h3></div><span style={{fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}>{adLoading?'Synchronisation API…':insights?'Source : Meta Marketing API':'En attente de compte publicitaire'}</span></div>
-      {insights?<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,marginTop:16}}>
-        {[{label:'Impressions',value:insights.totals.impressions,icon:Eye},{label:'Couverture',value:insights.totals.reach,icon:Users},{label:'Clics',value:insights.totals.clicks,icon:MousePointerClick},{label:'Dépenses',value:insights.totals.spend.toFixed(2),icon:Wallet},{label:'CTR',value:insights.totals.ctr.toFixed(2)+'%',icon:Activity},{label:'CPC',value:insights.totals.cpc.toFixed(2),icon:BarChart3}].map(item=>{const Icon=item.icon;return <div key={item.label} style={{padding:14,border:'1px solid var(--border,#334155)',borderRadius:12}}><span style={{display:'flex',justifyContent:'space-between',color:'var(--muted-foreground,#94a3b8)',fontSize:12}}>{item.label}<Icon size={15}/></span><strong style={{display:'block',fontSize:23,marginTop:8}}>{typeof item.value==='number'?new Intl.NumberFormat('fr-FR').format(item.value):item.value}</strong></div>})}
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><div style={{display:'flex',gap:10,alignItems:'center'}}><BarChart3 size={20}/><h3 style={{margin:0}}>Performance Meta Ads · 30 derniers jours</h3></div><span style={{fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}>{adLoading?'Synchronisation API…':insights?.connectedAccounts>0?'Source : Meta Marketing API':'En attente de compte publicitaire'}</span></div>
+      {insights&&insights.connectedAccounts>0?<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,marginTop:16}}>
+        {[{label:'Impressions',value:insights.totals.impressions,icon:Eye},{label:'Couverture',value:insights.totals.reach,icon:Users},{label:'Clics',value:insights.totals.clicks,icon:MousePointerClick},{label:'Dépenses',value:insights.totals.spend.toFixed(2)+' '+(insights.currency||''),icon:Wallet},{label:'CTR',value:insights.totals.ctr.toFixed(2)+'%',icon:Activity},{label:'CPC',value:insights.totals.cpc.toFixed(2),icon:BarChart3}].map(item=>{const Icon=item.icon;return <div key={item.label} style={{padding:14,border:'1px solid var(--border,#334155)',borderRadius:12}}><span style={{display:'flex',justifyContent:'space-between',color:'var(--muted-foreground,#94a3b8)',fontSize:12}}>{item.label}<Icon size={15}/></span><strong style={{display:'block',fontSize:23,marginTop:8}}>{typeof item.value==='number'?new Intl.NumberFormat('fr-FR').format(item.value):item.value}</strong></div>})}
       </div>:<p style={{color:'var(--muted-foreground,#94a3b8)',marginTop:14}}>{adAccounts.length?'Les statistiques seront affichées après la première synchronisation Meta.':'Connectez un compte publicitaire Meta pour afficher des chiffres réels.'}</p>}
       {insights?.errors?.length>0&&<p style={{color:'#d97706',fontSize:12,marginTop:10}}>{insights.errors.join(' · ')}</p>}
       <div style={{borderTop:'1px solid var(--border,#334155)',marginTop:22,paddingTop:20}}>
