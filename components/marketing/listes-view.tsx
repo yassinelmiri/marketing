@@ -599,6 +599,12 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
             <Plus aria-hidden="true" /> Nouvelle liste
           </button>
         </header>
+        <div className="data-overview-grid">
+          <article className="data-overview-card"><span>Listes enregistrées</span><strong>{listes.length}</strong><small>Audiences disponibles</small></article>
+          <article className="data-overview-card"><span>Contacts au total</span><strong>{contactCount}</strong><small>Contacts centralisés</small></article>
+          <article className="data-overview-card"><span>Contacts dans la liste</span><strong>{selectedListCount}</strong><small>{selectedListe?.nom || 'Aucune liste sélectionnée'}</small></article>
+          <article className="data-overview-card"><span>Campagnes associées</span><strong>{selectedListeCampaignCount}</strong><small>Campagnes liées à la sélection</small></article>
+        </div>
       <div className="bases-layout data-split-layout">
         {/* Colonne 1 : listes */}
         <div className="workspace-panel data-list-panel">
