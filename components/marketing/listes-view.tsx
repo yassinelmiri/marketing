@@ -6,6 +6,8 @@ import {
   FileSpreadsheet,
   FolderPlus,
   Pencil,
+  Eye,
+  EyeOff,
   Plus,
   Trash2,
   Upload,
@@ -108,6 +110,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [debouncedContactSearch, setDebouncedContactSearch] = useState('')
   const [contactsLoading, setContactsLoading] = useState(false)
+  const [revealedContactIds, setRevealedContactIds] = useState<number[]>([])
   const [contactsReloadKey, setContactsReloadKey] = useState(0)
 
   const [showListeForm, setShowListeForm] = useState(false)
@@ -814,8 +817,15 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
                           )}
                         </td>
                         <td>
-                          {c.email ? `${c.email.slice(0, 5)}••••••` : '—'}
-                          <span className="campagne-table-desc">{c.mobile || c.telephone}</span>
+                          {revealedContactIds.includes(c.id) ? (c.email || '—') : (c.email ? `${c.email.slice(0, 5)}••••••` : '—')}
+                          <span className="campagne-table-desc">
+                            {(() => {
+                              const phone = c.mobile || c.telephone || ''
+                              return revealedContactIds.includes(c.id)
+                                ? (phone || '—')
+                                : (phone ? (phone.length > 6 ? `${phone.slice(0, 4)}....${phone.slice(-2)}` : '••••') : '—')
+                            })()}
+                          </span>
                         </td>
                         <td>
                           {c.ville || '—'}
@@ -829,6 +839,14 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
                           </span>
                         </td>
                         <td className="campagne-table-actions">
+                          <button
+                            type="button"
+                            onClick={() => setRevealedContactIds(ids => ids.includes(c.id) ? ids.filter(id => id !== c.id) : [...ids, c.id])}
+                            aria-label={revealedContactIds.includes(c.id) ? "Masquer les coordonnées" : "Afficher les coordonnées"}
+                            title={revealedContactIds.includes(c.id) ? "Masquer les coordonnées" : "Afficher les coordonnées"}
+                          >
+                            {revealedContactIds.includes(c.id) ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                          </button>
                           <button type="button" onClick={() => openEditContact(c)} aria-label="Modifier">
                             <Pencil aria-hidden="true" />
                           </button>
