@@ -96,7 +96,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const [contacts, setContacts] = useState<Contact[]>([])
   const [contactLinks, setContactLinks] = useState<ListeContactContact[]>([])
   const [contactPage, setContactPage] = useState(1)
-  const [contactPageSize, setContactPageSize] = useState(25)
+  const [contactPageSize, setContactPageSize] = useState(10)
   const [listePage, setListePage] = useState(1)
   const [listePageSize, setListePageSize] = useState(25)
   const [contactTotal, setContactTotal] = useState(0)
@@ -814,7 +814,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
                           )}
                         </td>
                         <td>
-                          {c.email || '—'}
+                          {c.email ? `${c.email.slice(0, 5)}••••••` : '—'}
                           <span className="campagne-table-desc">{c.mobile || c.telephone}</span>
                         </td>
                         <td>
