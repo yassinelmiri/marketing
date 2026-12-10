@@ -3,7 +3,6 @@ import { randomBytes } from 'node:crypto'
 import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
-import { sameOriginError } from '@/lib/api/request-security'
 import { hashOAuthState } from '@/lib/social/meta'
 
 export const runtime = 'nodejs'
@@ -20,12 +19,13 @@ export async function GET(request: NextRequest) {
   if (!membership.rows[0]?.allowed) return NextResponse.json({ error: 'Ce projet ne vous est pas attribué.' }, { status: 403 })
   const appId = process.env.META_APP_ID
   const appSecret = process.env.META_APP_SECRET
-  const redirectUri = process.env.META_REDIRECT_URI || `${process.env.APP_URL || request.nextUrl.origin}/api/social/meta/callback`
+  const redirectUri = process.env.META_REDIRECT_URI || new URL('/api/social/meta/callback', process.env.APP_URL || request.nextUrl.origin).toString()
   if (!appId || !appSecret) return NextResponse.json({ error: 'Configuration Meta manquante : META_APP_ID et META_APP_SECRET.' }, { status: 503 })
   const state = randomBytes(32).toString('base64url')
   await db.query('DELETE FROM social_oauth_states WHERE expires_at < now() OR consumed_at IS NOT NULL')
   await db.query('INSERT INTO social_oauth_states(state_hash,project_id,user_id,expires_at) VALUES($1,$2,$3,now()+interval \'10 minutes\')', [hashOAuthState(state),projectId,user.id])
-  const url = new URL('https://www.facebook.com/${' + 'process.env.META_GRAPH_API_VERSION || "v27.0"' + '}/dialog/oauth')
+  const version = process.env.META_GRAPH_API_VERSION || 'v27.0'
+  const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`)
   url.searchParams.set('client_id', appId)
   url.searchParams.set('redirect_uri', redirectUri)
   url.searchParams.set('state', state)
