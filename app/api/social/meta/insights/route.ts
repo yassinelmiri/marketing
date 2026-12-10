@@ -19,7 +19,7 @@ export async function GET(request:NextRequest){
   if(!Number.isSafeInteger(projectId)||projectId<=0)return NextResponse.json({error:'Projet invalide.'},{status:400})
   const allowed=await db.query('SELECT EXISTS(SELECT 1 FROM social_projects p WHERE p.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM social_project_members m WHERE m.project_id=p.id AND m.user_id=$3))) AS allowed',[projectId,admin,user.id])
   if(!allowed.rows[0]?.allowed)return NextResponse.json({error:'Projet non attribué.'},{status:403})
-  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE project_id=$1 AND platform='meta_ads' AND status='connected' ORDER BY account_name",[projectId])
+  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE project_id=$1 AND platform='meta_ads' AND status='connected' AND ($2::boolean OR connected_by=$3) ORDER BY account_name",[projectId,admin,user.id])
   const totals={impressions:0,reach:0,clicks:0,spend:0,ctr:0,cpc:0}
   const rows: Array<{accountId:string;accountName:string;impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}>=[]
   const errors:string[]=[]
