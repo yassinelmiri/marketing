@@ -131,3 +131,10 @@ CREATE INDEX IF NOT EXISTS social_oauth_states_expiry_idx ON social_oauth_states
 INSERT INTO public.permissions (nom, code, description)
 SELECT 'Social Media & Ads', 'social-media.access', 'Accès aux projets Social Media, connexions API et publicités'
 WHERE NOT EXISTS (SELECT 1 FROM public.permissions WHERE code = 'social-media.access');
+
+-- Preserve per-user connection ownership and allow campaign upserts by provider ID.
+CREATE INDEX IF NOT EXISTS social_connections_connected_by_idx
+  ON social_connections(connected_by, project_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS social_ad_campaigns_connection_external_uidx
+  ON social_ad_campaigns(connection_id, external_campaign_id);
