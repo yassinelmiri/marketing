@@ -35,7 +35,6 @@ export async function GET(request:NextRequest){
       await db.query('UPDATE social_connections SET last_checked_at=now(),status=\'connected\' WHERE id=$1',[account.id])
     }catch(error){
       errors.push(`${account.account_name}: ${error instanceof Error?error.message:'Erreur API'}`)
-      await db.query("UPDATE social_connections SET status='error' WHERE id=$1",[account.id]).catch(()=>{})
     }
   }
   totals.ctr=totals.impressions?Number(((totals.clicks/totals.impressions)*100).toFixed(2)):0
