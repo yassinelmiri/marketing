@@ -3,7 +3,7 @@
 /** Pages accessibles dans le workspace. */
 export type ViewKey =
   | 'dashboard' | 'campagnes' | 'prospection' | 'listes' | 'equipe' | 'scraping'
-  | 'tasks' | 'whatsapp' | 'email' | 'sms' | 'social-media' | 'admin-users' | 'settings'
+  | 'tasks' | 'whatsapp' | 'email' | 'sms' | 'admin-users' | 'settings'
 
 /** Pages accordables par un administrateur à un membre. */
 export const GRANTABLE_PAGES: Array<{ key: ViewKey; label: string }> = [
@@ -15,7 +15,6 @@ export const GRANTABLE_PAGES: Array<{ key: ViewKey; label: string }> = [
   { key: 'whatsapp', label: 'Campagnes WhatsApp' },
   { key: 'email', label: 'E-mail' },
   { key: 'sms', label: 'SMS' },
-  { key: 'social-media', label: 'Social Media Management' },
   { key: 'admin-users', label: 'Utilisateurs' },
   { key: 'settings', label: 'Paramètres' },
 ]
