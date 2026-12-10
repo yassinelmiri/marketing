@@ -871,3 +871,15 @@
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+
+/* Listes & contacts: keep overview statistic cards fixed on hover */
+.workspace-root .data-page .data-overview-card,
+.workspace-root .data-page .data-overview-card:hover {
+  transform: none !important;
+  transition: border-color .2s ease, box-shadow .2s ease !important;
+}
+.workspace-root .data-page .data-overview-card:hover {
+  border-color: var(--border) !important;
+  box-shadow: 0 7px 24px rgba(0, 0, 0, 0.08) !important;
+}
