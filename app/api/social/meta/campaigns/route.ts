@@ -47,7 +47,7 @@ export async function POST(request:NextRequest){
   if(body.action==='pause'){
     const projectId=Number(body.projectId),connectionId=Number(body.connectionId)
     const campaignId=typeof body.campaignId==='string'?body.campaignId.trim():''
-    if(!Number.isSafeInteger(projectId)||projectId<=0||!Number.isSafeInteger(connectionId)||connectionId<=0||!/^\\d{5,40}$/.test(campaignId))return NextResponse.json({error:'Paramètres de mise en pause invalides.'},{status:400})
+    if(!Number.isSafeInteger(projectId)||projectId<=0||!Number.isSafeInteger(connectionId)||connectionId<=0||campaignId.length<5||campaignId.length>40||!/^[0-9]+$/.test(campaignId))return NextResponse.json({error:'Paramètres de mise en pause invalides.'},{status:400})
     if(!(await authorize(projectId,user.id,admin)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
     const accountResult=await db.query("SELECT encrypted_access_token FROM social_connections WHERE id=$1 AND project_id=$2 AND platform='meta_ads' AND status='connected' LIMIT 1",[connectionId,projectId])
     const account=accountResult.rows[0]
