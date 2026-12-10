@@ -1,13 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight, CheckCircle2, Database, Filter, Loader2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, CheckCircle2, Filter, Loader2, Plus, Search, Trash2 } from 'lucide-react'
 import { buildProspectionFieldMapping, getProspectionFieldLabel, PROSPECTION_CANONICAL_FIELDS, readProspectionField } from '@/lib/prospection/view-utils'
 import { fetchJsonWithRetry } from './prospection/client'
 import { PROSPECTION_FILTER_OPERATORS, type FieldFilter, type SearchResult } from './prospection/types'
 import {
-  apiModes, control, divider, emptyFilter, errorBox, fieldLabelStyle, filterRow, heroIcon,
-  iconButton, infoBar, mappingGrid, mappingPanel, modeLabel, panel, primary, progressCircleWrap,
+  control, divider, emptyFilter, errorBox, fieldLabelStyle, filterRow, heroIcon,
+  iconButton, mappingGrid, mappingPanel, panel, primary, progressCircleWrap,
   progressPanel, resultStats, saveGrid, secondary, stepHeading, stepNumber, stepTitle, sub,
   successBox, td, th,
 } from './prospection/styles'
@@ -150,15 +150,8 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
           <span style={heroIcon}><Search size={23}/></span>
           <div><h2 style={{ margin:0, color:'#172033', fontSize:23 }}>Préparation de fichier</h2><p style={sub}>Construisez une audience depuis votre source de données connectée, puis enregistrez-la dans vos listes.</p></div>
         </div>
-        <button type="button" style={secondary} disabled={loadingFields} onClick={() => void loadFields()}>{loadingFields?<Loader2 size={15}/>:<RefreshCw size={15}/>} Actualiser les champs</button>
       </header>
 
-      <div className="prospection-step-heading" style={stepHeading}><span style={stepNumber}>1</span><div><h3 style={stepTitle}>Définir les caractéristiques</h3><p style={sub}>Les champs sont détectés automatiquement à partir des données renvoyées par votre API.</p></div></div>
-      <div style={infoBar}><Database size={16}/> {loadingFields ? 'Analyse de la structure de la source…' : fields.length ? `${fields.length} champs détectés dans la réponse API` : 'En attente de la connexion API'}</div>
-      <div style={apiModes}>
-        <label style={modeLabel}>Format des filtres API<select style={control} value={filterMode} onChange={event=>setFilterMode(event.target.value)}><option value="query">field=value</option><option value="filter">filter[field]=value</option><option value="filters">filters[field]=value</option><option value="none">Filtrage local uniquement</option></select></label>
-        <label style={modeLabel}>Pagination API<select style={control} value={paginationMode} onChange={event=>setPaginationMode(event.target.value)}><option value="page">page + per_page</option><option value="pageSize">page + pageSize</option><option value="offset">limit + offset</option><option value="none">Sans pagination API</option></select></label>
-      </div>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', margin:'18px 0 10px', gap:10 }}><strong style={{fontSize:14,color:'#344054'}}>Filtres de recherche</strong><button type="button" style={secondary} disabled={!fields.length || filters.length>=15} onClick={addFilter}><Plus size={15}/> Ajouter un critère</button></div>
       {filters.length === 0 ? <div style={emptyFilter}>Aucun critère ajouté. Vous pouvez lancer une recherche sans filtre ou ajouter des caractéristiques.</div> : <div style={{display:'grid',gap:10}}>
         {filters.map(filter=><div key={filter.id} style={filterRow}>
