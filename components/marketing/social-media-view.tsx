@@ -58,6 +58,8 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search)
     const result=params.get('social')
+    const connectedProject=Number(params.get('project'))
+    if(Number.isSafeInteger(connectedProject)&&connectedProject>0)setSelectedProject(connectedProject)
     if(result==='meta-connected'){setNotice('Meta est connecté. Les Pages, comptes Instagram professionnels et comptes publicitaires accessibles ont été importés.');void refresh()}
     if(result==='meta-error')setError('La connexion Meta n’a pas abouti. Vérifiez les autorisations et la configuration OAuth.')
     if(result){params.delete('social');params.delete('project');const query=params.toString();window.history.replaceState({},'',window.location.pathname+(query?'?'+query:''))}
