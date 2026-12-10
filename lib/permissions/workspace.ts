@@ -11,6 +11,7 @@ const PERMISSION_TO_PAGE: Record<string, ViewKey> = {
   'whatsapp.access': 'whatsapp',
   'email.access': 'email',
   'sms.access': 'sms',
+  'social-media.access': 'social-media',
 }
 
 export function resolveWorkspacePermissions(
