@@ -24,7 +24,7 @@ export async function GET() {
     const projects = await db.query(
       `SELECT p.id,p.name,p.description,p.color,p.is_active,p.created_at,
               COUNT(DISTINCT pm.user_id)::int AS member_count,
-              COUNT(DISTINCT sc.id)::int AS connection_count
+              COUNT(DISTINCT sc.id) FILTER (WHERE ($1::boolean OR sc.connected_by=$2))::int AS connection_count
          FROM social_projects p
          LEFT JOIN social_project_members pm ON pm.project_id=p.id
          LEFT JOIN social_connections sc ON sc.project_id=p.id AND sc.status='connected'
@@ -35,7 +35,7 @@ export async function GET() {
     const ids = projects.rows.map((row) => Number(row.id))
     const [members, connections, users] = await Promise.all([
       ids.length ? db.query('SELECT project_id,user_id FROM social_project_members WHERE project_id=ANY($1::bigint[]) ORDER BY user_id', [ids]) : { rows: [] },
-      ids.length ? db.query(`SELECT id,project_id,platform,provider_account_id,account_name,account_url,status,token_expires_at,last_checked_at,metadata,created_at FROM social_connections WHERE project_id=ANY($1::bigint[]) ORDER BY platform,account_name`, [ids]) : { rows: [] },
+      ids.length ? db.query(`SELECT id,project_id,platform,provider_account_id,account_name,account_url,status,token_expires_at,last_checked_at,metadata,created_at,connected_by FROM social_connections WHERE project_id=ANY($1::bigint[]) AND ($2::boolean OR connected_by=$3) ORDER BY platform,account_name`, [ids,auth.admin,auth.user.id]) : { rows: [] },
       auth.admin && ids.length ? db.query('SELECT id,prenom,nom,email FROM user_profiles WHERE is_active=true ORDER BY prenom,nom') : { rows: [] },
     ])
     return NextResponse.json({ projects: projects.rows, members: members.rows, connections: connections.rows, users: users.rows, isAdmin: auth.admin }, { headers: { 'Cache-Control': 'private, no-store' } })
