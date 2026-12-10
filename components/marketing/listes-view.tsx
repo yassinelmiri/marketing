@@ -7,7 +7,6 @@ import {
   FolderPlus,
   Pencil,
   Eye,
-  EyeOff,
   Plus,
   Trash2,
   Upload,
@@ -110,7 +109,7 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [debouncedContactSearch, setDebouncedContactSearch] = useState('')
   const [contactsLoading, setContactsLoading] = useState(false)
-  const [revealedContactIds, setRevealedContactIds] = useState<number[]>([])
+  const [viewingContact, setViewingContact] = useState<Contact | null>(null)
   const [contactsReloadKey, setContactsReloadKey] = useState(0)
 
   const [showListeForm, setShowListeForm] = useState(false)
@@ -817,13 +816,11 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
                           )}
                         </td>
                         <td>
-                          {revealedContactIds.includes(c.id) ? (c.email || '—') : (c.email ? `${c.email.slice(0, 5)}••••••` : '—')}
+                          {c.email ? `${c.email.slice(0, 5)}••••••` : '—'}
                           <span className="campagne-table-desc">
                             {(() => {
                               const phone = c.mobile || c.telephone || ''
-                              return revealedContactIds.includes(c.id)
-                                ? (phone || '—')
-                                : (phone ? (phone.length > 6 ? `${phone.slice(0, 4)}....${phone.slice(-2)}` : '••••') : '—')
+                              return phone ? (phone.length > 6 ? `${phone.slice(0, 4)}....${phone.slice(-2)}` : '••••') : '—'
                             })()}
                           </span>
                         </td>
@@ -841,11 +838,11 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
                         <td className="campagne-table-actions">
                           <button
                             type="button"
-                            onClick={() => setRevealedContactIds(ids => ids.includes(c.id) ? ids.filter(id => id !== c.id) : [...ids, c.id])}
-                            aria-label={revealedContactIds.includes(c.id) ? "Masquer les coordonnées" : "Afficher les coordonnées"}
-                            title={revealedContactIds.includes(c.id) ? "Masquer les coordonnées" : "Afficher les coordonnées"}
+                            onClick={() => setViewingContact(c)}
+                            aria-label="Voir les informations du contact"
+                            title="Voir les informations du contact"
                           >
-                            {revealedContactIds.includes(c.id) ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                            <Eye aria-hidden="true" />
                           </button>
                           <button type="button" onClick={() => openEditContact(c)} aria-label="Modifier">
                             <Pencil aria-hidden="true" />
@@ -865,6 +862,39 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
         </div>
       </div>
       </div>
+
+      {/* Modal de consultation des informations du contact */}
+      {viewingContact && (
+        <div className="workspace-modal-backdrop" onClick={() => setViewingContact(null)}>
+          <div className="workspace-modal data-entry-modal data-contact-modal" role="dialog" aria-modal="true" aria-labelledby="contact-details-title" onClick={(e) => e.stopPropagation()}>
+            <header>
+              <h3 id="contact-details-title">Informations du contact</h3>
+              <button type="button" className="workspace-icon-button" onClick={() => setViewingContact(null)} aria-label="Fermer">
+                <X aria-hidden="true" />
+              </button>
+            </header>
+            <div className="workspace-modal-body">
+              <div className="form-grid">
+                <label><span>Prénom</span><strong>{viewingContact.prenom || '—'}</strong></label>
+                <label><span>Nom</span><strong>{viewingContact.nom || '—'}</strong></label>
+                <label><span>E-mail</span><strong>{viewingContact.email || '—'}</strong></label>
+                <label><span>Téléphone</span><strong>{viewingContact.telephone || '—'}</strong></label>
+                <label><span>Mobile</span><strong>{viewingContact.mobile || '—'}</strong></label>
+                <label><span>Raison sociale</span><strong>{viewingContact.reseau_social || '—'}</strong></label>
+                <label className="form-grid-full"><span>Adresse</span><strong>{viewingContact.address || '—'}</strong></label>
+                <label><span>Code postal</span><strong>{viewingContact.code_postal || '—'}</strong></label>
+                <label><span>Ville</span><strong>{viewingContact.ville || '—'}</strong></label>
+                <label className="form-grid-full"><span>Profil</span><strong>{viewingContact.profile ? <a href={viewingContact.profile} target="_blank" rel="noreferrer">Ouvrir le profil</a> : '—'}</strong></label>
+                <label className="form-grid-full"><span>Listes</span><strong>{(contactListNamesByContactId.get(viewingContact.id) ?? []).join(', ') || '—'}</strong></label>
+                <label className="form-grid-full"><span>Commentaire</span><strong>{viewingContact.commentaire || '—'}</strong></label>
+              </div>
+            </div>
+            <footer>
+              <button type="button" className="workspace-secondary" onClick={() => setViewingContact(null)}>Fermer</button>
+            </footer>
+          </div>
+        </div>
+      )}
 
       {/* Modal liste */}
       {showListeForm && (
