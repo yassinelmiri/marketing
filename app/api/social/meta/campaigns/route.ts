@@ -21,7 +21,7 @@ export async function GET(request:NextRequest){
   const projectId=Number(request.nextUrl.searchParams.get('projectId'))
   if(!Number.isSafeInteger(projectId)||projectId<=0)return NextResponse.json({error:'Projet invalide.'},{status:400})
   if(!(await authorize(projectId,user.id,admin)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
-  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE project_id=$1 AND platform='meta_ads' AND status='connected' ORDER BY account_name",[projectId])
+  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE project_id=$1 AND platform='meta_ads' AND status='connected' AND ($2::boolean OR connected_by=$3) ORDER BY account_name",[projectId,admin,user.id])
   const campaigns=[]
   const errors=[]
   for(const account of accounts.rows){
@@ -49,7 +49,7 @@ export async function POST(request:NextRequest){
     const campaignId=typeof body.campaignId==='string'?body.campaignId.trim():''
     if(!Number.isSafeInteger(projectId)||projectId<=0||!Number.isSafeInteger(connectionId)||connectionId<=0||campaignId.length<5||campaignId.length>40||!/^[0-9]+$/.test(campaignId))return NextResponse.json({error:'Paramètres de mise en pause invalides.'},{status:400})
     if(!(await authorize(projectId,user.id,admin)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
-    const accountResult=await db.query("SELECT encrypted_access_token FROM social_connections WHERE id=$1 AND project_id=$2 AND platform='meta_ads' AND status='connected' LIMIT 1",[connectionId,projectId])
+    const accountResult=await db.query("SELECT encrypted_access_token FROM social_connections WHERE id=$1 AND project_id=$2 AND platform='meta_ads' AND status='connected' AND ($3::boolean OR connected_by=$4) LIMIT 1",[connectionId,projectId,admin,user.id])
     const account=accountResult.rows[0]
     if(!account)return NextResponse.json({error:'Compte publicitaire introuvable.'},{status:404})
     try{
@@ -65,7 +65,7 @@ export async function POST(request:NextRequest){
   const allowedObjectives=['OUTCOME_AWARENESS','OUTCOME_TRAFFIC','OUTCOME_ENGAGEMENT','OUTCOME_LEADS','OUTCOME_SALES','OUTCOME_APP_PROMOTION']
   if(!Number.isSafeInteger(projectId)||projectId<=0||!Number.isSafeInteger(connectionId)||connectionId<=0||!name||!allowedObjectives.includes(objective))return NextResponse.json({error:'Paramètres de campagne invalides.'},{status:400})
   if(!(await authorize(projectId,user.id,admin)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
-  const result=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE id=$1 AND project_id=$2 AND platform='meta_ads' AND status='connected' LIMIT 1",[connectionId,projectId])
+  const result=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE id=$1 AND project_id=$2 AND platform='meta_ads' AND status='connected' AND ($3::boolean OR connected_by=$4) LIMIT 1",[connectionId,projectId,admin,user.id])
   const account=result.rows[0]
   if(!account)return NextResponse.json({error:'Compte publicitaire Meta introuvable ou non connecté.'},{status:404})
   try{
