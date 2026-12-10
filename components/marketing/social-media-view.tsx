@@ -6,7 +6,9 @@ import { Activity, ArrowUpRight, BarChart3, CalendarClock, CheckCircle2, CircleA
 type Project = { id:number; name:string; description:string; color:string; is_active:boolean; member_count:number; connection_count:number }
 type Member = { project_id:number; user_id:number }
 type Connection = { id:number; project_id:number; platform:string; provider_account_id:string; account_name:string; account_url:string; status:string; token_expires_at:string|null; last_checked_at:string|null; metadata:Record<string,unknown> }
-type User = { id:number; prenom:string; nom:string; email:string }\ntype Insights = { totals:{impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}; errors:string[]; range:string }\ntype AdCampaign = { id:string; name:string; objective:string; status:string; connectionId:number; accountName:string }
+type User = { id:number; prenom:string; nom:string; email:string }
+type Insights = { totals:{impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}; errors:string[]; range:string }
+type AdCampaign = { id:string; name:string; objective:string; status:string; connectionId:number; accountName:string }
 
 const platformMeta:Record<string,{label:string;icon:typeof Facebook;color:string}> = {
   facebook:{label:'Facebook Page',icon:Facebook,color:'#1877f2'},
@@ -29,7 +31,13 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
   const [description,setDescription]=useState('')
   const [selectedProject,setSelectedProject]=useState<number|null>(null)
   const [selectedUsers,setSelectedUsers]=useState<number[]>([])
-  const [showCreate,setShowCreate]=useState(false)\n  const [insights,setInsights]=useState<Insights|null>(null)\n  const [adCampaigns,setAdCampaigns]=useState<AdCampaign[]>([])\n  const [adLoading,setAdLoading]=useState(false)\n  const [campaignName,setCampaignName]=useState('')\n  const [campaignObjective,setCampaignObjective]=useState('OUTCOME_TRAFFIC')\n  const [adAccountId,setAdAccountId]=useState<number|null>(null)
+  const [showCreate,setShowCreate]=useState(false)
+  const [insights,setInsights]=useState<Insights|null>(null)
+  const [adCampaigns,setAdCampaigns]=useState<AdCampaign[]>([])
+  const [adLoading,setAdLoading]=useState(false)
+  const [campaignName,setCampaignName]=useState('')
+  const [campaignObjective,setCampaignObjective]=useState('OUTCOME_TRAFFIC')
+  const [adAccountId,setAdAccountId]=useState<number|null>(null)
 
   const refresh=useCallback(async()=>{
     setLoading(true);setError('')
@@ -59,7 +67,18 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
   const projectConnections=useMemo(()=>connections.filter(c=>c.project_id===selectedProject),[connections,selectedProject])
   const projectMembers=useMemo(()=>members.filter(m=>m.project_id===selectedProject).map(m=>m.user_id),[members,selectedProject])
 
-  useEffect(()=>{setSelectedUsers(projectMembers)},[selectedProject,projectMembers.join(',')])\n\n  const adAccounts=useMemo(()=>projectConnections.filter(c=>c.platform==='meta_ads'&&c.status==='connected'),[projectConnections])\n  useEffect(()=>{\n    if(!selectedProject){setInsights(null);setAdCampaigns([]);return}\n    let active=true;setAdLoading(true)\n    Promise.all([\n      fetch('/api/social/meta/insights?projectId='+selectedProject,{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Insights indisponibles');return d}),\n      fetch('/api/social/meta/campaigns?projectId='+selectedProject,{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Campagnes indisponibles');return d}),\n    ]).then(([i,a])=>{if(active){setInsights(i);setAdCampaigns(Array.isArray(a.campaigns)?a.campaigns:[]);if(a.errors?.length)setError(a.errors.join(' · '))}}).catch(e=>{if(active)setError(e instanceof Error?e.message:'Chargement des données Meta impossible.')}).finally(()=>{if(active)setAdLoading(false)})\n    return()=>{active=false}\n  },[selectedProject,projectConnections.length])
+  useEffect(()=>{setSelectedUsers(projectMembers)},[selectedProject,projectMembers.join(',')])
+
+  const adAccounts=useMemo(()=>projectConnections.filter(c=>c.platform==='meta_ads'&&c.status==='connected'),[projectConnections])
+  useEffect(()=>{
+    if(!selectedProject){setInsights(null);setAdCampaigns([]);return}
+    let active=true;setAdLoading(true)
+    Promise.all([
+      fetch('/api/social/meta/insights?projectId='+selectedProject,{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Insights indisponibles');return d}),
+      fetch('/api/social/meta/campaigns?projectId='+selectedProject,{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Campagnes indisponibles');return d}),
+    ]).then(([i,a])=>{if(active){setInsights(i);setAdCampaigns(Array.isArray(a.campaigns)?a.campaigns:[]);if(a.errors?.length)setError(a.errors.join(' · '))}}).catch(e=>{if(active)setError(e instanceof Error?e.message:'Chargement des données Meta impossible.')}).finally(()=>{if(active)setAdLoading(false)})
+    return()=>{active=false}
+  },[selectedProject,projectConnections.length])
 
   async function createProject(){
     if(!name.trim())return
@@ -83,6 +102,17 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
       setNotice('Les membres du projet ont été mis à jour.');await refresh()
     }catch(e){setError(e instanceof Error?e.message:'Affectation impossible.')}
     finally{setSaving(false)}
+  }
+
+  async function pauseMetaCampaign(campaign:AdCampaign){
+    if(!selectedProject||!window.confirm('Mettre cette campagne en pause dans Meta ?'))return
+    setSaving(true);setError('')
+    try{
+      const response=await fetch('/api/social/meta/campaigns',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'pause',projectId:selectedProject,connectionId:campaign.connectionId,campaignId:campaign.id})})
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Mise en pause impossible.')
+      setNotice('Campagne mise en pause dans Meta.')
+      const list=await fetch('/api/social/meta/campaigns?projectId='+selectedProject,{cache:'no-store'}).then(r=>r.json());setAdCampaigns(Array.isArray(list.campaigns)?list.campaigns:[])
+    }catch(e){setError(e instanceof Error?e.message:'Mise en pause impossible.')}finally{setSaving(false)}
   }
 
   function connectMeta(){
@@ -137,7 +167,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
           <label className="settings-field"><span>Objectif</span><select value={campaignObjective} onChange={e=>setCampaignObjective(e.target.value)}><option value="OUTCOME_AWARENESS">Notoriété</option><option value="OUTCOME_TRAFFIC">Trafic</option><option value="OUTCOME_ENGAGEMENT">Interactions</option><option value="OUTCOME_LEADS">Prospects / Leads</option><option value="OUTCOME_SALES">Ventes</option><option value="OUTCOME_APP_PROMOTION">Promotion d’application</option></select></label>
           <button type="button" className="workspace-primary" onClick={()=>void createMetaCampaign()} disabled={saving||!adAccountId||!campaignName.trim()}><Plus size={15}/>{saving?'Création…':'Créer dans Meta (pause)'}</button>
         </div>}
-        <div style={{marginTop:20}}><h4 style={{margin:'0 0 10px'}}>Campagnes existantes</h4>{adLoading?<p style={{fontSize:13}}>Chargement des campagnes…</p>:adCampaigns.length===0?<p style={{fontSize:13,color:'var(--muted-foreground,#94a3b8)'}}>Aucune campagne récupérée depuis l’API Meta.</p>:<div style={{display:'grid',gap:8}}>{adCampaigns.map(c=><div key={c.id} style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',padding:11,border:'1px solid var(--border,#334155)',borderRadius:10}}><span><strong>{c.name}</strong><small style={{display:'block',color:'var(--muted-foreground,#94a3b8)'}}>{c.accountName} · {c.objective}</small></span><span style={{fontSize:12}}>{c.status}</span></div>)}</div>}</div>
+        <div style={{marginTop:20}}><h4 style={{margin:'0 0 10px'}}>Campagnes existantes</h4>{adLoading?<p style={{fontSize:13}}>Chargement des campagnes…</p>:adCampaigns.length===0?<p style={{fontSize:13,color:'var(--muted-foreground,#94a3b8)'}}>Aucune campagne récupérée depuis l’API Meta.</p>:<div style={{display:'grid',gap:8}}>{adCampaigns.map(c=><div key={c.id} style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',padding:11,border:'1px solid var(--border,#334155)',borderRadius:10}}><span><strong>{c.name}</strong><small style={{display:'block',color:'var(--muted-foreground,#94a3b8)'}}>{c.accountName} · {c.objective}</small></span><span style={{display:'flex',alignItems:'center',gap:8,fontSize:12}}>{c.status}{String(c.status).toUpperCase()!=='PAUSED'&&<button type="button" className="workspace-secondary" disabled={saving} onClick={()=>void pauseMetaCampaign(c)} style={{padding:'6px 9px'}}>Pause</button>}</span></div>)}</div>}</div>
       </div>
       <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:16,fontSize:12}}><span className="status-pill">Insights API</span><span className="status-pill">Meta Campaigns</span><span className="status-pill">Calendrier éditorial · prochaine étape</span><span className="status-pill">LinkedIn & TikTok · prochaine étape</span></div>
       <small style={{display:'block',marginTop:12,color:'var(--muted-foreground,#94a3b8)'}}><CalendarClock size={13} style={{display:'inline',verticalAlign:'middle'}}/> Une campagne seule ne diffuse aucune annonce : l’ensemble publicitaire, l’audience, le budget et la création restent à configurer avant publication.</small>
