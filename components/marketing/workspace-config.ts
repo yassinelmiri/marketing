@@ -1,5 +1,5 @@
 import {
-  BarChart3, LayoutDashboard, Mail, MessageCircle, Settings, ShieldCheck, Smartphone,
+  BarChart3, LayoutDashboard, Mail, MessageCircle, Settings, ShieldCheck, Smartphone, Share2,
   Users, Globe, ListTodo, Search,
 } from 'lucide-react'
 import type { ViewKey } from '@/lib/permissions'
@@ -22,6 +22,7 @@ export const NAV_ITEMS: NavigationItem[] = [
   { key: 'email', label: 'E-mail', icon: Mail, section: 'Communication' },
   { key: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, section: 'Communication' },
   { key: 'sms', label: 'SMS', icon: Smartphone, section: 'Communication' },
+  { key: 'social-media', label: 'Social Media & Ads', icon: Share2, section: 'Communication' },
   { key: 'admin-users', label: 'Administration', icon: ShieldCheck, adminOnly: true, section: 'Administration' },
   { key: 'settings', label: 'Paramètres', icon: Settings, section: 'Administration' },
 ]
@@ -36,6 +37,7 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
   whatsapp: { title: 'Campagnes WhatsApp', subtitle: 'Importez vos contacts, préparez vos messages et suivez les envois manuels via WhatsApp Web.' },
   email: { title: 'Envoi e-mail', subtitle: 'Configurez vos expéditeurs, choisissez une liste et consultez l’historique des envois.' },
   sms: { title: 'Envoi SMS', subtitle: 'Gérez vos téléphones Android, les consentements, les modèles et les campagnes envoyées via carte SIM.' },
+  'social-media': { title: 'Social Media & Ads', subtitle: 'Connectez les comptes officiels de chaque projet, suivez les performances et pilotez les publicités.' },
   'admin-users': { title: 'Administration', subtitle: 'Gérez les comptes utilisateurs, attribuez les rôles et contrôlez les accès à chaque module.' },
   settings: { title: 'Paramètres', subtitle: 'Mettez à jour votre profil et modifiez votre mot de passe en toute sécurité.' },
 }
