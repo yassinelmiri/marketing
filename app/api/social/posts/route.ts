@@ -123,6 +123,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Publication ou projet invalide.' }, { status: 400 })
   }
   if (!caption) return NextResponse.json({ error: 'Le texte de la publication est obligatoire.' }, { status: 400 })
+  if (body.platform === 'instagram' && mediaUrls.length === 0) return NextResponse.json({ error: 'Instagram nécessite au moins un média HTTPS.' }, { status: 400 })
   if (scheduledAt && (!Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now())) {
     return NextResponse.json({ error: 'La date de programmation doit être dans le futur.' }, { status: 400 })
   }
