@@ -73,14 +73,14 @@ export async function GET(request: NextRequest) {
         await client.query(
           `INSERT INTO social_connections(project_id,platform,provider_account_id,account_name,account_url,encrypted_access_token,token_expires_at,status,metadata,connected_by,last_checked_at)
            VALUES($1,'facebook',$2,$3,$4,$5,$6,'connected',$7::jsonb,$8,now())
-           ON CONFLICT(project_id,platform,provider_account_id) DO UPDATE SET account_name=EXCLUDED.account_name,account_url=EXCLUDED.account_url,encrypted_access_token=EXCLUDED.encrypted_access_token,token_expires_at=EXCLUDED.token_expires_at,status='connected',metadata=EXCLUDED.metadata,updated_at=now(),last_checked_at=now()`,
+           ON CONFLICT(project_id,platform,provider_account_id,connected_by) DO UPDATE SET account_name=EXCLUDED.account_name,account_url=EXCLUDED.account_url,encrypted_access_token=EXCLUDED.encrypted_access_token,token_expires_at=EXCLUDED.token_expires_at,status='connected',metadata=EXCLUDED.metadata,connected_by=EXCLUDED.connected_by,updated_at=now(),last_checked_at=now()`,
           [oauthState.project_id,page.id,page.name,page.link ?? `https://facebook.com/${page.id}`,encryptMetaToken(page.access_token),baseExpiry,JSON.stringify({ source:'meta_oauth', pageId:page.id }),oauthState.user_id],
         )
         if (page.instagram_business_account?.id) {
           await client.query(
             `INSERT INTO social_connections(project_id,platform,provider_account_id,account_name,account_url,encrypted_access_token,token_expires_at,status,metadata,connected_by,last_checked_at)
              VALUES($1,'instagram',$2,$3,$4,$5,$6,'connected',$7::jsonb,$8,now())
-             ON CONFLICT(project_id,platform,provider_account_id) DO UPDATE SET account_name=EXCLUDED.account_name,account_url=EXCLUDED.account_url,encrypted_access_token=EXCLUDED.encrypted_access_token,token_expires_at=EXCLUDED.token_expires_at,status='connected',metadata=EXCLUDED.metadata,connected_by=EXCLUDED.connected_by,updated_at=now(),last_checked_at=now()`,
+             ON CONFLICT(project_id,platform,provider_account_id,connected_by) DO UPDATE SET account_name=EXCLUDED.account_name,account_url=EXCLUDED.account_url,encrypted_access_token=EXCLUDED.encrypted_access_token,token_expires_at=EXCLUDED.token_expires_at,status='connected',metadata=EXCLUDED.metadata,connected_by=EXCLUDED.connected_by,updated_at=now(),last_checked_at=now()`,
             [oauthState.project_id,page.instagram_business_account.id,page.instagram_business_account.username || page.name,`https://instagram.com/${page.instagram_business_account.username || ''}`,encryptMetaToken(page.access_token),baseExpiry,JSON.stringify({ source:'meta_oauth', pageId:page.id }),oauthState.user_id],
           )
         }
@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
         await client.query(
           `INSERT INTO social_connections(project_id,platform,provider_account_id,account_name,encrypted_access_token,token_expires_at,status,metadata,connected_by,last_checked_at)
            VALUES($1,'meta_ads',$2,$3,$4,$5,'connected',$6::jsonb,$7,now())
-           ON CONFLICT(project_id,platform,provider_account_id) DO UPDATE SET account_name=EXCLUDED.account_name,encrypted_access_token=EXCLUDED.encrypted_access_token,token_expires_at=EXCLUDED.token_expires_at,status='connected',metadata=EXCLUDED.metadata,connected_by=EXCLUDED.connected_by,updated_at=now(),last_checked_at=now()`,
+           ON CONFLICT(project_id,platform,provider_account_id,connected_by) DO UPDATE SET account_name=EXCLUDED.account_name,encrypted_access_token=EXCLUDED.encrypted_access_token,token_expires_at=EXCLUDED.token_expires_at,status='connected',metadata=EXCLUDED.metadata,connected_by=EXCLUDED.connected_by,updated_at=now(),last_checked_at=now()`,
           [oauthState.project_id,account.id,account.name,encryptMetaToken(longToken.access_token),baseExpiry,JSON.stringify({ accountId:account.account_id,currency:account.currency ?? null,accountStatus:account.account_status ?? null,source:'meta_oauth' }),oauthState.user_id],
         )
       }
