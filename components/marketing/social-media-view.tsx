@@ -12,7 +12,8 @@ type Member = { project_id:number; user_id:number }
 type Connection = { id:number; project_id:number; platform:string; provider_account_id:string; account_name:string; account_url:string; status:string; connected_by?:number|null; token_expires_at:string|null; last_checked_at:string|null; metadata:Record<string,unknown> }
 type User = { id:number; prenom:string; nom:string; email:string }
 type Insights = { totals:{impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}; accounts?:Array<{accountId:string;accountName:string;impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}>; daily?:Array<{date:string;impressions:number;clicks:number;spend:number}>; errors:string[]; range:string; connectedAccounts:number; currency?:string|null }
-type AdCampaign = { id:string; name:string; objective:string; status:string; connectionId:number; accountName:string }\ntype SocialPost = { id:number; platform:string; caption:string; status:string; scheduled_at:string|null; published_at:string|null; account_name?:string|null; created_at:string }
+type AdCampaign = { id:string; name:string; objective:string; status:string; connectionId:number; accountName:string }
+type SocialPost = { id:number; platform:string; caption:string; status:string; scheduled_at:string|null; published_at:string|null; account_name?:string|null; created_at:string }
 
 const platformMeta:Record<string,{label:string;icon:ComponentType<BrandIconProps>;color:string}> = {
   facebook:{label:'Facebook Page',icon:FacebookBrandIcon,color:'#1877f2'},
@@ -43,7 +44,14 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
   const [campaignName,setCampaignName]=useState('')
   const [campaignObjective,setCampaignObjective]=useState('OUTCOME_TRAFFIC')
   const [adAccountId,setAdAccountId]=useState<number|null>(null)
-  const [selectedDetail,setSelectedDetail]=useState<{kind:'connection';item:Connection}|{kind:'campaign';item:AdCampaign}|null>(null)\n  const [posts,setPosts]=useState<SocialPost[]>([])\n  const [postPlatform,setPostPlatform]=useState('facebook')\n  const [postConnectionId,setPostConnectionId]=useState<number|null>(null)\n  const [postCaption,setPostCaption]=useState('')\n  const [postMediaUrls,setPostMediaUrls]=useState('')\n  const [postScheduledAt,setPostScheduledAt]=useState('')\n  const [postSaving,setPostSaving]=useState(false)
+  const [selectedDetail,setSelectedDetail]=useState<{kind:'connection';item:Connection}|{kind:'campaign';item:AdCampaign}|null>(null)
+  const [posts,setPosts]=useState<SocialPost[]>([])
+  const [postPlatform,setPostPlatform]=useState('facebook')
+  const [postConnectionId,setPostConnectionId]=useState<number|null>(null)
+  const [postCaption,setPostCaption]=useState('')
+  const [postMediaUrls,setPostMediaUrls]=useState('')
+  const [postScheduledAt,setPostScheduledAt]=useState('')
+  const [postSaving,setPostSaving]=useState(false)
 
   const refresh=useCallback(async()=>{
     setLoading(true);setError('')
