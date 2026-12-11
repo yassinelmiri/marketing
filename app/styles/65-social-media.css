@@ -1,69 +1,69 @@
 /* Social Media & Ads — styles isolés de la page */
-.social-media-page {
+.workspace-section:has(#social-performance) {
   --social-accent: #6366f1;
   --social-surface: var(--card, rgba(15, 23, 42, .72));
   --social-border: var(--border, rgba(148, 163, 184, .22));
   min-width: 0;
 }
-.social-media-page *,
-.social-media-page *::before,
-.social-media-page *::after { box-sizing: border-box; }
-.social-media-page .workspace-panel {
+.workspace-section:has(#social-performance) *,
+.workspace-section:has(#social-performance) *::before,
+.workspace-section:has(#social-performance) *::after { box-sizing: border-box; }
+.workspace-section:has(#social-performance) .workspace-panel {
   min-width: 0;
   border-color: var(--social-border);
   border-radius: 16px;
   transition: border-color .18s ease, box-shadow .18s ease;
 }
-.social-media-page .workspace-panel:focus-within {
+.workspace-section:has(#social-performance) .workspace-panel:focus-within {
   border-color: color-mix(in srgb, var(--social-accent) 45%, var(--social-border));
 }
-.social-media-page button,
-.social-media-page select,
-.social-media-page input,
-.social-media-page textarea { font: inherit; }
-.social-media-page button { transition: transform .16s ease, filter .16s ease, border-color .16s ease; }
-.social-media-page button:not(:disabled):hover { filter: brightness(1.08); }
-.social-media-page button:not(:disabled):active { transform: translateY(1px); }
-.social-media-page button:focus-visible,
-.social-media-page a:focus-visible,
-.social-media-page select:focus-visible,
-.social-media-page input:focus-visible,
-.social-media-page textarea:focus-visible {
+.workspace-section:has(#social-performance) button,
+.workspace-section:has(#social-performance) select,
+.workspace-section:has(#social-performance) input,
+.workspace-section:has(#social-performance) textarea { font: inherit; }
+.workspace-section:has(#social-performance) button { transition: transform .16s ease, filter .16s ease, border-color .16s ease; }
+.workspace-section:has(#social-performance) button:not(:disabled):hover { filter: brightness(1.08); }
+.workspace-section:has(#social-performance) button:not(:disabled):active { transform: translateY(1px); }
+.workspace-section:has(#social-performance) button:focus-visible,
+.workspace-section:has(#social-performance) a:focus-visible,
+.workspace-section:has(#social-performance) select:focus-visible,
+.workspace-section:has(#social-performance) input:focus-visible,
+.workspace-section:has(#social-performance) textarea:focus-visible {
   outline: 2px solid var(--social-accent);
   outline-offset: 3px;
 }
-.social-media-page button:disabled { cursor: not-allowed; opacity: .58; }
-.social-media-page nav[aria-label="Navigation des comptes connectés"] {
+.workspace-section:has(#social-performance) button:disabled { cursor: not-allowed; opacity: .58; }
+.workspace-section:has(#social-performance) nav[aria-label="Navigation des comptes connectés"] {
   position: sticky;
   top: 8px;
   z-index: 5;
   backdrop-filter: blur(14px);
   box-shadow: 0 8px 24px rgba(2, 6, 23, .08);
 }
-.social-media-page nav[aria-label="Navigation des comptes connectés"] a:hover {
+.workspace-section:has(#social-performance) nav[aria-label="Navigation des comptes connectés"] a:hover {
   background: color-mix(in srgb, var(--social-accent) 14%, transparent) !important;
   border-color: color-mix(in srgb, var(--social-accent) 45%, var(--social-border)) !important;
 }
-.social-media-page #social-facebook,
-.social-media-page #social-instagram,
-.social-media-page #social-other-accounts,
-.social-media-page #social-performance,
-.social-media-page #social-publishing,
-.social-media-page #social-reports { scroll-margin-top: 92px; }
-.social-media-page #social-performance,
-.social-media-page #social-publishing,
-.social-media-page #social-reports { overflow: hidden; }
-.social-media-page #social-performance svg { max-width: 100%; }
-.social-media-page .settings-field { min-width: 0; }
-.social-media-page .settings-field input,
-.social-media-page .settings-field select,
-.social-media-page .settings-field textarea {
+.workspace-section:has(#social-performance) #social-facebook,
+.workspace-section:has(#social-performance) #social-instagram,
+.workspace-section:has(#social-performance) #social-other-accounts,
+.workspace-section:has(#social-performance) #social-performance,
+.workspace-section:has(#social-performance) #social-publishing,
+.workspace-section:has(#social-performance) #social-reports { scroll-margin-top: 92px; }
+.workspace-section:has(#social-performance) #social-performance,
+.workspace-section:has(#social-performance) #social-publishing,
+.workspace-section:has(#social-performance) #social-reports { overflow: hidden; }
+.workspace-section:has(#social-performance) #social-performance svg { max-width: 100%; }
+.workspace-section:has(#social-performance) .settings-field { min-width: 0; }
+.workspace-section:has(#social-performance) .settings-field input,
+.workspace-section:has(#social-performance) .settings-field select,
+.workspace-section:has(#social-performance) .settings-field textarea {
   width: 100%;
   min-width: 0;
   max-width: 100%;
 }
-.social-media-page .email-activity-backdrop { z-index: 100; }
-.social-media-page .email-activity-dialog {
+.workspace-section:has(#social-performance) .email-activity-backdrop { z-index: 100; }
+.workspace-section:has(#social-performance) .email-activity-dialog {
   width: min(920px, calc(100vw - 28px));
   max-height: min(88vh, 900px);
   overflow: auto;
@@ -72,30 +72,30 @@
   border-radius: 18px;
   box-shadow: 0 24px 80px rgba(2, 6, 23, .32);
 }
-.social-media-page video,
-.social-media-page img { max-width: 100%; }
+.workspace-section:has(#social-performance) video,
+.workspace-section:has(#social-performance) img { max-width: 100%; }
 @media (max-width: 760px) {
-  .social-media-page { padding-inline: 10px !important; }
-  .social-media-page > .workspace-panel:first-child { padding: 17px !important; }
-  .social-media-page #social-performance,
-  .social-media-page #social-publishing,
-  .social-media-page #social-reports { padding: 16px !important; }
-  .social-media-page nav[aria-label="Navigation des comptes connectés"] {
+  .workspace-section:has(#social-performance) { padding-inline: 10px !important; }
+  .workspace-section:has(#social-performance) > .workspace-panel:first-child { padding: 17px !important; }
+  .workspace-section:has(#social-performance) #social-performance,
+  .workspace-section:has(#social-performance) #social-publishing,
+  .workspace-section:has(#social-performance) #social-reports { padding: 16px !important; }
+  .workspace-section:has(#social-performance) nav[aria-label="Navigation des comptes connectés"] {
     position: relative;
     top: auto;
     overflow-x: auto;
     flex-wrap: nowrap !important;
     scrollbar-width: thin;
   }
-  .social-media-page nav[aria-label="Navigation des comptes connectés"] a { flex: 0 0 auto; }
-  .social-media-page .email-activity-dialog {
+  .workspace-section:has(#social-performance) nav[aria-label="Navigation des comptes connectés"] a { flex: 0 0 auto; }
+  .workspace-section:has(#social-performance) .email-activity-dialog {
     width: calc(100vw - 16px);
     max-height: 92vh;
     border-radius: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .social-media-page *,
-  .social-media-page *::before,
-  .social-media-page *::after { transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .workspace-section:has(#social-performance) *,
+  .workspace-section:has(#social-performance) *::before,
+  .workspace-section:has(#social-performance) *::after { transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
