@@ -15,8 +15,8 @@ export async function GET(request: NextRequest) {
   if (!admin && !(await hasPermission(user, 'social-media.access'))) return NextResponse.json({ error: 'Accès refusé.' }, { status: 403 })
   const projectId = Number(request.nextUrl.searchParams.get('projectId'))
   if (!Number.isSafeInteger(projectId) || projectId <= 0) return NextResponse.json({ error: 'Projet invalide.' }, { status: 400 })
-  const membership = await db.query('SELECT EXISTS(SELECT 1 FROM social_projects p WHERE p.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM social_project_members m WHERE m.project_id=p.id AND m.user_id=$3))) AS allowed', [projectId,admin,user.id])
-  if (!membership.rows[0]?.allowed) return NextResponse.json({ error: 'Ce projet ne vous est pas attribué.' }, { status: 403 })
+  const project = await db.query('SELECT id FROM social_projects WHERE id=$1', [projectId])
+  if (!project.rows[0]) return NextResponse.json({ error: 'Projet introuvable.' }, { status: 404 })
   const appId = process.env.META_APP_ID
   const appSecret = process.env.META_APP_SECRET
   const redirectUri = process.env.META_REDIRECT_URI || new URL('/api/social/meta/callback', process.env.APP_URL || request.nextUrl.origin).toString()
