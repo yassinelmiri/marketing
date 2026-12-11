@@ -34,7 +34,7 @@ function MediaFilePreview({file}:{file:File}) {
     : <img src={previewUrl} alt={file.name} style={{width:'100%',height:150,objectFit:'cover',borderRadius:10,background:'rgba(148,163,184,.12)'}}/>
 }
 
-export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}) {
+export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
   const [projects,setProjects]=useState<Project[]>([])
   const [connections,setConnections]=useState<Connection[]>([])
   const [loading,setLoading]=useState(true)
