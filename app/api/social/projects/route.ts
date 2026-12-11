@@ -40,35 +40,9 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
-  const originError = sameOriginError(request)
-  if (originError) return originError
-  const auth = await access()
-  if ('response' in auth) return auth.response
-  if (!auth.admin) return NextResponse.json({ error: 'Seul un administrateur peut créer ou gérer les projets.' }, { status: 403 })
-  let body: Record<string, unknown>
-  try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
-  const action = String(body.action ?? '')
-  try {
-    if (action === 'create') {
-      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 160) : ''
-      const description = typeof body.description === 'string' ? body.description.trim().slice(0, 3000) : ''
-      if (!name) return NextResponse.json({ error: 'Le nom du projet est obligatoire.' }, { status: 400 })
-      const client = await db.connect()
-      let created
-      try {
-        await client.query('BEGIN')
-        created = await client.query('INSERT INTO social_projects(name,description,created_by) VALUES($1,$2,$3) RETURNING id,name,description,color,is_active,created_at', [name, description, auth.user.id])
-        await client.query('COMMIT')
-      } catch (error) {
-        await client.query('ROLLBACK')
-        throw error
-      } finally { client.release() }
-      return NextResponse.json({ project: created.rows[0] }, { status: 201 })
-    }
-    return NextResponse.json({ error: 'Action inconnue.' }, { status: 400 })
-  } catch (error) {
-    console.error('[social/projects] POST:', error)
-    return NextResponse.json({ error: 'Opération Social Media impossible.' }, { status: 500 })
-  }
+export async function POST() {
+  return NextResponse.json(
+    { error: 'La création de projets Social Media est désactivée.' },
+    { status: 410 },
+  )
 }
