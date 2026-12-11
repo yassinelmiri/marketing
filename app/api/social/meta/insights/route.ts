@@ -15,10 +15,6 @@ export async function GET(request:NextRequest){
   if(!user)return NextResponse.json({error:'Connexion requise.'},{status:401})
   const admin=await hasFullWorkspaceAccess(user.role_id)
   if(!admin&&!(await hasPermission(user,'social-media.access')))return NextResponse.json({error:'Accès refusé.'},{status:403})
-  const projectId=Number(request.nextUrl.searchParams.get('projectId'))
-  if(!Number.isSafeInteger(projectId)||projectId<=0)return NextResponse.json({error:'Projet invalide.'},{status:400})
-  const allowed=await db.query('SELECT EXISTS(SELECT 1 FROM social_projects WHERE id=$1) AS allowed',[projectId])
-  if(!allowed.rows[0]?.allowed)return NextResponse.json({error:'Projet non attribué.'},{status:403})
   const requestedRange=request.nextUrl.searchParams.get('range')??'last_30d'
   const datePreset=['last_7d','last_30d','last_90d'].includes(requestedRange)?requestedRange:'last_30d'
   const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE project_id=$1 AND platform='meta_ads' AND status='connected' AND connected_by=$2 ORDER BY account_name",[projectId,user.id])
