@@ -104,3 +104,92 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Impossible d’enregistrer la publication.' }, { status: 500 })
   }
 }
+
+export async function PATCH(request: NextRequest) {
+  const originError = sameOriginError(request)
+  if (originError) return originError
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
+
+  const id = Number(body.id)
+  const projectId = Number(body.projectId)
+  const caption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 5000) : ''
+  const scheduledAt = typeof body.scheduledAt === 'string' && body.scheduledAt ? new Date(body.scheduledAt) : null
+  const mediaUrls = Array.isArray(body.mediaUrls)
+    ? body.mediaUrls.filter((value): value is string => typeof value === 'string' && /^https:\/\//i.test(value)).slice(0, 10)
+    : []
+
+  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(projectId) || projectId !== 1) {
+    return NextResponse.json({ error: 'Publication ou projet invalide.' }, { status: 400 })
+  }
+  if (!caption) return NextResponse.json({ error: 'Le texte de la publication est obligatoire.' }, { status: 400 })
+  if (scheduledAt && (!Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now())) {
+    return NextResponse.json({ error: 'La date de programmation doit être dans le futur.' }, { status: 400 })
+  }
+
+  const auth = await getAccess()
+  if ('response' in auth) return auth.response
+  try {
+    const result = await db.query(
+      `UPDATE social_posts p
+          SET caption=$1, media_urls=$2::jsonb, scheduled_at=$3, status=$4
+        WHERE p.id=$5 AND p.created_by=$6
+          AND (p.project_id=$7 OR p.project_id IS NULL)
+          AND p.status IN ('draft','scheduled')
+          AND p.external_post_id IS NULL
+          AND EXISTS (
+            SELECT 1 FROM social_connections c
+             WHERE c.id=p.connection_id AND c.platform=p.platform
+               AND c.connected_by=$6
+          )
+        RETURNING p.id,p.project_id,p.connection_id,p.platform,p.caption,p.media_urls,p.status,p.scheduled_at,p.published_at,p.created_at`,
+      [caption, JSON.stringify(mediaUrls), scheduledAt?.toISOString() ?? null, scheduledAt ? 'scheduled' : 'draft', id, auth.user.id, projectId],
+    )
+    if (!result.rows[0]) {
+      return NextResponse.json({ error: 'Modification impossible : publication introuvable, non autorisée ou déjà publiée.' }, { status: 404 })
+    }
+    return NextResponse.json({ post: result.rows[0], message: scheduledAt ? 'Publication mise à jour et reprogrammée dans le calendrier.' : 'Brouillon mis à jour.' })
+  } catch (error) {
+    console.error('[social/posts] PATCH:', error)
+    return NextResponse.json({ error: 'Impossible de modifier la publication.' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const originError = sameOriginError(request)
+  if (originError) return originError
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
+
+  const id = Number(body.id)
+  const projectId = Number(body.projectId)
+  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(projectId) || projectId !== 1) {
+    return NextResponse.json({ error: 'Publication ou projet invalide.' }, { status: 400 })
+  }
+
+  const auth = await getAccess()
+  if ('response' in auth) return auth.response
+  try {
+    const result = await db.query(
+      `DELETE FROM social_posts p
+        WHERE p.id=$1 AND p.created_by=$2
+          AND (p.project_id=$3 OR p.project_id IS NULL)
+          AND p.status IN ('draft','scheduled')
+          AND p.external_post_id IS NULL
+          AND EXISTS (
+            SELECT 1 FROM social_connections c
+             WHERE c.id=p.connection_id AND c.platform=p.platform
+               AND c.connected_by=$2
+          )
+        RETURNING p.id`,
+      [id, auth.user.id, projectId],
+    )
+    if (!result.rows[0]) {
+      return NextResponse.json({ error: 'Suppression impossible : seule une publication non envoyée que vous possédez peut être supprimée.' }, { status: 404 })
+    }
+    return NextResponse.json({ message: 'Publication supprimée.' })
+  } catch (error) {
+    console.error('[social/posts] DELETE:', error)
+    return NextResponse.json({ error: 'Impossible de supprimer la publication.' }, { status: 500 })
+  }
+}
