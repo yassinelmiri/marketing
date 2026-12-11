@@ -15,7 +15,7 @@ export async function GET(request:NextRequest){
   if(!admin&&!(await hasPermission(user,'social-media.access')))return NextResponse.json({error:'Accès refusé.'},{status:403})
   const requestedRange=request.nextUrl.searchParams.get('range')??'last_30d'
   const datePreset=['last_7d','last_30d','last_90d'].includes(requestedRange)?requestedRange:'last_30d'
-  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE platform='meta_ads' AND status='connected' AND connected_by=$1 ORDER BY account_name",[user.id])
+  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE platform='meta_ads' AND status='connected' AND connected_by=$1 ORDER BY account_name",[user.id])
   const campaigns:Array<Record<string,unknown>>=[]
   const errors:string[]=[]
   for(const account of accounts.rows){
@@ -40,7 +40,7 @@ export async function GET(request:NextRequest){
       }
       for(const campaign of accountCampaigns){
         const id=String(campaign.id??'')
-        campaigns.push({...campaign,connectionId:Number(account.id),accountName:String(account.account_name),performance:metricsByCampaign.get(id)??null})
+        campaigns.push({...campaign,connectionId:Number(account.id),accountName:String(account.account_name),currency:typeof account.metadata?.currency==='string'?account.metadata.currency:null,performance:metricsByCampaign.get(id)??null})
       }
     }catch(error){errors.push(`${account.account_name}: ${error instanceof Error?error.message:'Erreur API'}`)}
   }
