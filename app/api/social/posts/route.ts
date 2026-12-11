@@ -7,25 +7,18 @@ import { sameOriginError } from '@/lib/api/request-security'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-async function getAccess(projectId: number) {
+async function getAccess() {
   const user = await getCurrentUser()
   if (!user) return { response: NextResponse.json({ error: 'Connexion requise.' }, { status: 401 }) } as const
   const admin = await hasFullWorkspaceAccess(user.role_id)
   if (!admin && !(await hasPermission(user, 'social-media.access'))) {
     return { response: NextResponse.json({ error: 'Accès au module refusé.' }, { status: 403 }) } as const
   }
-  const allowed = await db.query(
-    'SELECT EXISTS(SELECT 1 FROM social_projects WHERE id=$1) AS allowed',
-    [projectId],
-  )
-  if (!allowed.rows[0]?.allowed) return { response: NextResponse.json({ error: 'Projet non attribué.' }, { status: 403 }) } as const
   return { user, admin } as const
 }
 
 export async function GET(request: NextRequest) {
-  const projectId = Number(request.nextUrl.searchParams.get('projectId'))
-  if (!Number.isSafeInteger(projectId) || projectId <= 0) return NextResponse.json({ error: 'Projet invalide.' }, { status: 400 })
-  const auth = await getAccess(projectId)
+  const auth = await getAccess()
   if ('response' in auth) return auth.response
   try {
     const result = await db.query(
@@ -33,10 +26,10 @@ export async function GET(request: NextRequest) {
               c.account_name
          FROM social_posts p
          LEFT JOIN social_connections c ON c.id=p.connection_id
-        WHERE p.project_id=$1 AND p.created_by=$2
+        WHERE p.created_by=$1
         ORDER BY CASE WHEN p.status='scheduled' THEN 0 ELSE 1 END,p.scheduled_at ASC NULLS LAST,p.created_at DESC
         LIMIT 100`,
-      [projectId, auth.user.id],
+      [auth.user.id],
     )
     return NextResponse.json({ posts: result.rows }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
@@ -51,7 +44,6 @@ export async function POST(request: NextRequest) {
   let body: Record<string, unknown>
   try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
 
-  const projectId = Number(body.projectId)
   const connectionId = Number(body.connectionId)
   const caption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 5000) : ''
   const platform = typeof body.platform === 'string' ? body.platform : ''
@@ -60,8 +52,8 @@ export async function POST(request: NextRequest) {
     ? body.mediaUrls.filter((value): value is string => typeof value === 'string' && /^https:\/\//i.test(value)).slice(0, 10)
     : []
 
-  if (!Number.isSafeInteger(projectId) || projectId <= 0 || !Number.isSafeInteger(connectionId) || connectionId <= 0) {
-    return NextResponse.json({ error: 'Projet ou compte invalide.' }, { status: 400 })
+  if (!Number.isSafeInteger(connectionId) || connectionId <= 0) {
+    return NextResponse.json({ error: 'Compte invalide.' }, { status: 400 })
   }
   if (!['facebook', 'instagram', 'linkedin', 'tiktok'].includes(platform) || !caption) {
     return NextResponse.json({ error: 'Choisissez une plateforme et saisissez le texte du post.' }, { status: 400 })
@@ -73,24 +65,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Instagram nécessite au moins une URL HTTPS de média pour préparer la publication.' }, { status: 400 })
   }
 
-  const auth = await getAccess(projectId)
+  const auth = await getAccess()
   if ('response' in auth) return auth.response
   try {
     const connection = await db.query(
       `SELECT id FROM social_connections
-        WHERE id=$1 AND project_id=$2 AND platform=$3 AND status='connected'
-          AND connected_by=$4
+        WHERE id=$1 AND platform=$2 AND status='connected'
+          AND connected_by=$3
         LIMIT 1`,
-      [connectionId, projectId, platform, auth.user.id],
+      [connectionId, platform, auth.user.id],
     )
     if (!connection.rows[0]) return NextResponse.json({ error: 'Ce compte connecté ne correspond pas à la plateforme ou au projet sélectionné.' }, { status: 400 })
 
     const status = scheduledAt ? 'scheduled' : 'draft'
     const result = await db.query(
       `INSERT INTO social_posts(project_id,connection_id,platform,caption,media_urls,status,scheduled_at,created_by)
-       VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8)
+       VALUES(NULL,$1,$2,$3,$4::jsonb,$5,$6,$7)
        RETURNING id,project_id,connection_id,platform,caption,media_urls,status,scheduled_at,created_at`,
-      [projectId, connectionId, platform, caption, JSON.stringify(mediaUrls), status, scheduledAt?.toISOString() ?? null, auth.user.id],
+      [connectionId, platform, caption, JSON.stringify(mediaUrls), status, scheduledAt?.toISOString() ?? null, auth.user.id],
     )
     return NextResponse.json({
       post: result.rows[0],
