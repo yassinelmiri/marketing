@@ -230,7 +230,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
           <span style={{width:38,height:38,display:'grid',placeItems:'center',borderRadius:11,background:meta.color+'18'}}><Icon size={21} color={meta.color}/></span>
           <div><h3 style={{margin:0,fontSize:17}}>{title}</h3><p style={{margin:'4px 0 0',fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}>{description}</p></div>
         </div>
-        <span style={{fontSize:12,fontWeight:700,padding:'6px 10px',borderRadius:99,background:meta.color+'18',color:meta.color}>{group.filter(c=>c.status==='connected').length} connecté(s)</span>
+        <span style={{fontSize:12,fontWeight:700,padding:'6px 10px',borderRadius:99,background:meta.color+'18',color:meta.color}}>{group.filter(c=>c.status==='connected').length} connecté(s)</span>
       </div>
       {group.length===0
         ? <div style={{padding:18,border:'1px dashed var(--border,#475569)',borderRadius:12,textAlign:'center',color:'var(--muted-foreground,#94a3b8)',fontSize:13}}>Aucun compte {title} associé à ce projet. Utilisez « Connecter Meta Business » pour importer les comptes disponibles.</div>
