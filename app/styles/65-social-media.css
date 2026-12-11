@@ -346,3 +346,14 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Editorial calendar */
+.workspace-section:has(#social-performance) .social-calendar-grid { align-items: stretch; }
+.workspace-section:has(#social-performance) .social-calendar-day { overflow: hidden; transition: border-color .16s ease, background .16s ease; }
+.workspace-section:has(#social-performance) .social-calendar-day:hover { border-color: rgba(99,102,241,.42) !important; }
+@media (max-width: 760px) {
+  .workspace-section:has(#social-performance) .social-calendar-grid { min-width: 680px !important; }
+  .workspace-section:has(#social-performance) .social-editorial-calendar { overflow-x: auto; padding-bottom: 8px; }
+  .workspace-section:has(#social-performance) .social-calendar-day { min-height: 100px !important; }
+}
