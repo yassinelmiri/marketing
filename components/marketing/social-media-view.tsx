@@ -50,6 +50,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
   const [postConnectionId,setPostConnectionId]=useState<number|null>(null)
   const [postCaption,setPostCaption]=useState('')
   const [postMediaUrls,setPostMediaUrls]=useState('')
+  const [postMediaFiles,setPostMediaFiles]=useState<File[]>([])
   const [postScheduledAt,setPostScheduledAt]=useState('')
   const [postSaving,setPostSaving]=useState(false)
 
@@ -134,9 +135,19 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
     if(!selectedProject||!postConnectionId||!postCaption.trim())return
     setPostSaving(true);setError('')
     try{
-      const response=await fetch('/api/social/posts',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({projectId:selectedProject,connectionId:postConnectionId,platform:postPlatform,caption:postCaption,mediaUrls:postMediaUrls.split(/\n|,/).map(value=>value.trim()).filter(Boolean),scheduledAt:postScheduledAt?new Date(postScheduledAt).toISOString():null})})
+      let uploadedUrls:string[]=[]
+      if(postMediaFiles.length){
+        const formData=new FormData()
+        postMediaFiles.forEach(file=>formData.append('files',file))
+        const uploadResponse=await fetch('/api/social/uploads?projectId='+selectedProject,{method:'POST',body:formData,credentials:'same-origin'})
+        const uploadData=await uploadResponse.json()
+        if(!uploadResponse.ok)throw new Error(uploadData.error||'Téléversement des médias impossible.')
+        uploadedUrls=(uploadData.files??[]).map((file:{url:string})=>file.url)
+      }
+      const mediaUrls=[...postMediaUrls.split(/\n|,/).map(value=>value.trim()).filter(Boolean),...uploadedUrls]
+      const response=await fetch('/api/social/posts',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({projectId:selectedProject,connectionId:postConnectionId,platform:postPlatform,caption:postCaption,mediaUrls,scheduledAt:postScheduledAt?new Date(postScheduledAt).toISOString():null})})
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Enregistrement impossible.')
-      setNotice(data.message||'Publication enregistrée.');setPostCaption('');setPostMediaUrls('');setPostScheduledAt('')
+      setNotice(data.message||'Publication enregistrée.');setPostCaption('');setPostMediaUrls('');setPostMediaFiles([]);setPostScheduledAt('')
       const list=await fetch('/api/social/posts?projectId='+selectedProject,{cache:'no-store'}).then(r=>r.json());setPosts(Array.isArray(list.posts)?list.posts:[])
     }catch(e){setError(e instanceof Error?e.message:'Enregistrement impossible.')}finally{setPostSaving(false)}
   }
@@ -196,7 +207,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
     window.location.assign('/api/social/meta/connect?projectId='+selectedProject)
   }
 
-  return <section className="workspace-section">
+  return <section className="workspace-section" style={{width:'100%',maxWidth:1540,marginInline:'auto',paddingInline:16,boxSizing:'border-box'}}>
     <div className="workspace-panel" style={{padding:24,marginBottom:20}}>
       <div style={{display:'flex',justifyContent:'space-between',gap:16,alignItems:'center',flexWrap:'wrap'}}>
         <div><span className="settings-eyebrow">SOCIAL MEDIA & ADS MANAGER</span><h2 style={{margin:'8px 0 4px'}}>Tous vos réseaux, projet par projet</h2><p style={{margin:0,color:'var(--muted-foreground,#94a3b8)'}}>Connectez les vrais comptes sociaux et publicitaires via les API officielles.</p></div>
@@ -214,7 +225,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(155px,1fr))',gap:10,marginBottom:16}}>
       {[{label:'Pages Facebook',platform:'facebook',color:'#1877f2'},{label:'Comptes Instagram',platform:'instagram',color:'#d9468f'},{label:'Comptes LinkedIn',platform:'linkedin',color:'#0a66c2'},{label:'Comptes TikTok',platform:'tiktok',color:'#64748b'},{label:'Comptes Meta Ads',platform:'meta_ads',color:'#6366f1'}].map(item=><div key={item.platform} className="workspace-panel" style={{padding:15,borderTop:'3px solid '+item.color}}><span style={{fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}>{item.label}</span><strong style={{display:'block',fontSize:27,marginTop:6}}>{connections.filter(c=>c.platform===item.platform&&c.status==='connected').length}</strong><small style={{color:'var(--muted-foreground,#94a3b8)'}}>Tous les projets accessibles</small></div>)}
     </div>
-    <nav aria-label="Navigation Social Media" style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:16}}>{[['#social-accounts','Comptes connectés'],['#social-performance','Statistiques'],['#social-publishing','Publications'],['#social-reports','Rapports']].map(([href,label])=><a key={href} href={href} className="workspace-secondary" style={{textDecoration:'none',padding:'9px 13px',borderRadius:10,fontSize:13}}>{label}</a>)}</nav>
+    <nav aria-label="Navigation du projet sélectionné" style={{position:'sticky',top:8,zIndex:20,display:'flex',gap:6,flexWrap:'nowrap',overflowX:'auto',padding:8,marginBottom:16,border:'1px solid var(--border,#334155)',borderRadius:13,background:'var(--card,rgba(15,23,42,.94))',backdropFilter:'blur(12px)'}}>{[['#social-accounts','Comptes connectés'],['#social-performance','Statistiques'],['#social-publishing','Publications'],['#social-reports','Rapports']].map(([href,label])=><a key={href} href={href} className="workspace-secondary" style={{whiteSpace:'nowrap',textDecoration:'none',padding:'10px 15px',borderRadius:9,fontSize:13,fontWeight:600}}>{label}</a>)}</nav>
     {loading?<div className="workspace-panel" style={{padding:24}}>Chargement des projets…</div>:projects.length===0?<div className="workspace-panel" style={{padding:32,textAlign:'center'}}><Activity size={30} style={{margin:'0 auto 12px',opacity:.6}}/><h3>Aucun projet Social Media</h3><p style={{color:'var(--muted-foreground,#94a3b8)'}}>{isAdmin?'Créez votre premier projet pour commencer à connecter ses comptes.':'Aucun projet ne vous a encore été attribué.'}</p></div>:<>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12,marginBottom:18}}>
         {projects.map(project=><button type="button" key={project.id} onClick={()=>setSelectedProject(project.id)} style={{textAlign:'left',padding:17,borderRadius:15,border:selectedProject===project.id?'1px solid #8b5cf6':'1px solid var(--border,#334155)',background:selectedProject===project.id?'rgba(139,92,246,.10)':'var(--card,rgba(255,255,255,.02))',color:'inherit',cursor:'pointer'}}>
@@ -285,7 +296,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
         <label className="settings-field"><span>Compte à utiliser</span><select value={postConnectionId??''} onChange={e=>setPostConnectionId(Number(e.target.value)||null)}><option value="">Sélectionner un compte</option>{projectConnections.filter(c=>c.platform===postPlatform&&c.status==='connected').map(c=><option key={c.id} value={c.id}>{c.account_name}</option>)}</select></label>
         <label className="settings-field"><span>Date et heure (facultatif)</span><input type="datetime-local" value={postScheduledAt} min={new Date(Date.now()+60000).toISOString().slice(0,16)} onChange={e=>setPostScheduledAt(e.target.value)}/></label>
         <label className="settings-field" style={{gridColumn:'1/-1'}}><span>Texte de la publication</span><textarea value={postCaption} onChange={e=>setPostCaption(e.target.value)} rows={4} maxLength={5000} placeholder="Rédigez votre publication…" style={{width:'100%',resize:'vertical'}}/></label>
-        <label className="settings-field" style={{gridColumn:'1/-1'}}><span>URL(s) HTTPS des images / médias (une par ligne)</span><textarea value={postMediaUrls} onChange={e=>setPostMediaUrls(e.target.value)} rows={2} placeholder="https://…" style={{width:'100%',resize:'vertical'}}/></label>
+        <div style={{gridColumn:'1/-1',display:'grid',gap:10}}><label className="settings-field"><span>Ajouter des images ou vidéos / Reels</span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm" multiple onChange={e=>setPostMediaFiles(current=>[...current,...Array.from(e.target.files??[])].slice(0,10))}/><small style={{color:'var(--muted-foreground,#94a3b8)'}}>JPG, PNG, WEBP, GIF, MP4, MOV ou WEBM · 10 fichiers maximum · 100 Mo par fichier.</small></label>{postMediaFiles.length>0&&<div style={{display:'grid',gap:7}}>{postMediaFiles.map((file,index)=><div key={file.name+file.lastModified+index} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:9,border:'1px solid var(--border,#334155)',borderRadius:9,fontSize:12}}><span style={{minWidth:0,overflowWrap:'anywhere'}}>{file.type.startsWith('video/')?'🎬':'🖼️'} {file.name} · {(file.size/1024/1024).toFixed(1)} Mo</span><button type="button" className="workspace-secondary" onClick={()=>setPostMediaFiles(current=>current.filter((_,i)=>i!==index))}>Retirer</button></div>)}</div>}<label className="settings-field"><span>Ou URL(s) HTTPS des médias (facultatif)</span><textarea value={postMediaUrls} onChange={e=>setPostMediaUrls(e.target.value)} rows={2} placeholder="https://…" style={{width:'100%',resize:'vertical'}}/></label></div>
         <div style={{gridColumn:'1/-1',display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><button type="button" className="workspace-primary" onClick={()=>void saveSocialPost()} disabled={postSaving||!postConnectionId||!postCaption.trim()}>{postSaving?'Enregistrement…':postScheduledAt?'Ajouter au calendrier':'Enregistrer le brouillon'}</button><span style={{fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}>La publication automatique et l’envoi réel nécessitent un worker et les autorisations API de la plateforme. Cette étape enregistre le brouillon ou la programmation.</span></div>
       </div>}
       <div style={{marginTop:22,borderTop:'1px solid var(--border,#334155)',paddingTop:16}}><h4 style={{margin:'0 0 10px'}}>Publications du projet</h4>{posts.length===0?<p style={{fontSize:13,color:'var(--muted-foreground,#94a3b8)'}}>Aucun brouillon ou post programmé.</p>:<div style={{display:'grid',gap:8}}>{posts.map(post=><div key={post.id} style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',padding:12,border:'1px solid var(--border,#334155)',borderRadius:11}}><div style={{minWidth:0}}><strong>{platformMeta[post.platform]?.label||post.platform} · {post.account_name||'Compte'}</strong><p style={{margin:'5px 0',fontSize:13,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{post.caption}</p><small style={{color:'var(--muted-foreground,#94a3b8)'}}>{post.scheduled_at?'Programmé : '+new Date(post.scheduled_at).toLocaleString('fr-FR'):'Brouillon'} · {post.status}</small></div><span className="status-pill">{post.status==='scheduled'?'Programmé':post.status==='published'?'Publié':post.status==='failed'?'Échec':'Brouillon'}</span></div>)}</div>}</div>
