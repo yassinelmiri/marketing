@@ -1,16 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react'
-import { Activity, ArrowUpRight, BarChart3, CalendarClock, CheckCircle2, CircleAlert, Music2, BriefcaseBusiness, Globe, Plus, RefreshCw, ShieldCheck, Users, X, Eye, MousePointerClick, Wallet, Megaphone, FileDown, Send } from 'lucide-react'
+import { Activity, ArrowUpRight, BarChart3, CalendarClock, CheckCircle2, CircleAlert, Music2, BriefcaseBusiness, Globe, Plus, RefreshCw, X, Eye, MousePointerClick, Wallet, Megaphone, FileDown, Send } from 'lucide-react'
 
 type BrandIconProps = {size?:number;color?:string}
 const FacebookBrandIcon = ({size=18,color='#1877f2'}:BrandIconProps) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path fill={color} d="M13.4 21v-8.2h2.8l.4-3.2h-3.2V7.5c0-.9.3-1.6 1.6-1.6h1.7V3.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H7.2v3.2H10V21h3.4z"/></svg>
 const InstagramBrandIcon = ({size=18,color='#d9468f'}:BrandIconProps) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" stroke={color} strokeWidth="2"/><circle cx="12" cy="12" r="4" stroke={color} strokeWidth="2"/><circle cx="17.5" cy="6.7" r="1.2" fill={color}/></svg>
 const LinkedinBrandIcon = ({size=18,color='#0a66c2'}:BrandIconProps) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path fill={color} d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67H9.35V8.99h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.26 2.37 4.26 5.46v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V8.99h3.56v11.46ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.44c.98 0 1.79-.77 1.79-1.73V1.73C24 .77 23.19 0 22.21 0h.01Z"/></svg>
-type Project = { id:number; name:string; description:string; color:string; is_active:boolean; member_count:number; connection_count:number }
-type Member = { project_id:number; user_id:number }
+type Project = { id:number; name:string; description:string; color:string; is_active:boolean; connection_count:number }
 type Connection = { id:number; project_id:number; platform:string; provider_account_id:string; account_name:string; account_url:string; status:string; connected_by?:number|null; token_expires_at:string|null; last_checked_at:string|null; metadata:Record<string,unknown> }
-type User = { id:number; prenom:string; nom:string; email:string }
 type Insights = { totals:{impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}; accounts?:Array<{accountId:string;accountName:string;impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}>; daily?:Array<{date:string;impressions:number;clicks:number;spend:number}>; errors:string[]; range:string; connectedAccounts:number; currency?:string|null }
 type AdCampaign = { id:string; name:string; objective:string; status:string; connectionId:number; accountName:string }
 type SocialPost = { id:number; platform:string; caption:string; status:string; scheduled_at:string|null; published_at:string|null; account_name?:string|null; media_urls?:string[]|null; created_at:string }
@@ -38,9 +36,7 @@ function MediaFilePreview({file}:{file:File}) {
 
 export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}) {
   const [projects,setProjects]=useState<Project[]>([])
-  const [members,setMembers]=useState<Member[]>([])
   const [connections,setConnections]=useState<Connection[]>([])
-  const [users,setUsers]=useState<User[]>([])
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
@@ -48,7 +44,6 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
   const [name,setName]=useState('')
   const [description,setDescription]=useState('')
   const [selectedProject,setSelectedProject]=useState<number|null>(null)
-  const [selectedUsers,setSelectedUsers]=useState<number[]>([])
   const [showCreate,setShowCreate]=useState(false)
   const [insights,setInsights]=useState<Insights|null>(null)
   const [period,setPeriod]=useState<'last_7d'|'last_30d'|'last_90d'>('last_30d')
@@ -74,9 +69,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
       const data=await response.json()
       if(!response.ok)throw new Error(data.error||'Chargement impossible.')
       setProjects(Array.isArray(data.projects)?data.projects:[])
-      setMembers(Array.isArray(data.members)?data.members:[])
       setConnections(Array.isArray(data.connections)?data.connections:[])
-      setUsers(Array.isArray(data.users)?data.users:[])
       setSelectedProject((current:number|null)=>current&&data.projects?.some((p:Project)=>p.id===current)?current:(data.projects?.[0]?.id??null))
     }catch(e){setError(e instanceof Error?e.message:'Erreur de chargement.')}
     finally{setLoading(false)}
@@ -95,9 +88,6 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
 
   const activeProject=projects.find(p=>p.id===selectedProject)??null
   const projectConnections=useMemo(()=>connections.filter(c=>c.project_id===selectedProject),[connections,selectedProject])
-  const projectMembers=useMemo(()=>members.filter(m=>m.project_id===selectedProject).map(m=>m.user_id),[members,selectedProject])
-
-  useEffect(()=>{setSelectedUsers(projectMembers)},[selectedProject,projectMembers.join(',')])
   useEffect(()=>{const first=projectConnections.find(c=>['facebook','instagram','linkedin','tiktok'].includes(c.platform)&&c.status==='connected');setPostPlatform(first?.platform??'facebook');setPostConnectionId(null)},[selectedProject,projectConnections])
 
   const adAccounts=useMemo(()=>projectConnections.filter(c=>c.platform==='meta_ads'&&c.status==='connected'),[projectConnections])
@@ -177,18 +167,6 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
     finally{setSaving(false)}
   }
 
-  async function saveMembers(){
-    if(!selectedProject)return
-    setSaving(true);setError('')
-    try{
-      const response=await fetch('/api/social/projects',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'assign',projectId:selectedProject,userIds:selectedUsers})})
-      const data=await response.json()
-      if(!response.ok)throw new Error(data.error||'Affectation impossible.')
-      setNotice('Les membres du projet ont été mis à jour.');await refresh()
-    }catch(e){setError(e instanceof Error?e.message:'Affectation impossible.')}
-    finally{setSaving(false)}
-  }
-
   async function createMetaCampaign(){
     if(!selectedProject||!adAccountId||!campaignName.trim())return
     setSaving(true);setError('')
@@ -233,12 +211,12 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
         <span style={{fontSize:12,fontWeight:700,padding:'6px 10px',borderRadius:99,background:meta.color+'18',color:meta.color}}>{group.filter(c=>c.status==='connected').length} connecté(s)</span>
       </div>
       {group.length===0
-        ? <div style={{padding:18,border:'1px dashed var(--border,#475569)',borderRadius:12,textAlign:'center',color:'var(--muted-foreground,#94a3b8)',fontSize:13}}>Aucun compte {title} associé à ce projet. Utilisez « Connecter Meta Business » pour importer les comptes disponibles.</div>
+        ? <div style={{padding:18,border:'1px dashed var(--border,#475569)',borderRadius:12,textAlign:'center',color:'var(--muted-foreground,#94a3b8)',fontSize:13}}>Aucun compte {title} connecté par vous dans ce projet. Utilisez le bouton « Connecter mon compte Facebook » pour associer votre compte.</div>
         : <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,280px),1fr))',gap:10}}>
           {group.map(connection=><button type="button" key={connection.id} onClick={()=>setSelectedDetail({kind:'connection',item:connection})} aria-label={'Voir les détails du compte '+connection.account_name} style={{display:'flex',width:'100%',minWidth:0,textAlign:'left',alignItems:'center',justifyContent:'space-between',gap:12,padding:14,border:'1px solid var(--border,#334155)',borderRadius:12,background:'transparent',color:'inherit',cursor:'pointer'}}>
             <span style={{display:'flex',alignItems:'center',gap:11,minWidth:0}}>
               <span style={{width:36,height:36,flex:'0 0 36px',display:'grid',placeItems:'center',borderRadius:10,background:meta.color+'15'}}><Icon size={18} color={meta.color}/></span>
-              <span style={{minWidth:0}}><strong style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{connection.account_name}</strong><small style={{display:'block',marginTop:4,color:'var(--muted-foreground,#94a3b8)',overflowWrap:'anywhere'}}>{connection.provider_account_id}{isAdmin&&connection.connected_by?(' · Responsable : '+(users.find(u=>u.id===connection.connected_by)?.prenom??'')+' '+(users.find(u=>u.id===connection.connected_by)?.nom??'')):''}</small></span>
+              <span style={{minWidth:0}}><strong style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{connection.account_name}</strong><small style={{display:'block',marginTop:4,color:'var(--muted-foreground,#94a3b8)',overflowWrap:'anywhere'}}>{connection.provider_account_id}</small></span>
             </span>
             <span style={{fontSize:11,fontWeight:700,color:connection.status==='connected'?'#16a34a':'#d97706',whiteSpace:'nowrap'}}>{connection.status==='connected'?'Connecté':'À vérifier'}</span>
           </button>)}
@@ -270,7 +248,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
     {loading?<div className="workspace-panel" style={{padding:24}}>Chargement des projets…</div>:projects.length===0?<div className="workspace-panel" style={{padding:32,textAlign:'center'}}><Activity size={30} style={{margin:'0 auto 12px',opacity:.6}}/><h3>Aucun projet Social Media</h3><p style={{color:'var(--muted-foreground,#94a3b8)'}}>{isAdmin?'Créez votre premier projet pour commencer à connecter ses comptes.':'Aucun projet ne vous a encore été attribué.'}</p></div>:<>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12,marginBottom:18}}>
         {projects.map(project=><button type="button" key={project.id} onClick={()=>setSelectedProject(project.id)} style={{textAlign:'left',padding:17,borderRadius:15,border:selectedProject===project.id?'1px solid #8b5cf6':'1px solid var(--border,#334155)',background:selectedProject===project.id?'rgba(139,92,246,.10)':'var(--card,rgba(255,255,255,.02))',color:'inherit',cursor:'pointer'}}>
-          <span style={{display:'block',width:9,height:9,borderRadius:9,background:project.color,marginBottom:12}}/><strong>{project.name}</strong><span style={{display:'flex',gap:14,marginTop:10,fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}><span><Users size={13} style={{display:'inline',verticalAlign:'middle'}}/> {project.member_count} membres</span><span><ShieldCheck size={13} style={{display:'inline',verticalAlign:'middle'}}/> {project.connection_count} connexions</span></span>
+          <span style={{display:'block',width:9,height:9,borderRadius:9,background:project.color,marginBottom:12}}/><strong>{project.name}</strong><span style={{display:'flex',gap:14,marginTop:10,fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}><span>{project.connection_count} compte(s) connecté(s) par vous</span></span>
         </button>)}
       </div>
       {activeProject&&<div className="workspace-panel" style={{padding:22}}>
@@ -295,7 +273,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
               })}
             </div>
           </div>
-        </div>        {isAdmin&&<div style={{marginTop:24,paddingTop:20,borderTop:'1px solid var(--border,#334155)'}}><h3 style={{margin:'0 0 10px'}}>Membres affectés au projet</h3><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:8,maxHeight:230,overflow:'auto'}}>{users.map(member=><label key={member.id} style={{display:'flex',gap:9,alignItems:'center',padding:9,borderRadius:9,background:'rgba(148,163,184,.06)'}}><input type="checkbox" checked={selectedUsers.includes(member.id)} onChange={e=>setSelectedUsers(current=>e.target.checked?[...current,member.id]:current.filter(id=>id!==member.id))}/><span>{member.prenom} {member.nom}<small style={{display:'block',opacity:.65}}>{member.email}</small></span></label>)}</div><button type="button" className="workspace-primary" onClick={()=>void saveMembers()} disabled={saving} style={{marginTop:12}}>Enregistrer les membres</button></div>}
+        </div>
       </div>}
     </>}
     <div id="social-performance" className="workspace-panel" style={{padding:22,marginTop:18}}>
