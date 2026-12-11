@@ -22,6 +22,7 @@ export async function GET(request:NextRequest){
   const dailyMap=new Map<string,{date:string;impressions:number;clicks:number;spend:number}>()
   const rows: Array<{accountId:string;accountName:string;impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}>=[]
   const errors:string[]=[]
+  let failedAccounts=0
   for(const account of accounts.rows){
     try{
       const accountId=String(account.provider_account_id).replace(/^act_/,'')
@@ -42,11 +43,13 @@ export async function GET(request:NextRequest){
       }
       await db.query('UPDATE social_connections SET last_checked_at=now(),status=\'connected\' WHERE id=$1',[account.id])
     }catch(error){
-      errors.push(`${account.account_name}: ${error instanceof Error?error.message:'Erreur API'}`)
+      failedAccounts++
+      const message=error instanceof Error?error.message:'Erreur API inconnue'
+      errors.push(`${account.account_name}: ${message}`)
     }
   }
   totals.ctr=totals.impressions?Number(((totals.clicks/totals.impressions)*100).toFixed(2)):0
   totals.cpc=totals.clicks?Number((totals.spend/totals.clicks).toFixed(2)):0
   const daily=Array.from(dailyMap.values()).sort((a,b)=>a.date.localeCompare(b.date))
-  return NextResponse.json({range:datePreset,currency:accounts.rows[0]?.metadata?.currency??null,totals,accounts:rows,daily,errors,source:'meta_marketing_api',connectedAccounts:accounts.rowCount??0},{headers:{'Cache-Control':'private, no-store'}})
+  return NextResponse.json({range:datePreset,currency:rows.length?(accounts.rows.find((account: {provider_account_id:string;metadata?:{currency?:string|null}})=>rows.some(row=>row.accountId===String(account.provider_account_id).replace(/^act_/,'')))?.metadata?.currency??null):null,totals,accounts:rows,daily,errors,source:'meta_marketing_api',connectedAccounts:accounts.rowCount??accounts.rows.length,successfulAccounts:rows.length,failedAccounts,accountsAttempted:accounts.rows.length,syncedAt:new Date().toISOString()},{headers:{'Cache-Control':'private, no-store'}})
 }
