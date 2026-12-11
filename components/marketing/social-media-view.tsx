@@ -41,10 +41,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
-  const [name,setName]=useState('')
-  const [description,setDescription]=useState('')
   const [selectedProject,setSelectedProject]=useState<number|null>(null)
-  const [showCreate,setShowCreate]=useState(false)
   const [insights,setInsights]=useState<Insights|null>(null)
   const [period,setPeriod]=useState<'last_7d'|'last_30d'|'last_90d'>('last_30d')
   const [adCampaigns,setAdCampaigns]=useState<AdCampaign[]>([])
@@ -155,18 +152,6 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
     }catch(e){setError(e instanceof Error?e.message:'Enregistrement impossible.')}finally{setPostSaving(false)}
   }
 
-  async function createProject(){
-    if(!name.trim())return
-    setSaving(true);setError('')
-    try{
-      const response=await fetch('/api/social/projects',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'create',name,description})})
-      const data=await response.json()
-      if(!response.ok)throw new Error(data.error||'Création impossible.')
-      setName('');setDescription('');setShowCreate(false);await refresh();setSelectedProject(Number(data.project.id))
-    }catch(e){setError(e instanceof Error?e.message:'Création impossible.')}
-    finally{setSaving(false)}
-  }
-
   async function createMetaCampaign(){
     if(!selectedProject||!adAccountId||!campaignName.trim())return
     setSaving(true);setError('')
@@ -228,15 +213,10 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
     <div className="workspace-panel" style={{padding:24,marginBottom:20}}>
       <div style={{display:'flex',justifyContent:'space-between',gap:16,alignItems:'center',flexWrap:'wrap'}}>
         <div><span className="settings-eyebrow">SOCIAL MEDIA & ADS MANAGER</span><h2 style={{margin:'8px 0 4px'}}>Tous vos réseaux, projet par projet</h2><p style={{margin:0,color:'var(--muted-foreground,#94a3b8)'}}>Connectez les vrais comptes sociaux et publicitaires via les API officielles.</p></div>
-        <div style={{display:'flex',gap:8}}><button className="workspace-secondary" type="button" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={16}/> Actualiser</button>{isAdmin&&<button className="workspace-primary" type="button" onClick={()=>setShowCreate(v=>!v)}><Plus size={16}/> Nouveau projet</button>}</div>
+        <div style={{display:'flex',gap:8}}><button className="workspace-secondary" type="button" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={16}/> Actualiser</button></div>
       </div>
       {error&&<div role="alert" style={{marginTop:16,padding:12,borderRadius:12,background:'rgba(239,68,68,.09)',color:'#ef4444'}}><CircleAlert size={16} style={{display:'inline',marginRight:8}}/>{error}</div>}
       {notice&&<div role="status" style={{marginTop:16,padding:12,borderRadius:12,background:'rgba(34,197,94,.09)',color:'#16a34a'}}><CheckCircle2 size={16} style={{display:'inline',marginRight:8}}/>{notice}<button type="button" onClick={()=>setNotice('')} aria-label="Fermer" style={{float:'right',background:'none',border:0,cursor:'pointer'}}><X size={15}/></button></div>}
-      {showCreate&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,marginTop:20,padding:16,border:'1px solid var(--border,#334155)',borderRadius:14}}>
-        <label className="settings-field"><span>Nom du projet</span><input value={name} onChange={e=>setName(e.target.value)} placeholder="Ex. Nutridelta" maxLength={160}/></label>
-        <label className="settings-field"><span>Description</span><input value={description} onChange={e=>setDescription(e.target.value)} placeholder="Description du projet" maxLength={3000}/></label>
-        <div style={{display:'flex',alignItems:'end',gap:8}}><button type="button" className="workspace-primary" onClick={()=>void createProject()} disabled={saving||!name.trim()}>{saving?'Création…':'Créer le projet'}</button><button type="button" className="workspace-secondary" onClick={()=>setShowCreate(false)}>Annuler</button></div>
-      </div>}
     </div>
 
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(155px,1fr))',gap:10,marginBottom:16}}>
@@ -245,7 +225,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
     {activeProject&&<nav aria-label="Navigation du projet sélectionné" style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',padding:'8px 10px',marginBottom:16,borderBottom:'1px solid var(--border,#334155)',background:'var(--card,rgba(15,23,42,.94))',borderRadius:'12px 12px 0 0'}}>
       {[['#social-facebook','Facebook'],['#social-instagram','Instagram'],['#social-other-accounts','Autres comptes'],['#social-performance','Statistiques & Ads'],['#social-publishing','Publications'],['#social-reports','Rapports']].map(([href,label])=><a key={href} href={href} style={{whiteSpace:'nowrap',textDecoration:'none',padding:'10px 14px',borderRadius:9,fontSize:13,fontWeight:650,color:'var(--foreground)',background:'rgba(148,163,184,.09)',border:'1px solid var(--border,#334155)',transition:'background .2s ease'}}>{label}</a>)}
     </nav>}
-    {loading?<div className="workspace-panel" style={{padding:24}}>Chargement des projets…</div>:projects.length===0?<div className="workspace-panel" style={{padding:32,textAlign:'center'}}><Activity size={30} style={{margin:'0 auto 12px',opacity:.6}}/><h3>Aucun projet Social Media</h3><p style={{color:'var(--muted-foreground,#94a3b8)'}}>{isAdmin?'Créez votre premier projet pour commencer à connecter ses comptes.':'Aucun projet ne vous a encore été attribué.'}</p></div>:<>
+    {loading?<div className="workspace-panel" style={{padding:24}}>Chargement des projets…</div>:projects.length===0?<div className="workspace-panel" style={{padding:32,textAlign:'center'}}><Activity size={30} style={{margin:'0 auto 12px',opacity:.6}}/><h3>Aucun projet Social Media</h3><p style={{color:'var(--muted-foreground,#94a3b8)'}}>Aucun projet Social Media n’est configuré. Contactez l’administrateur.</p></div>:<>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12,marginBottom:18}}>
         {projects.map(project=><button type="button" key={project.id} onClick={()=>setSelectedProject(project.id)} style={{textAlign:'left',padding:17,borderRadius:15,border:selectedProject===project.id?'1px solid #8b5cf6':'1px solid var(--border,#334155)',background:selectedProject===project.id?'rgba(139,92,246,.10)':'var(--card,rgba(255,255,255,.02))',color:'inherit',cursor:'pointer'}}>
           <span style={{display:'block',width:9,height:9,borderRadius:9,background:project.color,marginBottom:12}}/><strong>{project.name}</strong><span style={{display:'flex',gap:14,marginTop:10,fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}><span>{project.connection_count} compte(s) connecté(s) par vous</span></span>
