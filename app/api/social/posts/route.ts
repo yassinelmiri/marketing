@@ -1,0 +1,105 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { db } from '@/lib/db'
+import { getCurrentUser, hasPermission } from '@/lib/auth'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
+import { sameOriginError } from '@/lib/api/request-security'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+async function getAccess(projectId: number) {
+  const user = await getCurrentUser()
+  if (!user) return { response: NextResponse.json({ error: 'Connexion requise.' }, { status: 401 }) } as const
+  const admin = await hasFullWorkspaceAccess(user.role_id)
+  if (!admin && !(await hasPermission(user, 'social-media.access'))) {
+    return { response: NextResponse.json({ error: 'Accès au module refusé.' }, { status: 403 }) } as const
+  }
+  const allowed = await db.query(
+    'SELECT EXISTS(SELECT 1 FROM social_projects p WHERE p.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM social_project_members m WHERE m.project_id=p.id AND m.user_id=$3))) AS allowed',
+    [projectId, admin, user.id],
+  )
+  if (!allowed.rows[0]?.allowed) return { response: NextResponse.json({ error: 'Projet non attribué.' }, { status: 403 }) } as const
+  return { user, admin } as const
+}
+
+export async function GET(request: NextRequest) {
+  const projectId = Number(request.nextUrl.searchParams.get('projectId'))
+  if (!Number.isSafeInteger(projectId) || projectId <= 0) return NextResponse.json({ error: 'Projet invalide.' }, { status: 400 })
+  const auth = await getAccess(projectId)
+  if ('response' in auth) return auth.response
+  try {
+    const result = await db.query(
+      `SELECT p.id,p.project_id,p.connection_id,p.platform,p.caption,p.media_urls,p.status,p.scheduled_at,p.published_at,p.external_post_id,p.error_message,p.created_at,
+              c.account_name
+         FROM social_posts p
+         LEFT JOIN social_connections c ON c.id=p.connection_id
+        WHERE p.project_id=$1 AND ($2::boolean OR p.created_by=$3)
+        ORDER BY CASE WHEN p.status='scheduled' THEN 0 ELSE 1 END,p.scheduled_at ASC NULLS LAST,p.created_at DESC
+        LIMIT 100`,
+      [projectId, auth.admin, auth.user.id],
+    )
+    return NextResponse.json({ posts: result.rows }, { headers: { 'Cache-Control': 'private, no-store' } })
+  } catch (error) {
+    console.error('[social/posts] GET:', error)
+    return NextResponse.json({ error: 'Impossible de charger les publications.' }, { status: 500 })
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const originError = sameOriginError(request)
+  if (originError) return originError
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
+
+  const projectId = Number(body.projectId)
+  const connectionId = Number(body.connectionId)
+  const caption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 5000) : ''
+  const platform = typeof body.platform === 'string' ? body.platform : ''
+  const scheduledAt = typeof body.scheduledAt === 'string' && body.scheduledAt ? new Date(body.scheduledAt) : null
+  const mediaUrls = Array.isArray(body.mediaUrls)
+    ? body.mediaUrls.filter((value): value is string => typeof value === 'string' && /^https:\/\//i.test(value)).slice(0, 10)
+    : []
+
+  if (!Number.isSafeInteger(projectId) || projectId <= 0 || !Number.isSafeInteger(connectionId) || connectionId <= 0) {
+    return NextResponse.json({ error: 'Projet ou compte invalide.' }, { status: 400 })
+  }
+  if (!['facebook', 'instagram', 'linkedin', 'tiktok'].includes(platform) || !caption) {
+    return NextResponse.json({ error: 'Choisissez une plateforme et saisissez le texte du post.' }, { status: 400 })
+  }
+  if (scheduledAt && (!Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now())) {
+    return NextResponse.json({ error: 'La date de programmation doit être dans le futur.' }, { status: 400 })
+  }
+  if (platform === 'instagram' && mediaUrls.length === 0) {
+    return NextResponse.json({ error: 'Instagram nécessite au moins une URL HTTPS de média pour préparer la publication.' }, { status: 400 })
+  }
+
+  const auth = await getAccess(projectId)
+  if ('response' in auth) return auth.response
+  try {
+    const connection = await db.query(
+      `SELECT id FROM social_connections
+        WHERE id=$1 AND project_id=$2 AND platform=$3 AND status='connected'
+          AND ($4::boolean OR connected_by=$5)
+        LIMIT 1`,
+      [connectionId, projectId, platform, auth.admin, auth.user.id],
+    )
+    if (!connection.rows[0]) return NextResponse.json({ error: 'Ce compte connecté ne correspond pas à la plateforme ou au projet sélectionné.' }, { status: 400 })
+
+    const status = scheduledAt ? 'scheduled' : 'draft'
+    const result = await db.query(
+      `INSERT INTO social_posts(project_id,connection_id,platform,caption,media_urls,status,scheduled_at,created_by)
+       VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8)
+       RETURNING id,project_id,connection_id,platform,caption,media_urls,status,scheduled_at,created_at`,
+      [projectId, connectionId, platform, caption, JSON.stringify(mediaUrls), status, scheduledAt?.toISOString() ?? null, auth.user.id],
+    )
+    return NextResponse.json({
+      post: result.rows[0],
+      message: scheduledAt
+        ? 'Publication enregistrée dans le calendrier. Elle ne sera pas envoyée automatiquement tant que le worker de publication ne sera pas activé.'
+        : 'Brouillon enregistré.',
+    }, { status: 201 })
+  } catch (error) {
+    console.error('[social/posts] POST:', error)
+    return NextResponse.json({ error: 'Impossible d’enregistrer la publication.' }, { status: 500 })
+  }
+}
