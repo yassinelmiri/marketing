@@ -7,7 +7,7 @@ type Project = { id:number; name:string; description:string; color:string; is_ac
 type Member = { project_id:number; user_id:number }
 type Connection = { id:number; project_id:number; platform:string; provider_account_id:string; account_name:string; account_url:string; status:string; connected_by?:number|null; token_expires_at:string|null; last_checked_at:string|null; metadata:Record<string,unknown> }
 type User = { id:number; prenom:string; nom:string; email:string }
-type Insights = { totals:{impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}; errors:string[]; range:string; connectedAccounts:number; currency?:string|null }
+type Insights = { totals:{impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}; accounts?:Array<{accountId:string;accountName:string;impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}>; errors:string[]; range:string; connectedAccounts:number; currency?:string|null }
 type AdCampaign = { id:string; name:string; objective:string; status:string; connectionId:number; accountName:string }
 
 const platformMeta:Record<string,{label:string;icon:typeof Globe;color:string}> = {
@@ -72,6 +72,19 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
   useEffect(()=>{setSelectedUsers(projectMembers)},[selectedProject,projectMembers.join(',')])
 
   const adAccounts=useMemo(()=>projectConnections.filter(c=>c.platform==='meta_ads'&&c.status==='connected'),[projectConnections])
+  const accountPerformance=useMemo(()=>insights?.accounts??[],[insights])
+  const maxAccountSpend=Math.max(1,...accountPerformance.map(account=>account.spend))
+  const campaignStatusStats=useMemo(()=>{
+    const counts=new Map<string,number>()
+    for(const campaign of adCampaigns){
+      const status=String(campaign.status||'UNKNOWN').toUpperCase()
+      counts.set(status,(counts.get(status)??0)+1)
+    }
+    return Array.from(counts.entries()).sort((a,b)=>b[1]-a[1])
+  },[adCampaigns])
+  const maxCampaignStatusCount=Math.max(1,...campaignStatusStats.map(([,count])=>count))
+  const formatMetric=(value:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number.isFinite(value)?value:0)
+
   useEffect(()=>{
     if(!selectedProject){setInsights(null);setAdCampaigns([]);return}
     let active=true;setAdLoading(true)
@@ -174,6 +187,27 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
       {insights&&insights.connectedAccounts>0?<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,marginTop:16}}>
         {[{label:'Impressions',value:insights.totals.impressions,icon:Eye},{label:'Couverture',value:insights.totals.reach,icon:Users},{label:'Clics',value:insights.totals.clicks,icon:MousePointerClick},{label:'Dépenses',value:insights.totals.spend.toFixed(2)+' '+(insights.currency||''),icon:Wallet},{label:'CTR',value:insights.totals.ctr.toFixed(2)+'%',icon:Activity},{label:'CPC',value:insights.totals.cpc.toFixed(2),icon:BarChart3}].map(item=>{const Icon=item.icon;return <div key={item.label} style={{padding:14,border:'1px solid var(--border,#334155)',borderRadius:12}}><span style={{display:'flex',justifyContent:'space-between',color:'var(--muted-foreground,#94a3b8)',fontSize:12}}>{item.label}<Icon size={15}/></span><strong style={{display:'block',fontSize:23,marginTop:8}}>{typeof item.value==='number'?new Intl.NumberFormat('fr-FR').format(item.value):item.value}</strong></div>})}
       </div>:<p style={{color:'var(--muted-foreground,#94a3b8)',marginTop:14}}>{adAccounts.length?'Les statistiques seront affichées après la première synchronisation Meta.':'Connectez un compte publicitaire Meta pour afficher des chiffres réels.'}</p>}
+      {insights&&insights.connectedAccounts>0&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,320px),1fr))',gap:14,marginTop:16}}>
+        <section aria-label="Dépenses par compte publicitaire" style={{padding:17,border:'1px solid var(--border,#334155)',borderRadius:14,background:'var(--card,rgba(255,255,255,.015))',minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,marginBottom:5}}><div><h4 style={{margin:0,fontSize:14}}>Dépenses par compte</h4><p style={{margin:'4px 0 0',fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}>Comparaison sur les 30 derniers jours</p></div><Wallet size={18} style={{opacity:.65}}/></div>
+          {accountPerformance.length===0?<p style={{fontSize:13,color:'var(--muted-foreground,#94a3b8)'}}>Aucune donnée par compte disponible.</p>:<div style={{display:'grid',gap:14,marginTop:18}}>
+            {accountPerformance.map(account=><div key={account.accountId} style={{minWidth:0}}>
+              <div style={{display:'flex',justifyContent:'space-between',gap:10,fontSize:12,marginBottom:7}}><span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={account.accountName}>{account.accountName}</span><strong style={{whiteSpace:'nowrap'}}>{formatMetric(account.spend)} {insights.currency||''}</strong></div>
+              <div role="img" aria-label={`Dépenses de ${account.accountName}: ${formatMetric(account.spend)} ${insights.currency||''}`} style={{height:9,background:'rgba(148,163,184,.14)',borderRadius:99,overflow:'hidden'}}><div style={{height:'100%',width:`${Math.max(0,Math.min(100,(account.spend/maxAccountSpend)*100))}%`,borderRadius:99,background:'linear-gradient(90deg,#6366f1,#a78bfa)',transition:'width .35s ease'}}/></div>
+            </div>)}
+          </div>}
+        </section>
+        <section aria-label="Répartition des campagnes par statut" style={{padding:17,border:'1px solid var(--border,#334155)',borderRadius:14,background:'var(--card,rgba(255,255,255,.015))',minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,marginBottom:5}}><div><h4 style={{margin:0,fontSize:14}}>Campagnes par statut</h4><p style={{margin:'4px 0 0',fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}>Vue d’ensemble des campagnes Meta</p></div><Megaphone size={18} style={{opacity:.65}}/></div>
+          {campaignStatusStats.length===0?<p style={{fontSize:13,color:'var(--muted-foreground,#94a3b8)',marginTop:18}}>Aucune campagne à analyser pour ce projet.</p>:<div style={{display:'grid',gap:14,marginTop:18}}>
+            {campaignStatusStats.map(([status,count])=>{const color=status==='ACTIVE'?'#22c55e':status==='PAUSED'?'#f59e0b':status==='DELETED'||status==='ARCHIVED'?'#94a3b8':'#818cf8';return <div key={status}>
+              <div style={{display:'flex',justifyContent:'space-between',gap:10,fontSize:12,marginBottom:7}}><span>{status==='ACTIVE'?'Actives':status==='PAUSED'?'En pause':status==='DELETED'?'Supprimées':status==='ARCHIVED'?'Archivées':status}</span><strong>{count}</strong></div>
+              <div role="img" aria-label={`${count} campagne(s): ${status}`} style={{height:9,background:'rgba(148,163,184,.14)',borderRadius:99,overflow:'hidden'}}><div style={{height:'100%',width:`${(count/maxCampaignStatusCount)*100}%`,borderRadius:99,background:color,transition:'width .35s ease'}}/></div>
+            </div>})}
+          </div>}
+          <div style={{display:'flex',justifyContent:'space-between',borderTop:'1px solid var(--border,#334155)',paddingTop:12,marginTop:16,fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}><span>Total des campagnes</span><strong style={{color:'inherit'}}>{adCampaigns.length}</strong></div>
+        </section>
+      </div>}
       {insights && insights.errors.length > 0 && <p style={{color:'#d97706',fontSize:12,marginTop:10}}>{insights.errors.join(' · ')}</p>}
       <div style={{borderTop:'1px solid var(--border,#334155)',marginTop:22,paddingTop:20}}>
         <div style={{display:'flex',gap:10,alignItems:'center'}}><Megaphone size={19}/><h3 style={{margin:0}}>Créer une campagne Meta</h3></div>
