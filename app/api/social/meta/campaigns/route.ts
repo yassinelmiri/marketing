@@ -46,7 +46,7 @@ export async function POST(request:NextRequest){
     try{
       const token=decryptMetaToken(account.encrypted_access_token)
       await metaGraphPost(campaignId,token,{status:'PAUSED'})
-      await db.query("UPDATE social_ad_campaigns SET status='PAUSED',updated_at=now() WHERE project_id=$1 AND connection_id=$2 AND external_campaign_id=$3",[projectId,connectionId,campaignId])
+      await db.query("UPDATE social_ad_campaigns SET status='PAUSED',updated_at=now() WHERE connection_id=$1 AND external_campaign_id=$2",[connectionId,campaignId])
       return NextResponse.json({success:true,status:'PAUSED'})
     }catch(error){return NextResponse.json({error:error instanceof Error?error.message:'Mise en pause Meta impossible.'},{status:502})}
   }
