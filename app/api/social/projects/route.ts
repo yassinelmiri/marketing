@@ -16,7 +16,7 @@ export async function GET() {
 
   try {
     const result = await db.query(
-      `SELECT id,0::bigint AS project_id,platform,provider_account_id,account_name,account_url,status,
+      `SELECT id,1::bigint AS project_id,platform,provider_account_id,account_name,account_url,status,
               token_expires_at,last_checked_at,metadata,created_at,connected_by
          FROM social_connections
         WHERE connected_by=$1
@@ -24,7 +24,7 @@ export async function GET() {
       [user.id],
     )
     return NextResponse.json(
-      { projects: [{ id: 0, name: 'Mes comptes', description: '', color: '#8b5cf6', is_active: true, connection_count: result.rows.length }], connections: result.rows, isAdmin: admin },
+      { projects: [{ id: 1, name: 'Mes comptes', description: '', color: '#8b5cf6', is_active: true, connection_count: result.rows.length }], connections: result.rows, isAdmin: admin },
       { headers: { 'Cache-Control': 'private, no-store' } },
     )
   } catch (error) {
