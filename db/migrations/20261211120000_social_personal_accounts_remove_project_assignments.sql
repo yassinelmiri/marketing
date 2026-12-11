@@ -9,4 +9,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS social_connections_project_platform_account_ow
 CREATE INDEX IF NOT EXISTS social_connections_owner_project_platform_idx
   ON public.social_connections (connected_by, project_id, platform, status);
 
-DROP TABLE IF EXISTS public.social_project_members CASCADE;
+DROP TABLE IF EXISTS public.social_project_members;
