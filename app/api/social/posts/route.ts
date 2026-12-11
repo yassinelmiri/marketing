@@ -123,7 +123,6 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Publication ou projet invalide.' }, { status: 400 })
   }
   if (!caption) return NextResponse.json({ error: 'Le texte de la publication est obligatoire.' }, { status: 400 })
-  if (body.platform === 'instagram' && mediaUrls.length === 0) return NextResponse.json({ error: 'Instagram nécessite au moins un média HTTPS.' }, { status: 400 })
   if (scheduledAt && (!Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now())) {
     return NextResponse.json({ error: 'La date de programmation doit être dans le futur.' }, { status: 400 })
   }
@@ -131,6 +130,27 @@ export async function PATCH(request: NextRequest) {
   const auth = await getAccess()
   if ('response' in auth) return auth.response
   try {
+    const existing = await db.query(
+      `SELECT p.platform
+         FROM social_posts p
+        WHERE p.id=$1 AND p.created_by=$2
+          AND (p.project_id=$3 OR p.project_id IS NULL)
+          AND p.status IN ('draft','scheduled')
+          AND p.external_post_id IS NULL
+          AND EXISTS (
+            SELECT 1 FROM social_connections c
+             WHERE c.id=p.connection_id AND c.platform=p.platform
+               AND c.connected_by=$2
+          )
+        LIMIT 1`,
+      [id, auth.user.id, projectId],
+    )
+    if (!existing.rows[0]) {
+      return NextResponse.json({ error: 'Modification impossible : publication introuvable, non autorisée ou déjà publiée.' }, { status: 404 })
+    }
+    if (existing.rows[0].platform === 'instagram' && mediaUrls.length === 0) {
+      return NextResponse.json({ error: 'Instagram nécessite au moins un média HTTPS.' }, { status: 400 })
+    }
     const result = await db.query(
       `UPDATE social_posts p
           SET caption=$1, media_urls=$2::jsonb, scheduled_at=$3, status=$4
