@@ -6,42 +6,33 @@ import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-async function access() {
+export async function GET() {
   const user = await getCurrentUser()
-  if (!user) return { response: NextResponse.json({ error: 'Connexion requise.' }, { status: 401 }) } as const
+  if (!user) return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
   const admin = await hasFullWorkspaceAccess(user.role_id)
   if (!admin && !(await hasPermission(user, 'social-media.access'))) {
-    return { response: NextResponse.json({ error: 'Accès au module refusé.' }, { status: 403 }) } as const
+    return NextResponse.json({ error: 'Accès au module refusé.' }, { status: 403 })
   }
-  return { user, admin } as const
-}
 
-export async function GET() {
-  const auth = await access()
-  if ('response' in auth) return auth.response
   try {
-    const projects = await db.query(
-      `SELECT p.id,p.name,p.description,p.color,p.is_active,p.created_at,
-              COUNT(DISTINCT sc.id) FILTER (WHERE sc.connected_by=$1)::int AS connection_count
-         FROM social_projects p
-         LEFT JOIN social_connections sc ON sc.project_id=p.id AND sc.status='connected'
-        GROUP BY p.id ORDER BY p.created_at DESC,p.id DESC`,
-      [auth.user.id],
+    const result = await db.query(
+      `SELECT id,0::bigint AS project_id,platform,provider_account_id,account_name,account_url,status,
+              token_expires_at,last_checked_at,metadata,created_at,connected_by
+         FROM social_connections
+        WHERE connected_by=$1
+        ORDER BY platform,account_name,created_at DESC`,
+      [user.id],
     )
-    const ids = projects.rows.map((row) => Number(row.id))
-    const connections = ids.length
-      ? await db.query(`SELECT id,project_id,platform,provider_account_id,account_name,account_url,status,token_expires_at,last_checked_at,metadata,created_at,connected_by FROM social_connections WHERE project_id=ANY($1::bigint[]) AND connected_by=$2 ORDER BY platform,account_name`, [ids,auth.user.id])
-      : { rows: [] }
-    return NextResponse.json({ projects: projects.rows, connections: connections.rows, isAdmin: auth.admin }, { headers: { 'Cache-Control': 'private, no-store' } })
+    return NextResponse.json(
+      { projects: [], connections: result.rows, isAdmin: admin },
+      { headers: { 'Cache-Control': 'private, no-store' } },
+    )
   } catch (error) {
     console.error('[social/projects] GET:', error)
-    return NextResponse.json({ error: 'Impossible de charger les projets Social Media.' }, { status: 500 })
+    return NextResponse.json({ error: 'Impossible de charger les comptes sociaux.' }, { status: 500 })
   }
 }
 
 export async function POST() {
-  return NextResponse.json(
-    { error: 'La création de projets Social Media est désactivée.' },
-    { status: 410 },
-  )
+  return NextResponse.json({ error: 'La création de projets Social Media est désactivée.' }, { status: 410 })
 }
