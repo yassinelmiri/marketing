@@ -357,3 +357,18 @@
   .workspace-section:has(#social-performance) .social-editorial-calendar { overflow-x: auto; padding-bottom: 8px; }
   .workspace-section:has(#social-performance) .social-calendar-day { min-height: 100px !important; }
 }
+
+/* Publication management actions */
+.workspace-section:has(#social-performance) #social-publishing button,
+.workspace-section:has(#social-performance) #social-publishing .status-pill {
+  white-space: nowrap;
+}
+.workspace-section:has(#social-performance) #social-publishing button.workspace-secondary {
+  min-height: 34px;
+}
+@media (max-width: 640px) {
+  .workspace-section:has(#social-performance) #social-publishing .social-post-actions {
+    width: 100%;
+    justify-content: flex-start !important;
+  }
+}
