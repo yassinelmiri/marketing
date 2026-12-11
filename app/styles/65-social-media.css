@@ -399,3 +399,249 @@
   .workspace-section:has(#social-performance) .social-post-preview-media img,
   .workspace-section:has(#social-performance) .social-post-preview-media video { min-height: 90px; }
 }
+
+
+/* Social workspace — email-style in-page sections and analytics dashboard */
+.workspace-section:has(#social-performance) .social-suite-tabs {
+  position: sticky;
+  top: 8px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 9px;
+  margin: 0 0 18px;
+  border: 1px solid var(--social-border);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--card, #111827) 91%, transparent);
+  box-shadow: 0 8px 26px rgba(2, 6, 23, .09);
+  backdrop-filter: blur(16px);
+}
+.workspace-section:has(#social-performance) .social-suite-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--social-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .18s ease, background .18s ease, border-color .18s ease;
+}
+.workspace-section:has(#social-performance) .social-suite-tabs button:hover {
+  color: var(--foreground);
+  background: var(--social-accent-soft);
+  border-color: rgba(99, 102, 241, .25);
+}
+.workspace-section:has(#social-performance) .social-suite-tabs button.active {
+  color: #fff;
+  background: #5558d9;
+  border-color: #6669e8;
+  box-shadow: 0 5px 14px rgba(79, 70, 229, .2);
+}
+.workspace-section:has(#social-performance) .social-suite-tabs button small {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 20px;
+  background: rgba(148, 163, 184, .17);
+  color: inherit;
+  font-size: 10px;
+}
+.workspace-section:has(#social-performance) .social-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.workspace-section:has(#social-performance) .social-dashboard-panel {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--social-border);
+  border-radius: 16px;
+  background: var(--social-surface);
+}
+.workspace-section:has(#social-performance) .social-dashboard-wide { grid-column: 1 / -1; }
+.workspace-section:has(#social-performance) .social-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+.workspace-section:has(#social-performance) .social-panel-heading h3 {
+  margin: 5px 0 0;
+  font-size: 16px;
+  font-weight: 750;
+}
+.workspace-section:has(#social-performance) .social-panel-heading p {
+  margin: 5px 0 0;
+  color: var(--social-muted);
+  font-size: 11px;
+}
+.workspace-section:has(#social-performance) .social-chart-total {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid var(--social-border);
+  border-radius: 9px;
+  color: var(--social-muted);
+  font-size: 11px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-section:has(#social-performance) .social-bars { display: grid; gap: 13px; }
+.workspace-section:has(#social-performance) .social-bar-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 140px) minmax(50px, 1fr) 28px;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+.workspace-section:has(#social-performance) .social-bar-row > span {
+  overflow: hidden;
+  color: var(--social-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-section:has(#social-performance) .social-bar-row strong {
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-section:has(#social-performance) .social-bar-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: rgba(148, 163, 184, .13);
+}
+.workspace-section:has(#social-performance) .social-bar-track i {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  transition: width .35s ease;
+}
+.workspace-section:has(#social-performance) .social-status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.workspace-section:has(#social-performance) .social-status-grid > div {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--social-border);
+  border-radius: 11px;
+}
+.workspace-section:has(#social-performance) .social-status-grid strong {
+  display: block;
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-section:has(#social-performance) .social-status-grid span {
+  display: block;
+  margin: 3px 0 8px;
+  color: var(--social-muted);
+  font-size: 10px;
+}
+.workspace-section:has(#social-performance) .social-status-grid i {
+  display: block;
+  height: 4px;
+  border-radius: 8px;
+}
+.workspace-section:has(#social-performance) .social-daily-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  min-height: 180px;
+  padding: 12px 4px 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--social-border);
+}
+.workspace-section:has(#social-performance) .social-daily-column {
+  display: flex;
+  flex: 1 0 18px;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 18px;
+}
+.workspace-section:has(#social-performance) .social-daily-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: 145px;
+}
+.workspace-section:has(#social-performance) .social-daily-bars i,
+.workspace-section:has(#social-performance) .social-daily-bars b {
+  display: block;
+  width: min(38%, 12px);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+}
+.workspace-section:has(#social-performance) .social-daily-bars i { background: #6366f1; }
+.workspace-section:has(#social-performance) .social-daily-bars b { background: #0ea5e9; }
+.workspace-section:has(#social-performance) .social-daily-column small {
+  display: block;
+  padding-bottom: 7px;
+  color: var(--social-muted);
+  font-size: 9px;
+  text-align: center;
+  white-space: nowrap;
+}
+.workspace-section:has(#social-performance) .social-chart-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 12px;
+  color: var(--social-muted);
+  font-size: 11px;
+}
+.workspace-section:has(#social-performance) .social-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.workspace-section:has(#social-performance) .social-chart-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: #6366f1;
+}
+.workspace-section:has(#social-performance) .social-chart-legend span + span i { background: #0ea5e9; }
+.workspace-section:has(#social-performance) .social-chart-empty {
+  margin: 0;
+  padding: 26px 12px;
+  border: 1px dashed var(--social-border);
+  border-radius: 12px;
+  color: var(--social-muted);
+  font-size: 12px;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .workspace-section:has(#social-performance) .social-suite-tabs {
+    position: static;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .workspace-section:has(#social-performance) .social-suite-tabs button {
+    flex: 0 0 auto;
+    padding-inline: 11px;
+  }
+  .workspace-section:has(#social-performance) .social-dashboard-grid { grid-template-columns: 1fr; }
+  .workspace-section:has(#social-performance) .social-dashboard-wide { grid-column: auto; }
+}
+@media (max-width: 440px) {
+  .workspace-section:has(#social-performance) .social-status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-section:has(#social-performance) .social-bar-row { grid-template-columns: minmax(84px, 105px) minmax(35px, 1fr) 22px; gap: 7px; }
+  .workspace-section:has(#social-performance) .social-dashboard-panel { padding: 14px; }
+}
