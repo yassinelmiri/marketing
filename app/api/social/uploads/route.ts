@@ -37,8 +37,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Accès au module refusé.' }, { status: 403 })
   }
   const allowed = await db.query(
-    'SELECT EXISTS(SELECT 1 FROM social_projects p WHERE p.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM social_project_members m WHERE m.project_id=p.id AND m.user_id=$3))) AS allowed',
-    [projectId, admin, user.id],
+    'SELECT EXISTS(SELECT 1 FROM social_projects WHERE id=$1) AS allowed',
+    [projectId],
   )
   if (!allowed.rows[0]?.allowed) return NextResponse.json({ error: 'Projet non attribué.' }, { status: 403 })
 
