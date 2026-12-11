@@ -146,8 +146,6 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
     return {total,published,scheduled,drafts,failed,byPlatform}
   },[posts])
   const connectedPlatformStats=useMemo(()=>['facebook','instagram','linkedin','tiktok','meta_ads'].map(platform=>({platform,label:platformMeta[platform]?.label||platform,count:projectConnections.filter(c=>c.platform===platform&&c.status==='connected').length,color:platformMeta[platform]?.color||'#64748b'})),[projectConnections])
-  const dailyMax=Math.max(1,...dailyPerformance.map(point=>point.impressions))
-  const dailyClickMax=Math.max(1,...dailyPerformance.map(point=>point.clicks))
   const filteredCampaigns=useMemo(()=>adCampaigns.filter(campaign=>{
     const query=campaignSearch.trim().toLocaleLowerCase('fr')
     const matchesQuery=!query||[campaign.name,campaign.accountName,campaign.objective,campaign.id].some(value=>String(value??'').toLocaleLowerCase('fr').includes(query))
@@ -158,6 +156,8 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
   const formatMetaBudget=(value?:string,currency?:string|null)=>{if(!value)return '—';const amount=Number(value);if(!Number.isFinite(amount))return '—';return currency?new Intl.NumberFormat('fr-FR',{style:'currency',currency,maximumFractionDigits:2}).format(amount/100):formatMetric(amount/100)+' (devise Meta)'}
   const formatMetaDate=(value?:string)=>value&&Number.isFinite(new Date(value).getTime())?new Date(value).toLocaleDateString('fr-FR'):'—'
   const dailyPerformance=insights?.daily??[]
+  const dailyMax=Math.max(1,...dailyPerformance.map(point=>point.impressions))
+  const dailyClickMax=Math.max(1,...dailyPerformance.map(point=>point.clicks))
   const maxDailyImpressions=Math.max(1,...dailyPerformance.map(point=>point.impressions))
   const maxDailySpend=Math.max(1,...dailyPerformance.map(point=>point.spend))
   const dailyLinePoints=dailyPerformance.map((point,index)=>`${dailyPerformance.length>1?index/(dailyPerformance.length-1)*700:350},${180-(point.impressions/maxDailyImpressions)*160}`).join(' ')
