@@ -11,8 +11,8 @@ type InsightValue={value?:number|string;end_time?:string}
 type MetricResult={data?:Array<{name?:string;values?:InsightValue[]}>}
 
 const METRICS=[
-  {key:'impressions',name:'page_posts_impressions'},
-  {key:'reach',name:'page_posts_impressions_unique'},
+  {key:'impressions',name:'page_impressions'},
+  {key:'reach',name:'page_total_media_view_unique'},
   {key:'engagements',name:'page_post_engagements'},
   {key:'clicks',name:'page_total_actions'},
 ] as const
@@ -55,7 +55,7 @@ export async function GET(request:NextRequest){
         token,
       )
       const item=response.data?.find(entry=>entry.name===metric.name)??response.data?.[0]
-      if(!item){metrics[metric.key]=0;return}
+      if(!item){metrics[metric.key]=null;errors.push(`${metric.name}: Meta n’a retourné aucune valeur pour cette métrique.`);return}
       let total=0
       for(const point of item.values??[]){
         const value=Number(point.value??0)
