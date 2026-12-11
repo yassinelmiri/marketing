@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import type { PoolClient } from 'pg'
 import { db } from '@/lib/db'
 import { encryptMetaToken, hashOAuthState, metaGraphGet, metaGraphVersion } from '@/lib/social/meta'
 
@@ -9,7 +10,7 @@ type MetaToken = { access_token: string; expires_in?: number }
 type MetaPage = { id: string; name: string; access_token: string; link?: string; instagram_business_account?: { id: string; username?: string } }
 
 async function saveConnection(
-  client: Awaited<ReturnType<typeof db.connect>>,
+  client: PoolClient,
   userId: number,
   platform: 'facebook' | 'instagram' | 'meta_ads',
   accountId: string,
