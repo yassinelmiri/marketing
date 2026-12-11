@@ -20,6 +20,10 @@ async function getAccess() {
 export async function GET(request: NextRequest) {
   const auth = await getAccess()
   if ('response' in auth) return auth.response
+  const projectId = Number(request.nextUrl.searchParams.get('projectId') || 1)
+  if (!Number.isSafeInteger(projectId) || projectId !== 1) {
+    return NextResponse.json({ error: 'Projet Social Media invalide.' }, { status: 400 })
+  }
   try {
     const result = await db.query(
       `SELECT p.id,p.project_id,p.connection_id,p.platform,p.caption,p.media_urls,p.status,p.scheduled_at,p.published_at,p.external_post_id,p.error_message,p.created_at,
@@ -30,7 +34,7 @@ export async function GET(request: NextRequest) {
           AND (p.project_id=$2 OR p.project_id IS NULL)
         ORDER BY CASE WHEN p.status='scheduled' THEN 0 ELSE 1 END,p.scheduled_at ASC NULLS LAST,p.created_at DESC
         LIMIT 100`,
-      [auth.user.id, Number(request.nextUrl.searchParams.get('projectId') || 1)],
+      [auth.user.id, projectId],
     )
     return NextResponse.json({ posts: result.rows }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
