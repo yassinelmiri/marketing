@@ -127,10 +127,11 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
     return Array.from({length:count},(_,index)=>new Date(start.getFullYear(),start.getMonth(),start.getDate()+index))
   },[calendarAnchor,calendarMode])
   const calendarTitle=calendarMode==='month' ? calendarAnchor.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}) : (calendarDays.length ? calendarDays[0].toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' – '+calendarDays[6].toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}) : '')
-  const calendarPosts=filteredPosts.filter(post=>post.scheduled_at||post.published_at)
+  const calendarPostDate=(post:SocialPost)=>post.status==='published'?(post.published_at||post.scheduled_at):(post.scheduled_at||post.published_at)
+  const calendarPosts=filteredPosts.filter(post=>calendarPostDate(post))
   const calendarPostsByDay=useMemo(()=>{
     const grouped=new Map<string,SocialPost[]>()
-    for(const post of filteredPosts){const value=post.scheduled_at||post.published_at;if(!value)continue;const date=new Date(value);if(!Number.isFinite(date.getTime()))continue;const key=socialCalendarDateKey(date);grouped.set(key,[...(grouped.get(key)??[]),post])}
+    for(const post of filteredPosts){const value=calendarPostDate(post);if(!value)continue;const date=new Date(value);if(!Number.isFinite(date.getTime()))continue;const key=socialCalendarDateKey(date);grouped.set(key,[...(grouped.get(key)??[]),post])}
     return grouped
   },[filteredPosts])
   const filteredCampaigns=useMemo(()=>adCampaigns.filter(campaign=>{
@@ -195,7 +196,7 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
       if(campaign.performance){const p=campaign.performance;for(const [label,value] of [['Impressions',p.impressions],['Couverture',p.reach],['Clics',p.clicks],['Dépenses',p.spend],['CTR (%)',p.ctr],['CPC',p.cpc]] as Array<[string,number]>)rows.push([activeProject.name,period,'Performance campagne','',campaign.name,label,String(value),campaign.currency||'Meta Marketing API'])}
     }
     for(const post of posts){
-      const date=post.status==='published'?(post.published_at??post.scheduled_at):(post.scheduled_at??post.published_at)
+      const date=calendarPostDate(post)
       rows.push([activeProject.name,period,'Publication',date??'',post.account_name||post.platform,'Statut',post.status,'Social Media'],[activeProject.name,period,'Publication',date??'',post.account_name||post.platform,'Plateforme',post.platform,'Social Media'],[activeProject.name,period,'Publication',date??'',post.account_name||post.platform,'Texte',post.caption,'Social Media'],[activeProject.name,period,'Publication',date??'',post.account_name||post.platform,'Nombre de médias',String(post.media_urls?.length??0),'Social Media'])
     }
     const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\r\n')
