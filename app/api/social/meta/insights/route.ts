@@ -17,11 +17,11 @@ export async function GET(request:NextRequest){
   if(!admin&&!(await hasPermission(user,'social-media.access')))return NextResponse.json({error:'Accès refusé.'},{status:403})
   const projectId=Number(request.nextUrl.searchParams.get('projectId'))
   if(!Number.isSafeInteger(projectId)||projectId<=0)return NextResponse.json({error:'Projet invalide.'},{status:400})
-  const allowed=await db.query('SELECT EXISTS(SELECT 1 FROM social_projects p WHERE p.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM social_project_members m WHERE m.project_id=p.id AND m.user_id=$3))) AS allowed',[projectId,admin,user.id])
+  const allowed=await db.query('SELECT EXISTS(SELECT 1 FROM social_projects WHERE id=$1) AS allowed',[projectId])
   if(!allowed.rows[0]?.allowed)return NextResponse.json({error:'Projet non attribué.'},{status:403})
   const requestedRange=request.nextUrl.searchParams.get('range')??'last_30d'
   const datePreset=['last_7d','last_30d','last_90d'].includes(requestedRange)?requestedRange:'last_30d'
-  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE project_id=$1 AND platform='meta_ads' AND status='connected' AND ($2::boolean OR connected_by=$3) ORDER BY account_name",[projectId,admin,user.id])
+  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE project_id=$1 AND platform='meta_ads' AND status='connected' AND connected_by=$2 ORDER BY account_name",[projectId,user.id])
   const totals={impressions:0,reach:0,clicks:0,spend:0,ctr:0,cpc:0}
   const dailyMap=new Map<string,{date:string;impressions:number;clicks:number;spend:number}>()
   const rows: Array<{accountId:string;accountName:string;impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}>=[]
