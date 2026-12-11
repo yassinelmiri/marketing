@@ -12,18 +12,24 @@ export async function GET(request: NextRequest) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
   const admin = await hasFullWorkspaceAccess(user.role_id)
-  if (!admin && !(await hasPermission(user, 'social-media.access'))) return NextResponse.json({ error: 'Accès refusé.' }, { status: 403 })
-  const projectId = Number(request.nextUrl.searchParams.get('projectId'))
-  if (!Number.isSafeInteger(projectId) || projectId <= 0) return NextResponse.json({ error: 'Projet invalide.' }, { status: 400 })
-  const project = await db.query('SELECT id FROM social_projects WHERE id=$1', [projectId])
-  if (!project.rows[0]) return NextResponse.json({ error: 'Projet introuvable.' }, { status: 404 })
+  if (!admin && !(await hasPermission(user, 'social-media.access'))) {
+    return NextResponse.json({ error: 'Accès refusé.' }, { status: 403 })
+  }
+
   const appId = process.env.META_APP_ID
   const appSecret = process.env.META_APP_SECRET
   const redirectUri = process.env.META_REDIRECT_URI || new URL('/api/social/meta/callback', process.env.APP_URL || request.nextUrl.origin).toString()
-  if (!appId || !appSecret) return NextResponse.json({ error: 'Configuration Meta manquante : META_APP_ID et META_APP_SECRET.' }, { status: 503 })
+  if (!appId || !appSecret) {
+    return NextResponse.json({ error: 'Configuration Meta manquante : META_APP_ID et META_APP_SECRET.' }, { status: 503 })
+  }
+
   const state = randomBytes(32).toString('base64url')
   await db.query('DELETE FROM social_oauth_states WHERE expires_at < now() OR consumed_at IS NOT NULL')
-  await db.query('INSERT INTO social_oauth_states(state_hash,project_id,user_id,expires_at) VALUES($1,$2,$3,now()+interval \'10 minutes\')', [hashOAuthState(state),projectId,user.id])
+  await db.query(
+    "INSERT INTO social_oauth_states(state_hash,project_id,user_id,expires_at) VALUES($1,NULL,$2,now()+interval '10 minutes')",
+    [hashOAuthState(state), user.id],
+  )
+
   const version = process.env.META_GRAPH_API_VERSION || 'v27.0'
   const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`)
   url.searchParams.set('client_id', appId)
