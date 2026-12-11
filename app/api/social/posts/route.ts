@@ -15,8 +15,8 @@ async function getAccess(projectId: number) {
     return { response: NextResponse.json({ error: 'Accès au module refusé.' }, { status: 403 }) } as const
   }
   const allowed = await db.query(
-    'SELECT EXISTS(SELECT 1 FROM social_projects p WHERE p.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM social_project_members m WHERE m.project_id=p.id AND m.user_id=$3))) AS allowed',
-    [projectId, admin, user.id],
+    'SELECT EXISTS(SELECT 1 FROM social_projects WHERE id=$1) AS allowed',
+    [projectId],
   )
   if (!allowed.rows[0]?.allowed) return { response: NextResponse.json({ error: 'Projet non attribué.' }, { status: 403 }) } as const
   return { user, admin } as const
@@ -33,10 +33,10 @@ export async function GET(request: NextRequest) {
               c.account_name
          FROM social_posts p
          LEFT JOIN social_connections c ON c.id=p.connection_id
-        WHERE p.project_id=$1 AND ($2::boolean OR p.created_by=$3)
+        WHERE p.project_id=$1 AND p.created_by=$2
         ORDER BY CASE WHEN p.status='scheduled' THEN 0 ELSE 1 END,p.scheduled_at ASC NULLS LAST,p.created_at DESC
         LIMIT 100`,
-      [projectId, auth.admin, auth.user.id],
+      [projectId, auth.user.id],
     )
     return NextResponse.json({ posts: result.rows }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
@@ -79,9 +79,9 @@ export async function POST(request: NextRequest) {
     const connection = await db.query(
       `SELECT id FROM social_connections
         WHERE id=$1 AND project_id=$2 AND platform=$3 AND status='connected'
-          AND ($4::boolean OR connected_by=$5)
+          AND connected_by=$4
         LIMIT 1`,
-      [connectionId, projectId, platform, auth.admin, auth.user.id],
+      [connectionId, projectId, platform, auth.user.id],
     )
     if (!connection.rows[0]) return NextResponse.json({ error: 'Ce compte connecté ne correspond pas à la plateforme ou au projet sélectionné.' }, { status: 400 })
 
