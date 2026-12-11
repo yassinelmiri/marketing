@@ -11,7 +11,7 @@ type InsightValue={value?:number|string;end_time?:string}
 type MetricResult={data?:Array<{name?:string;values?:InsightValue[]}>}
 
 const METRICS=[
-  {key:'impressions',name:'page_impressions'},
+  {key:'impressions',name:'page_media_view'},
   {key:'reach',name:'page_total_media_view_unique'},
   {key:'engagements',name:'page_post_engagements'},
   {key:'clicks',name:'page_total_actions'},
