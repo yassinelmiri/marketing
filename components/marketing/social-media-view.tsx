@@ -35,6 +35,8 @@ function MediaFilePreview({file}:{file:File}) {
     : <img src={previewUrl} alt={file.name} style={{width:'100%',height:150,objectFit:'cover',borderRadius:10,background:'rgba(148,163,184,.12)'}}/>
 }
 
+function socialCalendarDateKey(date:Date){return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')}
+
 export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
   const [projects,setProjects]=useState<Project[]>([])
   const [connections,setConnections]=useState<Connection[]>([])
@@ -124,12 +126,11 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
     const count=calendarMode==='week'?7:42
     return Array.from({length:count},(_,index)=>new Date(start.getFullYear(),start.getMonth(),start.getDate()+index))
   },[calendarAnchor,calendarMode])
-  const calendarDateKey=(date:Date)=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
   const calendarTitle=calendarMode==='month' ? calendarAnchor.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}) : (calendarDays.length ? calendarDays[0].toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' – '+calendarDays[6].toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}) : '')
   const calendarPosts=filteredPosts.filter(post=>post.scheduled_at||post.published_at)
   const calendarPostsByDay=useMemo(()=>{
     const grouped=new Map<string,SocialPost[]>()
-    for(const post of filteredPosts){const value=post.scheduled_at||post.published_at;if(!value)continue;const date=new Date(value);if(!Number.isFinite(date.getTime()))continue;const key=calendarDateKey(date);grouped.set(key,[...(grouped.get(key)??[]),post])}
+    for(const post of filteredPosts){const value=post.scheduled_at||post.published_at;if(!value)continue;const date=new Date(value);if(!Number.isFinite(date.getTime()))continue;const key=socialCalendarDateKey(date);grouped.set(key,[...(grouped.get(key)??[]),post])}
     return grouped
   },[filteredPosts])
   const filteredCampaigns=useMemo(()=>adCampaigns.filter(campaign=>{
@@ -375,7 +376,7 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
         <div style={{display:"flex",justifyContent:"center",alignItems:"center",marginBottom:12}}><strong style={{fontSize:15,textTransform:"capitalize"}}>{calendarTitle}</strong></div>
         <div className="social-calendar-grid" style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:5,minWidth:0}}>
           {["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map(day=><div key={day} style={{padding:"7px 4px",textAlign:"center",fontSize:11,fontWeight:750,color:"var(--muted-foreground,#94a3b8)"}}>{day}</div>)}
-          {calendarDays.map(day=>{const key=calendarDateKey(day);const dayPosts=calendarPostsByDay.get(key)??[];const inMonth=day.getMonth()===calendarAnchor.getMonth();const today=key===calendarDateKey(new Date());const limit=calendarMode==="week"?5:2;return <div key={key} className="social-calendar-day" style={{minWidth:0,minHeight:calendarMode==="week"?150:112,padding:8,border:"1px solid "+(today?"rgba(99,102,241,.65)":"var(--border,#334155)"),borderRadius:10,background:today?"rgba(99,102,241,.07)":"var(--card,rgba(148,163,184,.025))",opacity:calendarMode==="month"&&!inMonth ? 0.48 : 1}}>
+          {calendarDays.map(day=>{const key=socialCalendarDateKey(day);const dayPosts=calendarPostsByDay.get(key)??[];const inMonth=day.getMonth()===calendarAnchor.getMonth();const today=key===socialCalendarDateKey(new Date());const limit=calendarMode==="week"?5:2;return <div key={key} className="social-calendar-day" style={{minWidth:0,minHeight:calendarMode==="week"?150:112,padding:8,border:"1px solid "+(today?"rgba(99,102,241,.65)":"var(--border,#334155)"),borderRadius:10,background:today?"rgba(99,102,241,.07)":"var(--card,rgba(148,163,184,.025))",opacity:calendarMode==="month"&&!inMonth ? 0.48 : 1}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:4,marginBottom:7}}><strong style={{fontSize:12,color:today?"#818cf8":"inherit"}}>{day.getDate()}</strong>{dayPosts.length>0&&<span style={{fontSize:10,color:"var(--muted-foreground,#94a3b8)"}}>{dayPosts.length} post(s)</span>}</div>
             <div style={{display:"grid",gap:5}}>{dayPosts.slice(0,limit).map(post=><div key={post.id} title={post.caption} style={{padding:"5px 6px",minWidth:0,borderRadius:6,borderLeft:"3px solid "+(post.status==="published"?"#16a34a":post.status==="failed"?"#ef4444":"#818cf8"),background:"rgba(99,102,241,.09)",fontSize:10,lineHeight:1.35}}><strong style={{display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{platformMeta[post.platform]?.label||post.platform}</strong><span style={{display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",color:"var(--muted-foreground,#94a3b8)"}}>{post.caption}</span></div>)}{dayPosts.length>limit&&<small style={{color:"var(--muted-foreground,#94a3b8)"}}>+{dayPosts.length-limit} autre(s)</small>}</div>
           </div>})}
