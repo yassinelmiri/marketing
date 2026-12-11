@@ -13,20 +13,39 @@ export async function GET(request:NextRequest){
   if(!user)return NextResponse.json({error:'Connexion requise.'},{status:401})
   const admin=await hasFullWorkspaceAccess(user.role_id)
   if(!admin&&!(await hasPermission(user,'social-media.access')))return NextResponse.json({error:'Accès refusé.'},{status:403})
+  const requestedRange=request.nextUrl.searchParams.get('range')??'last_30d'
+  const datePreset=['last_7d','last_30d','last_90d'].includes(requestedRange)?requestedRange:'last_30d'
   const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE platform='meta_ads' AND status='connected' AND connected_by=$1 ORDER BY account_name",[user.id])
-  const campaigns=[]
-  const errors=[]
+  const campaigns:Array<Record<string,unknown>>=[]
+  const errors:string[]=[]
   for(const account of accounts.rows){
     try{
       const accountId=String(account.provider_account_id).replace(/^act_/,'')
       const token=decryptMetaToken(account.encrypted_access_token)
       const data=await metaGraphGet<{data?:Array<Record<string,unknown>>}>(`act_${accountId}/campaigns?fields=id,name,objective,status,daily_budget,lifetime_budget,start_time,stop_time&limit=100`,token)
-      for(const campaign of data.data??[])campaigns.push({...campaign,connectionId:Number(account.id),accountName:String(account.account_name)})
+      const accountCampaigns=data.data??[]
+      let metricsByCampaign=new Map<string,Record<string,number>>()
+      try{
+        const report=await metaGraphGet<{data?:Array<Record<string,unknown>>}>(`act_${accountId}/insights?fields=campaign_id,impressions,reach,clicks,spend,ctr,cpc&level=campaign&date_preset=${datePreset}&limit=500`,token)
+        for(const row of report.data??[]){
+          const id=String(row.campaign_id??'')
+          if(!id)continue
+          metricsByCampaign.set(id,{
+            impressions:Number(row.impressions??0),reach:Number(row.reach??0),clicks:Number(row.clicks??0),
+            spend:Number(row.spend??0),ctr:Number(row.ctr??0),cpc:Number(row.cpc??0),
+          })
+        }
+      }catch(error){
+        errors.push(`${account.account_name}: statistiques des campagnes indisponibles — ${error instanceof Error?error.message:'Erreur API'}`)
+      }
+      for(const campaign of accountCampaigns){
+        const id=String(campaign.id??'')
+        campaigns.push({...campaign,connectionId:Number(account.id),accountName:String(account.account_name),performance:metricsByCampaign.get(id)??null})
+      }
     }catch(error){errors.push(`${account.account_name}: ${error instanceof Error?error.message:'Erreur API'}`)}
   }
-  return NextResponse.json({campaigns,errors,source:'meta_marketing_api'},{headers:{'Cache-Control':'private, no-store'}})
+  return NextResponse.json({campaigns,errors,range:datePreset,source:'meta_marketing_api',syncedAt:new Date().toISOString()},{headers:{'Cache-Control':'private, no-store'}})
 }
-
 export async function POST(request:NextRequest){
   const origin=sameOriginError(request)
   if(origin)return origin
