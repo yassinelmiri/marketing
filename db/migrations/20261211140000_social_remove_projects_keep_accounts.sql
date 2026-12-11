@@ -17,7 +17,7 @@ BEGIN
     JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = key.attnum
     WHERE c.contype = 'f'
       AND c.confrelid = 'public.social_projects'::regclass
-      AND c.conrelid <> to_regclass('public.social_project_members')
+      AND c.conrelid IS DISTINCT FROM to_regclass('public.social_project_members')
       AND array_length(c.conkey, 1) = 1
       AND a.attname = 'project_id'
   LOOP
