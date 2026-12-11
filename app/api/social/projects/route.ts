@@ -24,7 +24,7 @@ export async function GET() {
       [user.id],
     )
     return NextResponse.json(
-      { projects: [], connections: result.rows, isAdmin: admin },
+      { projects: [{ id: 0, name: 'Mes comptes', description: '', color: '#8b5cf6', is_active: true, connection_count: result.rows.length }], connections: result.rows, isAdmin: admin },
       { headers: { 'Cache-Control': 'private, no-store' } },
     )
   } catch (error) {
