@@ -8,8 +8,8 @@ import { decryptMetaToken, metaGraphGet, metaGraphPost } from '@/lib/social/meta
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 
-async function authorize(projectId:number,userId:number,admin:boolean){
-  const result=await db.query('SELECT EXISTS(SELECT 1 FROM social_projects p WHERE p.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM social_project_members m WHERE m.project_id=p.id AND m.user_id=$3))) AS allowed',[projectId,admin,userId])
+async function authorize(projectId:number){
+  const result=await db.query('SELECT EXISTS(SELECT 1 FROM social_projects WHERE id=$1) AS allowed',[projectId])
   return Boolean(result.rows[0]?.allowed)
 }
 
@@ -20,8 +20,8 @@ export async function GET(request:NextRequest){
   if(!admin&&!(await hasPermission(user,'social-media.access')))return NextResponse.json({error:'Accès refusé.'},{status:403})
   const projectId=Number(request.nextUrl.searchParams.get('projectId'))
   if(!Number.isSafeInteger(projectId)||projectId<=0)return NextResponse.json({error:'Projet invalide.'},{status:400})
-  if(!(await authorize(projectId,user.id,admin)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
-  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE project_id=$1 AND platform='meta_ads' AND status='connected' AND ($2::boolean OR connected_by=$3) ORDER BY account_name",[projectId,admin,user.id])
+  if(!(await authorize(projectId)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
+  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE project_id=$1 AND platform='meta_ads' AND status='connected' AND connected_by=$2 ORDER BY account_name",[projectId,user.id])
   const campaigns=[]
   const errors=[]
   for(const account of accounts.rows){
@@ -48,8 +48,8 @@ export async function POST(request:NextRequest){
     const projectId=Number(body.projectId),connectionId=Number(body.connectionId)
     const campaignId=typeof body.campaignId==='string'?body.campaignId.trim():''
     if(!Number.isSafeInteger(projectId)||projectId<=0||!Number.isSafeInteger(connectionId)||connectionId<=0||campaignId.length<5||campaignId.length>40||!/^[0-9]+$/.test(campaignId))return NextResponse.json({error:'Paramètres de mise en pause invalides.'},{status:400})
-    if(!(await authorize(projectId,user.id,admin)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
-    const accountResult=await db.query("SELECT encrypted_access_token FROM social_connections WHERE id=$1 AND project_id=$2 AND platform='meta_ads' AND status='connected' AND ($3::boolean OR connected_by=$4) LIMIT 1",[connectionId,projectId,admin,user.id])
+    if(!(await authorize(projectId)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
+    const accountResult=await db.query("SELECT encrypted_access_token FROM social_connections WHERE id=$1 AND project_id=$2 AND platform='meta_ads' AND status='connected' AND connected_by=$3 LIMIT 1",[connectionId,projectId,user.id])
     const account=accountResult.rows[0]
     if(!account)return NextResponse.json({error:'Compte publicitaire introuvable.'},{status:404})
     try{
@@ -64,8 +64,8 @@ export async function POST(request:NextRequest){
   const objective=String(body.objective??'')
   const allowedObjectives=['OUTCOME_AWARENESS','OUTCOME_TRAFFIC','OUTCOME_ENGAGEMENT','OUTCOME_LEADS','OUTCOME_SALES','OUTCOME_APP_PROMOTION']
   if(!Number.isSafeInteger(projectId)||projectId<=0||!Number.isSafeInteger(connectionId)||connectionId<=0||!name||!allowedObjectives.includes(objective))return NextResponse.json({error:'Paramètres de campagne invalides.'},{status:400})
-  if(!(await authorize(projectId,user.id,admin)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
-  const result=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE id=$1 AND project_id=$2 AND platform='meta_ads' AND status='connected' AND ($3::boolean OR connected_by=$4) LIMIT 1",[connectionId,projectId,admin,user.id])
+  if(!(await authorize(projectId)))return NextResponse.json({error:'Projet non attribué.'},{status:403})
+  const result=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE id=$1 AND project_id=$2 AND platform='meta_ads' AND status='connected' AND connected_by=$3 LIMIT 1",[connectionId,projectId,user.id])
   const account=result.rows[0]
   if(!account)return NextResponse.json({error:'Compte publicitaire Meta introuvable ou non connecté.'},{status:404})
   try{
