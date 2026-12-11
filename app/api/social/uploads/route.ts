@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
       const buffer = Buffer.from(await file.arrayBuffer())
       await writeFile(path.join(uploadDirectory, filename), buffer, { flag: 'wx' })
       uploaded.push({
-        url: `/uploads/social/${projectId}/${filename}`,
+        url: new URL(`/uploads/social/${projectId}/${filename}`, request.nextUrl.origin).toString(),
         name: file.name,
         type: file.type,
         size: file.size,
