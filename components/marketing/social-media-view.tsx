@@ -84,7 +84,7 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
   },[refresh])
 
   const activeProject=projects.find(p=>p.id===selectedProject)??null
-  const projectConnections=useMemo(()=>connections.filter(c=>c.project_id===selectedProject),[connections,selectedProject])
+  const projectConnections=useMemo(()=>connections,[connections])
   useEffect(()=>{const first=projectConnections.find(c=>['facebook','instagram','linkedin','tiktok'].includes(c.platform)&&c.status==='connected');setPostPlatform(first?.platform??'facebook');setPostConnectionId(null)},[selectedProject,projectConnections])
 
   const adAccounts=useMemo(()=>projectConnections.filter(c=>c.platform==='meta_ads'&&c.status==='connected'),[projectConnections])
