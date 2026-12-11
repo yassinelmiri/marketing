@@ -25,30 +25,19 @@ export async function POST(request: NextRequest) {
   const originError = sameOriginError(request)
   if (originError) return originError
 
-  const projectId = Number(request.nextUrl.searchParams.get('projectId'))
-  if (!Number.isSafeInteger(projectId) || projectId <= 0) {
-    return NextResponse.json({ error: 'Projet invalide.' }, { status: 400 })
-  }
-
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
   const admin = await hasFullWorkspaceAccess(user.role_id)
   if (!admin && !(await hasPermission(user, 'social-media.access'))) {
     return NextResponse.json({ error: 'Accès au module refusé.' }, { status: 403 })
   }
-  const allowed = await db.query(
-    'SELECT EXISTS(SELECT 1 FROM social_projects WHERE id=$1) AS allowed',
-    [projectId],
-  )
-  if (!allowed.rows[0]?.allowed) return NextResponse.json({ error: 'Projet non attribué.' }, { status: 403 })
-
   try {
     const formData = await request.formData()
     const files = formData.getAll('files').filter((value): value is File => value instanceof File)
     if (files.length === 0) return NextResponse.json({ error: 'Sélectionnez au moins un fichier.' }, { status: 400 })
     if (files.length > 10) return NextResponse.json({ error: 'Maximum 10 fichiers par envoi.' }, { status: 400 })
 
-    const uploadDirectory = path.join(process.cwd(), 'public', 'uploads', 'social', String(projectId))
+    const uploadDirectory = path.join(process.cwd(), 'public', 'uploads', 'social', `user-${user.id}`)
     await mkdir(uploadDirectory, { recursive: true })
     const uploaded: Array<{ url: string; name: string; type: string; size: number }> = []
 
@@ -62,7 +51,7 @@ export async function POST(request: NextRequest) {
       const buffer = Buffer.from(await file.arrayBuffer())
       await writeFile(path.join(uploadDirectory, filename), buffer, { flag: 'wx' })
       uploaded.push({
-        url: new URL(`/uploads/social/${projectId}/${filename}`, request.nextUrl.origin).toString(),
+        url: new URL(`/uploads/social/user-${user.id}/${filename}`, request.nextUrl.origin).toString(),
         name: file.name,
         type: file.type,
         size: file.size,
