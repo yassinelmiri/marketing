@@ -4,7 +4,6 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
-import { db } from '@/lib/db'
 import { sameOriginError } from '@/lib/api/request-security'
 
 export const runtime = 'nodejs'
