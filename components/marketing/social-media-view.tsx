@@ -121,7 +121,7 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
     return matchesQuery&&matchesStatus
   }),[adCampaigns,campaignSearch,campaignStatusFilter])
   const formatMetric=(value:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number.isFinite(value)?value:0)
-  const formatMetaBudget=(value?:string)=>{if(!value)return '—';const amount=Number(value);return Number.isFinite(amount)?new Intl.NumberFormat('fr-FR',{style:'currency',currency:insights?.currency||'EUR',maximumFractionDigits:2}).format(amount/100):'—'}
+  const formatMetaBudget=(value?:string)=>{if(!value)return '—';const amount=Number(value);if(!Number.isFinite(amount))return '—';return insights?.currency?new Intl.NumberFormat('fr-FR',{style:'currency',currency:insights.currency,maximumFractionDigits:2}).format(amount/100):formatMetric(amount/100)+' (devise Meta)'}
   const formatMetaDate=(value?:string)=>value&&Number.isFinite(new Date(value).getTime())?new Date(value).toLocaleDateString('fr-FR'):'—'
   const dailyPerformance=insights?.daily??[]
   const maxDailyImpressions=Math.max(1,...dailyPerformance.map(point=>point.impressions))
