@@ -179,8 +179,7 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
   }
 
   function connectMeta(){
-    if(!selectedProject)return
-    window.location.assign('/api/social/meta/connect?projectId='+selectedProject)
+    window.location.assign('/api/social/meta/connect')
   }
 
   const renderConnectionGroup=(platform:string,sectionId:string,title:string,description:string)=>{
@@ -212,7 +211,7 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
   return <section className="workspace-section" style={{width:'100%',maxWidth:1540,marginInline:'auto',paddingInline:16,boxSizing:'border-box'}}>
     <div className="workspace-panel" style={{padding:24,marginBottom:20}}>
       <div style={{display:'flex',justifyContent:'space-between',gap:16,alignItems:'center',flexWrap:'wrap'}}>
-        <div><span className="settings-eyebrow">SOCIAL MEDIA & ADS MANAGER</span><h2 style={{margin:'8px 0 4px'}}>Tous vos réseaux, projet par projet</h2><p style={{margin:0,color:'var(--muted-foreground,#94a3b8)'}}>Connectez les vrais comptes sociaux et publicitaires via les API officielles.</p></div>
+        <div><span className="settings-eyebrow">SOCIAL MEDIA & ADS MANAGER</span><h2 style={{margin:'8px 0 4px'}}>Tous vos réseaux, compte par compte</h2><p style={{margin:0,color:'var(--muted-foreground,#94a3b8)'}}>Connectez les vrais comptes sociaux et publicitaires via les API officielles.</p></div>
         <div style={{display:'flex',gap:8}}><button className="workspace-secondary" type="button" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={16}/> Actualiser</button></div>
       </div>
       {error&&<div role="alert" style={{marginTop:16,padding:12,borderRadius:12,background:'rgba(239,68,68,.09)',color:'#ef4444'}}><CircleAlert size={16} style={{display:'inline',marginRight:8}}/>{error}</div>}
@@ -222,23 +221,18 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(155px,1fr))',gap:10,marginBottom:16}}>
       {[{label:'Pages Facebook',platform:'facebook',color:'#1877f2'},{label:'Comptes Instagram',platform:'instagram',color:'#d9468f'},{label:'Comptes LinkedIn',platform:'linkedin',color:'#0a66c2'},{label:'Comptes TikTok',platform:'tiktok',color:'#64748b'},{label:'Comptes Meta Ads',platform:'meta_ads',color:'#6366f1'}].map(item=><div key={item.platform} className="workspace-panel" style={{padding:15,borderTop:'3px solid '+item.color}}><span style={{fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}>{item.label}</span><strong style={{display:'block',fontSize:27,marginTop:6}}>{connections.filter(c=>c.platform===item.platform&&c.status==='connected').length}</strong><small style={{color:'var(--muted-foreground,#94a3b8)'}}>Tous les projets accessibles</small></div>)}
     </div>
-    {activeProject&&<nav aria-label="Navigation du projet sélectionné" style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',padding:'8px 10px',marginBottom:16,borderBottom:'1px solid var(--border,#334155)',background:'var(--card,rgba(15,23,42,.94))',borderRadius:'12px 12px 0 0'}}>
+    {activeProject&&<nav aria-label="Navigation des comptes connectés" style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',padding:'8px 10px',marginBottom:16,borderBottom:'1px solid var(--border,#334155)',background:'var(--card,rgba(15,23,42,.94))',borderRadius:'12px 12px 0 0'}}>
       {[['#social-facebook','Facebook'],['#social-instagram','Instagram'],['#social-other-accounts','Autres comptes'],['#social-performance','Statistiques & Ads'],['#social-publishing','Publications'],['#social-reports','Rapports']].map(([href,label])=><a key={href} href={href} style={{whiteSpace:'nowrap',textDecoration:'none',padding:'10px 14px',borderRadius:9,fontSize:13,fontWeight:650,color:'var(--foreground)',background:'rgba(148,163,184,.09)',border:'1px solid var(--border,#334155)',transition:'background .2s ease'}}>{label}</a>)}
     </nav>}
-    {loading?<div className="workspace-panel" style={{padding:24}}>Chargement des projets…</div>:projects.length===0?<div className="workspace-panel" style={{padding:32,textAlign:'center'}}><Activity size={30} style={{margin:'0 auto 12px',opacity:.6}}/><h3>Aucun projet Social Media</h3><p style={{color:'var(--muted-foreground,#94a3b8)'}}>Aucun projet Social Media n’est configuré. Contactez l’administrateur.</p></div>:<>
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12,marginBottom:18}}>
-        {projects.map(project=><button type="button" key={project.id} onClick={()=>setSelectedProject(project.id)} style={{textAlign:'left',padding:17,borderRadius:15,border:selectedProject===project.id?'1px solid #8b5cf6':'1px solid var(--border,#334155)',background:selectedProject===project.id?'rgba(139,92,246,.10)':'var(--card,rgba(255,255,255,.02))',color:'inherit',cursor:'pointer'}}>
-          <span style={{display:'block',width:9,height:9,borderRadius:9,background:project.color,marginBottom:12}}/><strong>{project.name}</strong><span style={{display:'flex',gap:14,marginTop:10,fontSize:12,color:'var(--muted-foreground,#94a3b8)'}}><span>{project.connection_count} compte(s) connecté(s) par vous</span></span>
-        </button>)}
-      </div>
+    {loading?<div className="workspace-panel" style={{padding:24}}>Chargement des comptes…</div>:projects.length===0?<div className="workspace-panel" style={{padding:32,textAlign:'center'}}><Activity size={30} style={{margin:'0 auto 12px',opacity:.6}}/><h3>Aucun compte Social Media</h3><p style={{color:'var(--muted-foreground,#94a3b8)'}}>Aucun compte social n’est encore connecté. Utilisez « Connecter Meta Business » pour commencer.</p></div>:<>
       {activeProject&&<div className="workspace-panel" style={{padding:22}}>
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'start',gap:12,flexWrap:'wrap'}}><div><span className="settings-eyebrow">PROJET SÉLECTIONNÉ</span><h2 style={{margin:'7px 0'}}>{activeProject.name}</h2><p style={{margin:0,color:'var(--muted-foreground,#94a3b8)'}}>{activeProject.description||'Aucune description.'}</p></div><button type="button" className="workspace-primary" onClick={connectMeta}><Globe size={16}/> Connecter Meta Business <ArrowUpRight size={15}/></button></div>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'start',gap:12,flexWrap:'wrap'}}><div><span className="settings-eyebrow">ESPACE PERSONNEL</span><h2 style={{margin:'7px 0'}}>Mes comptes connectés</h2><p style={{margin:0,color:'var(--muted-foreground,#94a3b8)'}}>Connectez directement votre compte Meta Business. Vos pages et comptes publicitaires resteront associés à votre utilisateur.</p></div><button type="button" className="workspace-primary" onClick={connectMeta}><Globe size={16}/> Connecter Meta Business <ArrowUpRight size={15}/></button></div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12,marginTop:22}}>
           {['facebook','instagram','meta_ads','linkedin','tiktok'].map(platform=>{const meta=platformMeta[platform];const Icon=meta.icon;const count=projectConnections.filter(c=>c.platform===platform&&c.status==='connected').length;return <div key={platform} style={{padding:15,border:'1px solid var(--border,#334155)',borderRadius:13}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><span style={{display:'flex',gap:8,alignItems:'center'}}><Icon size={18} color={meta.color}/><strong>{meta.label}</strong></span><span style={{width:8,height:8,borderRadius:8,background:count?'#22c55e':'#94a3b8'}}/></div><p style={{fontSize:12,color:'var(--muted-foreground,#94a3b8)',margin:'9px 0 0'}}>{count?count+' compte(s) connecté(s)':'Non connecté'}</p></div>})}
         </div>
         <div style={{marginTop:22}}>
           <div style={{marginBottom:12}}><h3 style={{margin:0}}>Comptes des réseaux sociaux</h3><p style={{margin:'5px 0 0',fontSize:13,color:'var(--muted-foreground,#94a3b8)'}}>Chaque plateforme dispose de son propre espace pour faciliter la consultation et le suivi.</p></div>
-          {renderConnectionGroup('facebook','social-facebook','Pages Facebook','Gérez séparément les Pages Facebook de ce projet.')}
+          {renderConnectionGroup('facebook','social-facebook','Pages Facebook','Gérez les Pages Facebook que vous avez autorisées.')}
           {renderConnectionGroup('instagram','social-instagram','Comptes Instagram','Consultez les comptes Instagram professionnels et leurs connexions.')}
           <div id="social-other-accounts" style={{scrollMarginTop:90}}>
             <h3 style={{margin:'20px 0 10px',fontSize:16}}>Autres plateformes</h3>
