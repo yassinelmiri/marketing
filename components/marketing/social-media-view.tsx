@@ -84,6 +84,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
   const projectMembers=useMemo(()=>members.filter(m=>m.project_id===selectedProject).map(m=>m.user_id),[members,selectedProject])
 
   useEffect(()=>{setSelectedUsers(projectMembers)},[selectedProject,projectMembers.join(',')])
+  useEffect(()=>{const first=projectConnections.find(c=>['facebook','instagram','linkedin','tiktok'].includes(c.platform)&&c.status==='connected');setPostPlatform(first?.platform??'facebook');setPostConnectionId(null)},[selectedProject,projectConnections])
 
   const adAccounts=useMemo(()=>projectConnections.filter(c=>c.platform==='meta_ads'&&c.status==='connected'),[projectConnections])
   const accountPerformance=useMemo(()=>insights?.accounts??[],[insights])
@@ -124,7 +125,7 @@ export function SocialMediaView({userId,isAdmin}:{userId:number;isAdmin:boolean}
     if(!activeProject)return
     const rows:string[][]=[['Projet','Période','Indicateur','Valeur','Source'],[activeProject.name,period,'Comptes connectés',String(projectConnections.filter(c=>c.status==='connected').length),'Base Social Media']]
     for(const item of [{platform:'facebook',label:'Pages Facebook'},{platform:'instagram',label:'Comptes Instagram'},{platform:'linkedin',label:'Comptes LinkedIn'},{platform:'tiktok',label:'Comptes TikTok'},{platform:'meta_ads',label:'Comptes publicitaires Meta'}])rows.push([activeProject.name,period,item.label,String(projectConnections.filter(c=>c.platform===item.platform&&c.status==='connected').length),'Base Social Media'])
-    if(insights){for(const [key,value] of Object.entries(insights.totals))rows.push([activeProject.name,period,key,String(value),'Meta Marketing API']);for(const account of insights.accounts??[])rows.push([activeProject.name,period,'Dépenses · '+account.accountName,String(account.spend),insights.currency||'Meta'])}
+    if(insights){for(const [key,value] of Object.entries(insights.totals))rows.push([activeProject.name,period,key,String(value),'Meta Marketing API']);for(const account of insights.accounts??[])rows.push([activeProject.name,period,'Dépenses · '+account.accountName,String(account.spend),insights.currency||'Meta']);for(const point of insights.daily??[])rows.push([activeProject.name,point.date,'Impressions',String(point.impressions),'Meta Marketing API'],[activeProject.name,point.date,'Clics',String(point.clicks),'Meta Marketing API'],[activeProject.name,point.date,'Dépenses',String(point.spend),insights.currency||'Meta'])}
     const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(';')).join('\r\n')
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='social-media-'+activeProject.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url)
   }
