@@ -39,10 +39,11 @@ DROP INDEX IF EXISTS public.social_connections_project_idx;
 CREATE INDEX IF NOT EXISTS social_connections_owner_platform_account_idx
   ON public.social_connections (connected_by, platform, provider_account_id);
 
+-- Project membership assignments have no meaning after projects are removed.
+-- Drop this dependent table before deleting projects so its FK cannot block the cleanup.
+DROP TABLE IF EXISTS public.social_project_members;
+
 -- Preserve every connection row, encrypted token, post, metric and campaign.
 DELETE FROM public.social_projects;
-
--- Project membership assignments have no meaning after projects are removed.
-DROP TABLE IF EXISTS public.social_project_members;
 
 COMMIT;
