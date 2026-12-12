@@ -17,7 +17,7 @@ export async function GET(request:NextRequest){
   if(!admin&&!(await hasPermission(user,'social-media.access')))return NextResponse.json({error:'Accès refusé.'},{status:403})
   const requestedRange=request.nextUrl.searchParams.get('range')??'last_30d'
   const datePreset=['last_7d','last_30d','last_90d'].includes(requestedRange)?requestedRange:'last_30d'
-  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE platform='meta_ads' AND status='connected' AND connected_by=$1 ORDER BY account_name",[user.id])
+  const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE platform='meta_ads' AND status='connected' AND ($1::boolean OR connected_by=$2) ORDER BY account_name",[admin,user.id])
   const totals={impressions:0,reach:0,clicks:0,spend:0,ctr:0,cpc:0}
   const previousTotals={impressions:0,reach:0,clicks:0,spend:0,ctr:0,cpc:0}
   const dailyMap=new Map<string,{date:string;impressions:number;clicks:number;spend:number}>()
