@@ -24,7 +24,7 @@ function totalValues(values?: MetricPoint[]) {
 async function organicMetric(token: string, accountId: string, metric: string, since: string, until: string, instagram = false) {
   const totalValueMetric = instagram && ['views', 'total_interactions', 'profile_views'].includes(metric)
   const query = totalValueMetric
-    ? `metric=${metric}&metric_type=total_value`
+    ? `metric=${metric}&period=day&metric_type=total_value&since=${since}&until=${until}`
     : `metric=${metric}&period=day&since=${since}&until=${until}`
   const result = await metaGraphGet<MetricResult>(`${accountId}/insights?${query}`, token)
   const item = result.data?.find(entry => entry.name === metric) ?? result.data?.[0]
