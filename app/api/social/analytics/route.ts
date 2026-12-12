@@ -58,13 +58,13 @@ export async function GET(request: NextRequest) {
   sinceDate.setUTCDate(sinceDate.getUTCDate() - daysFor(range) + 1)
   const since = sinceDate.toISOString().slice(0, 10)
   const until = untilDate.toISOString().slice(0, 10)
-  const params: unknown[] = [user.id]
+  const params: unknown[] = [admin, user.id]
   let filter = ''
-  if (connectionId) { params.push(connectionId); filter = ' AND id=$2' }
+  if (connectionId) { params.push(connectionId); filter = ' AND id=$3' }
   const connections = await db.query(
     `SELECT id,platform,provider_account_id,account_name,encrypted_access_token,metadata
      FROM social_connections
-     WHERE connected_by=$1 AND status='connected' AND platform IN ('facebook','instagram','meta_ads')${filter}
+     WHERE ($1::boolean OR connected_by=$2) AND status='connected' AND platform IN ('facebook','instagram','meta_ads')${filter}
      ORDER BY platform,account_name`,
     params,
   )
