@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       `SELECT p.id,p.project_id,p.connection_id,p.platform,p.caption,p.media_urls,p.status,p.scheduled_at,p.published_at,p.external_post_id,p.error_message,p.created_at,
               c.account_name
          FROM social_posts p
-         LEFT JOIN social_connections c ON c.id=p.connection_id
+         LEFT JOIN social_connections c ON c.id=p.connection_id AND c.connected_by=p.created_by
         WHERE p.created_by=$1
           AND (p.project_id=$2 OR p.project_id IS NULL)
         ORDER BY CASE WHEN p.status='scheduled' THEN 0 ELSE 1 END,p.scheduled_at ASC NULLS LAST,p.created_at DESC
