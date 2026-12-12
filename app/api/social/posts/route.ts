@@ -73,6 +73,12 @@ export async function POST(request: NextRequest) {
   if (platform === 'instagram' && mediaUrls.length === 0) {
     return NextResponse.json({ error: 'Instagram nécessite au moins une URL HTTPS de média pour préparer la publication.' }, { status: 400 })
   }
+  if (scheduledAt && !['facebook', 'instagram'].includes(platform)) {
+    return NextResponse.json({ error: 'La programmation automatique est actuellement disponible pour Facebook et Instagram uniquement. Vous pouvez enregistrer les autres plateformes en brouillon.' }, { status: 400 })
+  }
+  if (scheduledAt && (mediaUrls.length > 1 || (mediaUrls.length === 1 && !/\\.(jpe?g|png)$/i.test(new URL(mediaUrls[0]).pathname)))) {
+    return NextResponse.json({ error: 'La programmation Meta accepte actuellement une seule image JPG, JPEG ou PNG par publication.' }, { status: 400 })
+  }
 
   const auth = await getAccess()
   if ('response' in auth) return auth.response
@@ -150,6 +156,12 @@ export async function PATCH(request: NextRequest) {
     }
     if (existing.rows[0].platform === 'instagram' && mediaUrls.length === 0) {
       return NextResponse.json({ error: 'Instagram nécessite au moins un média HTTPS.' }, { status: 400 })
+    }
+    if (scheduledAt && !['facebook', 'instagram'].includes(existing.rows[0].platform)) {
+      return NextResponse.json({ error: 'La programmation automatique est actuellement disponible pour Facebook et Instagram uniquement.' }, { status: 400 })
+    }
+    if (scheduledAt && (mediaUrls.length > 1 || (mediaUrls.length === 1 && !/\\.(jpe?g|png)$/i.test(new URL(mediaUrls[0]).pathname)))) {
+      return NextResponse.json({ error: 'La programmation Meta accepte actuellement une seule image JPG, JPEG ou PNG par publication.' }, { status: 400 })
     }
     const result = await db.query(
       `UPDATE social_posts p
