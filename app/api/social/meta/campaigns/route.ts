@@ -37,10 +37,10 @@ function performance(row: MetaRow) {
   }
 }
 
-async function authorizedAccount(connectionId: number, userId: number) {
+async function authorizedAccount(connectionId: number, userId: number, admin: boolean) {
   const result = await db.query(
-    "SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE id=$1 AND platform='meta_ads' AND status='connected' AND connected_by=$2 LIMIT 1",
-    [connectionId, userId],
+    "SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE id=$1 AND platform='meta_ads' AND status='connected' AND ($2::boolean OR connected_by=$3) LIMIT 1",
+    [connectionId, admin, userId],
   )
   return result.rows[0] ?? null
 }
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
     if (!Number.isSafeInteger(connectionId) || connectionId <= 0 || !validMetaId(campaignId) || (level === 'ads' && !validMetaId(adSetId))) {
       return NextResponse.json({ error: 'Paramètres de détail publicitaire invalides.' }, { status: 400 })
     }
-    const account = await authorizedAccount(connectionId, user.id)
+    const account = await authorizedAccount(connectionId, user.id, admin)
     if (!account) return NextResponse.json({ error: 'Compte publicitaire introuvable ou non autorisé.' }, { status: 404 })
     try {
       const token = decryptMetaToken(account.encrypted_access_token)
@@ -77,8 +77,8 @@ export async function GET(request: NextRequest) {
   const requestedRange = request.nextUrl.searchParams.get('range') ?? 'last_30d'
   const datePreset = ['last_7d', 'last_30d', 'last_90d'].includes(requestedRange) ? requestedRange : 'last_30d'
   const accounts = await db.query(
-    "SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE platform='meta_ads' AND status='connected' AND connected_by=$1 ORDER BY account_name",
-    [user.id],
+    "SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE platform='meta_ads' AND status='connected' AND ($1::boolean OR connected_by=$2) ORDER BY account_name",
+    [admin, user.id],
   )
   const campaigns: Array<Record<string, unknown>> = []
   const errors: string[] = []
@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
   const campaignId = body.campaignId
   const action = body.action
   if (!Number.isSafeInteger(connectionId) || connectionId <= 0) return NextResponse.json({ error: 'Compte publicitaire invalide.' }, { status: 400 })
-  const account = await authorizedAccount(connectionId, user.id)
+  const account = await authorizedAccount(connectionId, user.id, admin)
   if (!account) return NextResponse.json({ error: 'Compte publicitaire introuvable ou non autorisé.' }, { status: 404 })
 
   if (action === 'pause' || action === 'resume' || action === 'archive' || action === 'edit') {
