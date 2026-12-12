@@ -218,7 +218,7 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
     const safeCsvCell = (value: unknown) => {
       const text = String(value ?? '')
       // Prevent spreadsheet formula execution when a report contains user-entered text.
-      const safe = /^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(text) ? "'"+text : text
+      const safe = /^[=+\\-@]/.test(text.trimStart()) ? "'"+text : text
       return '"'+safe.replace(/"/g,'""')+'"'
     }
     const csv='\uFEFF'+rows.map(row=>row.map(safeCsvCell).join(';')).join('\r\n')
