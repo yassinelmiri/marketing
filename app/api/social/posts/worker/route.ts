@@ -104,6 +104,18 @@ export async function POST(request: NextRequest) {
   let post: ClaimedPost | undefined
   try {
     await client.query('BEGIN')
+    // Never blindly retry a stale publishing row: the remote platform may have
+    // accepted the post just before a worker crash. Mark it for manual review
+    // instead of risking a duplicate publication.
+    await client.query(
+      `UPDATE social_posts
+          SET status='failed',
+              error_message='Le worker s’est interrompu pendant la publication. Vérifiez le compte social avant toute nouvelle tentative.',
+              updated_at=now()
+        WHERE status='publishing'
+          AND updated_at < now()-interval '15 minutes'
+          AND external_post_id IS NULL`,
+    )
     const claimed = await client.query(
       `WITH candidate AS (
          SELECT p.id
