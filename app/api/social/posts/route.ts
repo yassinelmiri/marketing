@@ -168,7 +168,7 @@ export async function PATCH(request: NextRequest) {
           SET caption=$1, media_urls=$2::jsonb, scheduled_at=$3, status=$4
         WHERE p.id=$5 AND p.created_by=$6
           AND (p.project_id=$7 OR p.project_id IS NULL)
-          AND p.status IN ('draft','scheduled')
+          AND p.status IN ('draft','scheduled','failed')
           AND p.external_post_id IS NULL
           AND EXISTS (
             SELECT 1 FROM social_connections c
@@ -207,7 +207,7 @@ export async function DELETE(request: NextRequest) {
       `DELETE FROM social_posts p
         WHERE p.id=$1 AND p.created_by=$2
           AND (p.project_id=$3 OR p.project_id IS NULL)
-          AND p.status IN ('draft','scheduled')
+          AND p.status IN ('draft','scheduled','failed')
           AND p.external_post_id IS NULL
           AND EXISTS (
             SELECT 1 FROM social_connections c
