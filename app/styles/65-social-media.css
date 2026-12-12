@@ -645,3 +645,76 @@
   .workspace-section:has(#social-performance) .social-bar-row { grid-template-columns: minmax(84px, 105px) minmax(35px, 1fr) 22px; gap: 7px; }
   .workspace-section:has(#social-performance) .social-dashboard-panel { padding: 14px; }
 }
+
+
+/* Unified card system — Social Media & Ads only */
+.workspace-section:has(#social-performance) {
+  --social-card-radius: 16px;
+  --social-card-padding: 18px;
+  --social-card-shadow: 0 5px 18px rgba(2, 6, 23, .045);
+  --social-card-shadow-hover: 0 12px 28px rgba(2, 6, 23, .095);
+}
+.workspace-section:has(#social-performance) .social-status-grid > div,
+.workspace-section:has(#social-performance) .social-dashboard-panel,
+.workspace-section:has(#social-performance) .social-dashboard-grid > *,
+.workspace-section:has(#social-performance) .social-chart-card,
+.workspace-section:has(#social-performance) #social-performance > div[style*="grid-template-columns"] > div,
+.workspace-section:has(#social-performance) #social-publishing .social-post-card,
+.workspace-section:has(#social-performance) #social-reports .social-status-grid > div {
+  min-width: 0;
+  border: 1px solid var(--social-border) !important;
+  border-radius: var(--social-card-radius) !important;
+  background: var(--social-surface) !important;
+  box-shadow: var(--social-card-shadow);
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.workspace-section:has(#social-performance) .social-status-grid > div,
+.workspace-section:has(#social-performance) #social-performance > div[style*="grid-template-columns"] > div {
+  padding: var(--social-card-padding) !important;
+}
+.workspace-section:has(#social-performance) .social-dashboard-panel {
+  padding: var(--social-card-padding) !important;
+}
+.workspace-section:has(#social-performance) .social-status-grid > div:hover,
+.workspace-section:has(#social-performance) .social-dashboard-panel:hover,
+.workspace-section:has(#social-performance) .social-dashboard-grid > *:hover,
+.workspace-section:has(#social-performance) #social-performance > div[style*="grid-template-columns"] > div:hover {
+  transform: translateY(-2px);
+  border-color: rgba(99, 102, 241, .42) !important;
+  box-shadow: var(--social-card-shadow-hover);
+}
+.workspace-section:has(#social-performance) .social-status-grid > div strong,
+.workspace-section:has(#social-performance) #social-performance > div[style*="grid-template-columns"] > div strong {
+  font-size: clamp(22px, 2.2vw, 29px) !important;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-section:has(#social-performance) .social-status-grid > div span,
+.workspace-section:has(#social-performance) .social-dashboard-panel p {
+  color: var(--social-muted);
+}
+.workspace-section:has(#social-performance) #social-publishing [style*="border: 1px solid"],
+.workspace-section:has(#social-performance) #social-reports [style*="border: 1px solid"],
+.workspace-section:has(#social-performance) .email-activity-dialog [style*="border: 1px solid"] {
+  border-radius: var(--social-card-radius) !important;
+}
+.workspace-section:has(#social-performance) .social-panel-heading {
+  margin-bottom: 16px;
+}
+.workspace-section:has(#social-performance) .social-panel-heading h3 {
+  line-height: 1.35;
+}
+@media (max-width: 640px) {
+  .workspace-section:has(#social-performance) {
+    --social-card-radius: 13px;
+    --social-card-padding: 13px;
+  }
+  .workspace-section:has(#social-performance) .social-dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .workspace-section:has(#social-performance) .social-status-grid {
+    gap: 9px !important;
+  }
+}
