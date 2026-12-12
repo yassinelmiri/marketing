@@ -176,8 +176,15 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
   useEffect(()=>{
     if(!selectedProject){setPosts([]);return}
     let active=true
-    fetch('/api/social/posts?projectId='+selectedProject,{cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Publications indisponibles');return data}).then(data=>{if(active)setPosts(Array.isArray(data.posts)?data.posts:[])}).catch(e=>{if(active)setError(e instanceof Error?e.message:'Chargement des publications impossible.')})
-    return()=>{active=false}
+    const loadPosts=()=>{
+      fetch('/api/social/posts?projectId='+selectedProject,{cache:'no-store',credentials:'same-origin'})
+        .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Publications indisponibles');return data})
+        .then(data=>{if(active)setPosts(Array.isArray(data.posts)?data.posts:[])})
+        .catch(e=>{if(active)setError(e instanceof Error?e.message:'Chargement des publications impossible.')})
+    }
+    loadPosts()
+    const refreshTimer=window.setInterval(loadPosts,15000)
+    return()=>{active=false;window.clearInterval(refreshTimer)}
   },[selectedProject])
 
   useEffect(()=>{
