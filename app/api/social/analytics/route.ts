@@ -1,0 +1,148 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { db } from '@/lib/db'
+import { getCurrentUser, hasPermission } from '@/lib/auth'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
+import { decryptMetaToken, metaGraphGet } from '@/lib/social/meta'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+type MetricPoint = { value?: number | string; end_time?: string }
+type MetricResult = { data?: Array<{ name?: string; values?: MetricPoint[] }> }
+type AdsResult = { data?: Array<Record<string, unknown>> }
+const presets = ['last_7d', 'last_30d', 'last_90d'] as const
+type Preset = typeof presets[number]
+
+function daysFor(range: Preset) { return range === 'last_7d' ? 7 : range === 'last_90d' ? 90 : 30 }
+function totalValues(values?: MetricPoint[]) {
+  if (!Array.isArray(values)) return null
+  return values.reduce((sum, point) => {
+    const value = Number(point.value ?? 0)
+    return sum + (Number.isFinite(value) ? value : 0)
+  }, 0)
+}
+async function organicMetric(token: string, accountId: string, metric: string, since: string, until: string) {
+  const result = await metaGraphGet<MetricResult>(
+    `${accountId}/insights?metric=${metric}&period=day&since=${since}&until=${until}`,
+    token,
+  )
+  const item = result.data?.find(entry => entry.name === metric) ?? result.data?.[0]
+  return totalValues(item?.values)
+}
+function number(value: unknown) {
+  const parsed = Number(value ?? 0)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+export async function GET(request: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
+  const admin = await hasFullWorkspaceAccess(user.role_id)
+  if (!admin && !(await hasPermission(user, 'social-media.access'))) return NextResponse.json({ error: 'Accès refusé.' }, { status: 403 })
+
+  const rawRange = request.nextUrl.searchParams.get('range') ?? 'last_30d'
+  const range: Preset = presets.includes(rawRange as Preset) ? rawRange as Preset : 'last_30d'
+  const selectedConnection = request.nextUrl.searchParams.get('connectionId')
+  const connectionId = selectedConnection ? Number(selectedConnection) : null
+  if (selectedConnection && (!Number.isSafeInteger(connectionId) || (connectionId as number) <= 0)) {
+    return NextResponse.json({ error: 'Filtre de compte invalide.' }, { status: 400 })
+  }
+
+  const untilDate = new Date()
+  const sinceDate = new Date(untilDate)
+  sinceDate.setUTCDate(sinceDate.getUTCDate() - daysFor(range) + 1)
+  const since = sinceDate.toISOString().slice(0, 10)
+  const until = untilDate.toISOString().slice(0, 10)
+  const params: unknown[] = [user.id]
+  let filter = ''
+  if (connectionId) { params.push(connectionId); filter = ' AND id=$2' }
+  const connections = await db.query(
+    `SELECT id,platform,provider_account_id,account_name,encrypted_access_token,metadata
+     FROM social_connections
+     WHERE connected_by=$1 AND status='connected' AND platform IN ('facebook','instagram','meta_ads')${filter}
+     ORDER BY platform,account_name`,
+    params,
+  )
+
+  const totals = {
+    ads: { impressions: 0, reach: 0, clicks: 0, spend: 0, ctr: 0, cpc: 0, cpm: 0, results: 0, costPerResult: null as number | null },
+    organic: { views: 0, reach: 0, engagements: 0, clicks: 0, engagementRate: null as number | null },
+  }
+  const platforms: Array<Record<string, unknown>> = []
+  const errors: string[] = []
+  let adsAccountsOk = 0
+  let organicAccountsOk = 0
+
+  for (const account of connections.rows) {
+    try {
+      const token = decryptMetaToken(account.encrypted_access_token)
+      if (account.platform === 'meta_ads') {
+        const accountId = String(account.provider_account_id).replace(/^act_/, '')
+        const response = await metaGraphGet<AdsResult>(
+          `act_${accountId}/insights?fields=impressions,reach,clicks,spend,actions&level=account&date_preset=${range}`,
+          token,
+        )
+        const row = response.data?.[0] ?? {}
+        const impressions = number(row.impressions)
+        const reach = number(row.reach)
+        const clicks = number(row.clicks)
+        const spend = number(row.spend)
+        const actions = Array.isArray(row.actions) ? row.actions as Array<{ action_type?: string; value?: string | number }> : []
+        const preferred = ['lead', 'offsite_conversion', 'purchase', 'complete_registration', 'onsite_conversion.lead_grouped']
+        const resultAction = preferred.map(key => actions.find(action => action.action_type === key)).find(Boolean)
+        const results = number(resultAction?.value)
+        const metric = {
+          impressions, reach, clicks, spend,
+          ctr: impressions ? Number((clicks / impressions * 100).toFixed(2)) : 0,
+          cpc: clicks ? Number((spend / clicks).toFixed(2)) : 0,
+          cpm: impressions ? Number((spend / impressions * 1000).toFixed(2)) : 0,
+          results,
+          costPerResult: results ? Number((spend / results).toFixed(2)) : null,
+        }
+        totals.ads.impressions += impressions; totals.ads.reach += reach; totals.ads.clicks += clicks; totals.ads.spend += spend; totals.ads.results += results
+        platforms.push({ connectionId: Number(account.id), platform: 'meta_ads', accountName: String(account.account_name), currency: account.metadata?.currency ?? null, metrics: metric })
+        adsAccountsOk++
+      } else {
+        const isInstagram = account.platform === 'instagram'
+        const metricNames = isInstagram
+          ? { views: 'views', reach: 'reach', engagements: 'total_interactions', clicks: 'profile_views' }
+          : { views: 'page_media_view', reach: 'page_total_media_view_unique', engagements: 'page_post_engagements', clicks: 'page_total_actions' }
+        const entries = await Promise.all(Object.entries(metricNames).map(async ([key, metric]) => {
+          try { return [key, await organicMetric(token, String(account.provider_account_id), metric, since, until)] as const }
+          catch (error) { errors.push(`${account.account_name} · ${metric}: ${error instanceof Error ? error.message : 'indisponible'}`); return [key, null] as const }
+        }))
+        const metrics = Object.fromEntries(entries)
+        const organic = {
+          views: metrics.views as number | null,
+          reach: metrics.reach as number | null,
+          engagements: metrics.engagements as number | null,
+          clicks: metrics.clicks as number | null,
+          engagementRate: metrics.reach && metrics.engagements !== null ? Number((metrics.engagements / metrics.reach * 100).toFixed(2)) : null,
+        }
+        if (organic.views !== null) totals.organic.views += organic.views
+        if (organic.reach !== null) totals.organic.reach += organic.reach
+        if (organic.engagements !== null) totals.organic.engagements += organic.engagements
+        if (organic.clicks !== null) totals.organic.clicks += organic.clicks
+        platforms.push({ connectionId: Number(account.id), platform: account.platform, accountName: String(account.account_name), metrics: organic })
+        organicAccountsOk++
+      }
+    } catch (error) {
+      errors.push(`${account.account_name}: ${error instanceof Error ? error.message : 'Données indisponibles'}`)
+    }
+  }
+
+  const ads = totals.ads
+  ads.ctr = ads.impressions ? Number((ads.clicks / ads.impressions * 100).toFixed(2)) : 0
+  ads.cpc = ads.clicks ? Number((ads.spend / ads.clicks).toFixed(2)) : 0
+  ads.cpm = ads.impressions ? Number((ads.spend / ads.impressions * 1000).toFixed(2)) : 0
+  ads.costPerResult = ads.results ? Number((ads.spend / ads.results).toFixed(2)) : null
+  const organic = totals.organic
+  organic.engagementRate = organic.reach ? Number((organic.engagements / organic.reach * 100).toFixed(2)) : null
+
+  return NextResponse.json({
+    range, since, until, totals, platforms, errors,
+    summary: { connectedAccounts: connections.rows.length, adsAccountsOk, organicAccountsOk },
+    comparison: { paid: { spend: ads.spend, impressions: ads.impressions, clicks: ads.clicks, results: ads.results }, organic: { views: organic.views, reach: organic.reach, engagements: organic.engagements, engagementRate: organic.engagementRate } },
+    source: 'meta_marketing_api', syncedAt: new Date().toISOString(),
+  }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
