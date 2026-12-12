@@ -95,9 +95,9 @@ export async function POST(request: NextRequest) {
     const status = scheduledAt ? 'scheduled' : 'draft'
     const result = await db.query(
       `INSERT INTO social_posts(project_id,connection_id,platform,caption,media_urls,status,scheduled_at,created_by)
-       VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8)
+       VALUES(NULL,$1,$2,$3,$4::jsonb,$5,$6,$7)
        RETURNING id,project_id,connection_id,platform,caption,media_urls,status,scheduled_at,created_at`,
-      [projectId, connectionId, platform, caption, JSON.stringify(mediaUrls), status, scheduledAt?.toISOString() ?? null, auth.user.id],
+      [connectionId, platform, caption, JSON.stringify(mediaUrls), status, scheduledAt?.toISOString() ?? null, auth.user.id],
     )
     return NextResponse.json({
       post: result.rows[0],
