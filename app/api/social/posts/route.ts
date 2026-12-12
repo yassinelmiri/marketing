@@ -141,7 +141,7 @@ export async function PATCH(request: NextRequest) {
          FROM social_posts p
         WHERE p.id=$1 AND p.created_by=$2
           AND (p.project_id=$3 OR p.project_id IS NULL)
-          AND p.status IN ('draft','scheduled')
+          AND p.status IN ('draft','scheduled','failed')
           AND p.external_post_id IS NULL
           AND EXISTS (
             SELECT 1 FROM social_connections c
