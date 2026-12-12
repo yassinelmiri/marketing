@@ -26,14 +26,14 @@ type Payload = {
   syncedAt: string
 }
 
-export function FacebookPagePerformance({ userId, range, refreshKey }: { userId: number; range: string; refreshKey: number }) {
+export function FacebookPagePerformance({ userId, range, refreshKey, connectionsKey }: { userId: number; range: string; refreshKey: number; connectionsKey: string }) {
   const [data, setData] = useState<Payload | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [cacheLabel, setCacheLabel] = useState("")
   const previousRefreshKey = useRef(refreshKey)
   const number = (value: number | null) => value === null ? "N/D" : new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(value)
-  const cacheKey = "marketflow:meta-page-performance:" + userId + ":" + range
+  const cacheKey = "marketflow:meta-page-performance:" + userId + ":" + range + ":" + connectionsKey
 
   useEffect(() => {
     let active = true
