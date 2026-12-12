@@ -56,7 +56,7 @@ export async function GET(request:NextRequest){
 
   await Promise.all(METRICS.map(async metric=>{
     try{
-      const metricType=metric.metricType==='total_value'?'&metric_type=total_value':'&period=day&since='+since+'&until='+until
+      const metricType=metric.metricType==='total_value'?'&period=day&metric_type=total_value&since='+since+'&until='+until:'&period=day&since='+since+'&until='+until
       const path=String(account.provider_account_id)+'/insights?metric='+metric.name+metricType
       const response=await metaGraphGet<MetricResult>(path,token)
       const item=response.data?.find(entry=>entry.name===metric.name)??response.data?.[0]
