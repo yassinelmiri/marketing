@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
@@ -36,25 +36,39 @@ export async function POST(request: NextRequest) {
     if (files.length === 0) return NextResponse.json({ error: 'Sélectionnez au moins un fichier.' }, { status: 400 })
     if (files.length > 10) return NextResponse.json({ error: 'Maximum 10 fichiers par envoi.' }, { status: 400 })
 
+    // Validate the complete batch before writing anything, so one invalid file
+    // cannot leave earlier files orphaned on the server.
+    const validated = files.map((file) => {
+      const extension = MIME_EXTENSIONS[file.type]
+      if (!extension) throw new Error('Format non autorisé : utilisez JPG, PNG, WEBP, GIF, MP4, MOV ou WEBM.')
+      if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
+        throw new Error('Chaque fichier doit peser plus de 0 octet et moins de 100 Mo.')
+      }
+      return { file, extension }
+    })
+
     const uploadDirectory = path.join(process.cwd(), 'public', 'uploads', 'social', `user-${user.id}`)
     await mkdir(uploadDirectory, { recursive: true })
     const uploaded: Array<{ url: string; name: string; type: string; size: number }> = []
+    const createdPaths: string[] = []
 
-    for (const file of files) {
-      const extension = MIME_EXTENSIONS[file.type]
-      if (!extension) return NextResponse.json({ error: 'Format non autorisé : utilisez JPG, PNG, WEBP, GIF, MP4, MOV ou WEBM.' }, { status: 400 })
-      if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
-        return NextResponse.json({ error: 'Chaque fichier doit peser moins de 100 Mo.' }, { status: 400 })
+    try {
+      for (const { file, extension } of validated) {
+        const filename = randomUUID() + extension
+        const filePath = path.join(uploadDirectory, filename)
+        const buffer = Buffer.from(await file.arrayBuffer())
+        await writeFile(filePath, buffer, { flag: 'wx' })
+        createdPaths.push(filePath)
+        uploaded.push({
+          url: new URL(`/uploads/social/user-${user.id}/${filename}`, request.nextUrl.origin).toString(),
+          name: file.name,
+          type: file.type,
+          size: file.size,
+        })
       }
-      const filename = randomUUID() + extension
-      const buffer = Buffer.from(await file.arrayBuffer())
-      await writeFile(path.join(uploadDirectory, filename), buffer, { flag: 'wx' })
-      uploaded.push({
-        url: new URL(`/uploads/social/user-${user.id}/${filename}`, request.nextUrl.origin).toString(),
-        name: file.name,
-        type: file.type,
-        size: file.size,
-      })
+    } catch (error) {
+      await Promise.all(createdPaths.map(filePath => rm(filePath, { force: true }).catch(() => undefined)))
+      throw error
     }
 
     return NextResponse.json({ files: uploaded }, { status: 201, headers: { 'Cache-Control': 'no-store' } })
