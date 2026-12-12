@@ -345,6 +345,26 @@ async function runEmailTick() {
   return body
 }
 
+async function runSocialPublishTick() {
+  const response = await fetch(appUrl + '/api/social/posts/worker', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + cronSecret, Accept: 'application/json' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(55000),
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.error || 'Erreur du worker Social Media.')
+  if (result.processed) {
+    console.log('[job-worker] social publication tick', {
+      postId: result.postId || result.post?.id,
+      published: Boolean(result.published),
+      persisted: result.persisted !== false,
+      error: result.error || null,
+    })
+  }
+  return result
+}
+
 async function processJob(job) {
   let result
   if (job.job_type === 'contacts.import') result = await importContacts(job)
@@ -369,6 +389,15 @@ async function workerLoop(slot) {
     try {
       const job = await claimJob()
       if (!job) {
+        // One scheduler slot checks due Social Media posts. The API claims rows
+        // with FOR UPDATE SKIP LOCKED, so multiple worker processes remain safe.
+        if (slot === 1) {
+          try {
+            await runSocialPublishTick()
+          } catch (error) {
+            console.error('[job-worker] social publish tick failed:', error)
+          }
+        }
         await wait(pollMs)
         continue
       }
