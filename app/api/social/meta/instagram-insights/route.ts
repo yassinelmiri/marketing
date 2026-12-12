@@ -54,6 +54,7 @@ export async function GET(request:NextRequest){
       const response=await metaGraphGet<MetricResult>(path,token)
       const item=response.data?.find(entry=>entry.name===metric.name)??response.data?.[0]
       if(!item){metrics[metric.key]=null;errors.push(metric.name+': Meta n’a retourné aucune valeur.');return}
+      if(!Array.isArray(item.values)||item.values.length===0){metrics[metric.key]=null;errors.push(metric.name+': Meta n’a retourné aucune valeur exploitable.');return}
       let total=0
       for(const point of item.values??[]){
         const value=Number(point.value??0)
