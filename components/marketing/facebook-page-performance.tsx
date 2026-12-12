@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 type PageRow = {
   connectionId: number
@@ -31,15 +31,18 @@ export function FacebookPagePerformance({ userId, range, refreshKey }: { userId:
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [cacheLabel, setCacheLabel] = useState("")
+  const previousRefreshKey = useRef(refreshKey)
   const number = (value: number | null) => value === null ? "N/D" : new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(value)
   const cacheKey = "marketflow:meta-page-performance:" + userId + ":" + range
 
   useEffect(() => {
     let active = true
     const maxAge = 15 * 60 * 1000
+    const forceRefresh = previousRefreshKey.current !== refreshKey
+    previousRefreshKey.current = refreshKey
     const load = async () => {
       setError("")
-      if (refreshKey === 0) {
+      if (!forceRefresh) {
         try {
           const raw = window.localStorage.getItem(cacheKey)
           if (raw) {
