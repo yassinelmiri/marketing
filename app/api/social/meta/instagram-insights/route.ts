@@ -8,7 +8,13 @@ export const runtime='nodejs'
 export const dynamic='force-dynamic'
 
 type InsightValue={value?:number|string;end_time?:string}
-type MetricResult={data?:Array<{name?:string;values?:InsightValue[];total_value?:{value?:number|string}}}>
+type MetricResult = {
+  data?: Array<{
+    name?: string
+    values?: InsightValue[]
+    total_value?: { value?: number | string }
+  }>
+}
 
 const METRICS=[
   {key:'impressions',name:'views',metricType:'total_value'},
