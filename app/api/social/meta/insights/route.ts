@@ -19,10 +19,17 @@ export async function GET(request:NextRequest){
   const datePreset=['last_7d','last_30d','last_90d'].includes(requestedRange)?requestedRange:'last_30d'
   const accounts=await db.query("SELECT id,provider_account_id,account_name,encrypted_access_token,metadata FROM social_connections WHERE platform='meta_ads' AND status='connected' AND connected_by=$1 ORDER BY account_name",[user.id])
   const totals={impressions:0,reach:0,clicks:0,spend:0,ctr:0,cpc:0}
+  const previousTotals={impressions:0,reach:0,clicks:0,spend:0,ctr:0,cpc:0}
   const dailyMap=new Map<string,{date:string;impressions:number;clicks:number;spend:number}>()
   const rows: Array<{accountId:string;accountName:string;impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}>=[]
+  const previousRows: Array<{accountId:string;accountName:string;impressions:number;reach:number;clicks:number;spend:number;ctr:number;cpc:number}>=[]
   const errors:string[]=[]
   let failedAccounts=0
+  let failedPreviousAccounts=0
+  const periodDays=datePreset==='last_7d'?7:datePreset==='last_90d'?90:30
+  const previousUntil=new Date();previousUntil.setUTCDate(previousUntil.getUTCDate()-periodDays)
+  const previousSince=new Date(previousUntil);previousSince.setUTCDate(previousSince.getUTCDate()-periodDays+1)
+  const previousRange=JSON.stringify({since:previousSince.toISOString().slice(0,10),until:previousUntil.toISOString().slice(0,10)})
   for(const account of accounts.rows){
     try{
       const accountId=String(account.provider_account_id).replace(/^act_/,'')
@@ -32,6 +39,18 @@ export async function GET(request:NextRequest){
       const metrics={impressions:Number(item.impressions??0),reach:Number(item.reach??0),clicks:Number(item.clicks??0),spend:Number(item.spend??0),ctr:Number(item.ctr??0),cpc:Number(item.cpc??0)}
       for(const key of Object.keys(totals) as Array<keyof typeof totals>)totals[key]+=metrics[key]
       rows.push({accountId,accountName:String(account.account_name),...metrics})
+      try{
+        const previousResponse=await metaGraphGet<InsightResponse>(`act_${accountId}/insights?fields=impressions,reach,clicks,spend&time_range=${encodeURIComponent(previousRange)}&level=account`,token)
+        const previousItem=previousResponse.data?.[0]??{}
+        const previousMetrics={impressions:Number(previousItem.impressions??0),reach:Number(previousItem.reach??0),clicks:Number(previousItem.clicks??0),spend:Number(previousItem.spend??0),ctr:0,cpc:0}
+        previousMetrics.ctr=previousMetrics.impressions?Number((previousMetrics.clicks/previousMetrics.impressions*100).toFixed(2)):0
+        previousMetrics.cpc=previousMetrics.clicks?Number((previousMetrics.spend/previousMetrics.clicks).toFixed(2)):0
+        for(const key of Object.keys(previousTotals) as Array<keyof typeof previousTotals>)previousTotals[key]+=previousMetrics[key]
+        previousRows.push({accountId,accountName:String(account.account_name),...previousMetrics})
+      }catch(previousError){
+        failedPreviousAccounts++
+        errors.push(`${account.account_name} (période précédente): ${previousError instanceof Error?previousError.message:'Donnée indisponible'}`)
+      }
       const dailyResponse=await metaGraphGet<InsightResponse>(`act_${accountId}/insights?fields=impressions,clicks,spend,date_start&date_preset=${datePreset}&time_increment=1&level=account&limit=100`,token)
       for(const point of dailyResponse.data??[]){
         if(!point.date_start)continue
@@ -50,6 +69,8 @@ export async function GET(request:NextRequest){
   }
   totals.ctr=totals.impressions?Number(((totals.clicks/totals.impressions)*100).toFixed(2)):0
   totals.cpc=totals.clicks?Number((totals.spend/totals.clicks).toFixed(2)):0
+  previousTotals.ctr=previousTotals.impressions?Number(((previousTotals.clicks/previousTotals.impressions)*100).toFixed(2)):0
+  previousTotals.cpc=previousTotals.clicks?Number((previousTotals.spend/previousTotals.clicks).toFixed(2)):0
   const daily=Array.from(dailyMap.values()).sort((a,b)=>a.date.localeCompare(b.date))
-  return NextResponse.json({range:datePreset,currency:rows.length?(accounts.rows.find((account: {provider_account_id:string;metadata?:{currency?:string|null}})=>rows.some(row=>row.accountId===String(account.provider_account_id).replace(/^act_/,'')))?.metadata?.currency??null):null,totals,accounts:rows,daily,errors,source:'meta_marketing_api',connectedAccounts:accounts.rowCount??accounts.rows.length,successfulAccounts:rows.length,failedAccounts,accountsAttempted:accounts.rows.length,syncedAt:new Date().toISOString()},{headers:{'Cache-Control':'private, no-store'}})
+  return NextResponse.json({range:datePreset,currency:rows.length?(accounts.rows.find((account: {provider_account_id:string;metadata?:{currency?:string|null}})=>rows.some(row=>row.accountId===String(account.provider_account_id).replace(/^act_/,'')))?.metadata?.currency??null):null,totals,accounts:rows,comparison:{previousRange:{since:previousSince.toISOString().slice(0,10),until:previousUntil.toISOString().slice(0,10)},totals:previousTotals,accounts:previousRows,successfulAccounts:previousRows.length,failedAccounts:failedPreviousAccounts},daily,errors,source:'meta_marketing_api',connectedAccounts:accounts.rowCount??accounts.rows.length,successfulAccounts:rows.length,failedAccounts,accountsAttempted:accounts.rows.length,syncedAt:new Date().toISOString()},{headers:{'Cache-Control':'private, no-store'}})
 }
