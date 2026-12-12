@@ -215,7 +215,13 @@ export function SocialMediaView({userId}:{userId:number;isAdmin:boolean}) {
       const date=calendarPostDate(post)
       rows.push([activeProject.name,period,'Publication',date??'',post.account_name||post.platform,'Statut',post.status,'Social Media'],[activeProject.name,period,'Publication',date??'',post.account_name||post.platform,'Plateforme',post.platform,'Social Media'],[activeProject.name,period,'Publication',date??'',post.account_name||post.platform,'Texte',post.caption,'Social Media'],[activeProject.name,period,'Publication',date??'',post.account_name||post.platform,'Nombre de médias',String(post.media_urls?.length??0),'Social Media'])
     }
-    const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\r\n')
+    const safeCsvCell = (value: unknown) => {
+      const text = String(value ?? '')
+      // Prevent spreadsheet formula execution when a report contains user-entered text.
+      const safe = /^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(text) ? "'"+text : text
+      return '"'+safe.replace(/"/g,'""')+'"'
+    }
+    const csv='\uFEFF'+rows.map(row=>row.map(safeCsvCell).join(';')).join('\r\n')
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='social-media-'+activeProject.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
   async function saveSocialPost(){
