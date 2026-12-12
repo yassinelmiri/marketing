@@ -28,11 +28,11 @@ export async function GET(request: NextRequest) {
     `SELECT p.id,p.connection_id,p.platform,p.caption,p.external_post_id,p.published_at,p.media_urls,c.account_name,c.encrypted_access_token
        FROM social_posts p
        JOIN social_connections c ON c.id=p.connection_id AND c.connected_by=p.created_by
-      WHERE p.created_by=$1 AND p.status='published' AND p.external_post_id IS NOT NULL
-        AND p.published_at >= $2 AND c.status='connected'
+      WHERE ($1::boolean OR p.created_by=$2) AND p.status='published' AND p.external_post_id IS NOT NULL
+        AND p.published_at >= $3 AND c.status='connected'
         AND p.platform IN ('facebook','instagram')
       ORDER BY p.published_at DESC LIMIT 40`,
-    [user.id, since.toISOString()],
+    [admin, user.id, since.toISOString()],
   )
 
   const errors: string[] = []
