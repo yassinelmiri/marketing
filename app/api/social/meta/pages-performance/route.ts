@@ -42,9 +42,9 @@ export async function GET(request: NextRequest) {
   const result = await db.query(
     `SELECT id, provider_account_id, account_name, encrypted_access_token
        FROM social_connections
-      WHERE connected_by=$1 AND platform='facebook' AND status='connected'
+      WHERE ($1::boolean OR connected_by=$2) AND platform='facebook' AND status='connected'
       ORDER BY account_name`,
-    [user.id],
+    [admin, user.id],
   )
 
   const pages: Array<{
@@ -92,8 +92,8 @@ export async function GET(request: NextRequest) {
       }))
       for (const [key, value] of values) metrics[key] = value
       await db.query(
-        'UPDATE social_connections SET last_checked_at=now() WHERE id=$1 AND connected_by=$2',
-        [page.id, user.id],
+        'UPDATE social_connections SET last_checked_at=now() WHERE id=$1',
+        [page.id],
       )
     } catch (error) {
       pageErrors.push(error instanceof Error ? error.message : 'Erreur Meta inconnue')
