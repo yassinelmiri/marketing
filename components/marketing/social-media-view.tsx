@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react'
+import { MetaCampaignHierarchy } from './meta-campaign-hierarchy'
 import { Activity, ArrowUpRight, BarChart3, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, CheckCircle2, CircleAlert, Music2, BriefcaseBusiness, Globe, Plus, RefreshCw, X, Eye, Users, MousePointerClick, Wallet, Megaphone, FileDown, Send } from 'lucide-react'
 
 type BrandIconProps = {size?:number;color?:string}
