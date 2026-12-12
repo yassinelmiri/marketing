@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       post: result.rows[0],
       message: scheduledAt
-        ? 'Publication enregistrée dans le calendrier. Elle ne sera pas envoyée automatiquement tant que le worker de publication ne sera pas activé.'
+        ? 'Publication programmée. Le worker l’enverra à l’heure prévue si le service worker est actif et si la plateforme autorise la publication.'
         : 'Brouillon enregistré.',
     }, { status: 201 })
   } catch (error) {
