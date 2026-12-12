@@ -8,13 +8,13 @@ export const runtime='nodejs'
 export const dynamic='force-dynamic'
 
 type InsightValue={value?:number|string;end_time?:string}
-type MetricResult={data?:Array<{name?:string;values?:InsightValue[]}>}
+type MetricResult={data?:Array<{name?:string;values?:InsightValue[];total_value?:{value?:number|string}}}>
 
 const METRICS=[
-  {key:'impressions',name:'views'},
-  {key:'reach',name:'reach'},
-  {key:'engagements',name:'total_interactions'},
-  {key:'clicks',name:'profile_views'},
+  {key:'impressions',name:'views',metricType:'total_value'},
+  {key:'reach',name:'reach',metricType:'time_series'},
+  {key:'engagements',name:'total_interactions',metricType:'total_value'},
+  {key:'clicks',name:'profile_views',metricType:'total_value'},
 ] as const
 
 function dateRange(range:string){
@@ -50,10 +50,17 @@ export async function GET(request:NextRequest){
 
   await Promise.all(METRICS.map(async metric=>{
     try{
-      const path=String(account.provider_account_id)+'/insights?metric='+metric.name+'&period=day&since='+since+'&until='+until
+      const metricType=metric.metricType==='total_value'?'&metric_type=total_value':'&period=day&since='+since+'&until='+until
+      const path=String(account.provider_account_id)+'/insights?metric='+metric.name+metricType
       const response=await metaGraphGet<MetricResult>(path,token)
       const item=response.data?.find(entry=>entry.name===metric.name)??response.data?.[0]
       if(!item){metrics[metric.key]=null;errors.push(metric.name+': Meta n’a retourné aucune valeur.');return}
+      if(metric.metricType==='total_value'){
+        const value=Number(item.total_value?.value)
+        if(!Number.isFinite(value)){metrics[metric.key]=null;errors.push(metric.name+': valeur totale indisponible.');return}
+        metrics[metric.key]=value
+        return
+      }
       if(!Array.isArray(item.values)||item.values.length===0){metrics[metric.key]=null;errors.push(metric.name+': Meta n’a retourné aucune valeur exploitable.');return}
       let total=0
       for(const point of item.values??[]){
