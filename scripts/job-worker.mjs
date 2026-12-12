@@ -40,6 +40,7 @@ if (!appUrl || !cronSecret || (!process.env.DATABASE_URL && !process.env.PGHOST)
 }
 
 let stopping = false
+let lastSocialTickAt = 0
 const active = new Set()
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -387,17 +388,18 @@ async function processJob(job) {
 async function workerLoop(slot) {
   while (!stopping) {
     try {
+      // Keep the Social Media scheduler alive even while other background jobs
+      // are queued. Only one slot polls, with a shared in-process throttle.
+      if (slot === 1 && Date.now() - lastSocialTickAt >= 5000) {
+        lastSocialTickAt = Date.now()
+        try {
+          await runSocialPublishTick()
+        } catch (error) {
+          console.error('[job-worker] social publish tick failed:', error)
+        }
+      }
       const job = await claimJob()
       if (!job) {
-        // One scheduler slot checks due Social Media posts. The API claims rows
-        // with FOR UPDATE SKIP LOCKED, so multiple worker processes remain safe.
-        if (slot === 1) {
-          try {
-            await runSocialPublishTick()
-          } catch (error) {
-            console.error('[job-worker] social publish tick failed:', error)
-          }
-        }
         await wait(pollMs)
         continue
       }
