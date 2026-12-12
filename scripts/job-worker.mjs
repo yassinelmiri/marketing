@@ -25,9 +25,9 @@ const localAppUrl = Number.isInteger(configuredPort) && configuredPort > 0 && co
 // WORKER_APP_URL can explicitly override this when the worker runs elsewhere.
 const appUrl = (
   process.env.WORKER_APP_URL ||
-  localAppUrl ||
   process.env.APP_URL ||
   process.env.NEXT_PUBLIC_APP_URL ||
+  localAppUrl ||
   ''
 ).replace(/\/+$/, '')
 const cronSecret = process.env.CRON_SECRET
@@ -365,17 +365,65 @@ async function runSocialPublishTick() {
   return result
 }
 
+// A PostgreSQL session-level advisory lock guarantees that only one
+// Social Media scheduler runs across all PM2 worker processes on this database.
+const SOCIAL_SCHEDULER_LOCK_NAMESPACE = 741205
+const SOCIAL_SCHEDULER_LOCK_ID = 1
+
 async function socialSchedulerLoop() {
-  console.log('[job-worker] Social Media scheduler started')
+  console.log('[job-worker] Social Media scheduler waiting for its database lock')
+
   while (!stopping) {
+    let lockClient
+    let ownsLock = false
     try {
-      await runSocialPublishTick()
+      lockClient = await pool.connect()
+      const lockResult = await lockClient.query(
+        'SELECT pg_try_advisory_lock($1, $2) AS locked',
+        [SOCIAL_SCHEDULER_LOCK_NAMESPACE, SOCIAL_SCHEDULER_LOCK_ID],
+      )
+      ownsLock = lockResult.rows[0]?.locked === true
+
+      if (!ownsLock) {
+        lockClient.release()
+        lockClient = undefined
+        console.log('[job-worker] Social Media scheduler is active in another process; this instance will retry.')
+        await wait(15000)
+        continue
+      }
+
+      console.log('[job-worker] Social Media scheduler lock acquired')
+      while (!stopping && ownsLock) {
+        // Keep the lock-owning PostgreSQL session healthy. If it disconnects,
+        // PostgreSQL releases the lock and this process must reacquire it.
+        await lockClient.query('SELECT 1')
+        try {
+          await runSocialPublishTick()
+        } catch (error) {
+          console.error('[job-worker] social publish tick failed:', error)
+        }
+        // One tick handles at most one post. This loop remains independent from
+        // queue workers so long-running imports/campaigns cannot starve publishing.
+        await wait(5000)
+      }
     } catch (error) {
-      console.error('[job-worker] social publish tick failed:', error)
+      console.error('[job-worker] Social Media scheduler lock error:', error)
+      await wait(5000)
+    } finally {
+      if (lockClient) {
+        if (ownsLock) {
+          try {
+            await lockClient.query(
+              'SELECT pg_advisory_unlock($1, $2)',
+              [SOCIAL_SCHEDULER_LOCK_NAMESPACE, SOCIAL_SCHEDULER_LOCK_ID],
+            )
+          } catch {
+            // A disconnected PostgreSQL session releases its advisory lock.
+          }
+        }
+        lockClient.release()
+      }
     }
-    // A tick processes at most one post. Keep the scheduler independent from
-    // queue workers so long-running WhatsApp/import jobs cannot starve publishing.
-    await wait(5000)
   }
 }
 
