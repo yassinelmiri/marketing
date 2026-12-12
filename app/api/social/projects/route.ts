@@ -19,9 +19,9 @@ export async function GET() {
       `SELECT id,1::bigint AS project_id,platform,provider_account_id,account_name,account_url,status,
               token_expires_at,last_checked_at,metadata,created_at,connected_by
          FROM social_connections
-        WHERE connected_by=$1
+        WHERE ($1::boolean OR connected_by=$2)
         ORDER BY platform,account_name,created_at DESC`,
-      [user.id],
+      [admin, user.id],
     )
     return NextResponse.json(
       { projects: [{ id: 1, name: 'Mes comptes', description: '', color: '#8b5cf6', is_active: true, connection_count: result.rows.length }], connections: result.rows, isAdmin: admin },
