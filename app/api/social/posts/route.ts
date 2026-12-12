@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
   if (scheduledAt && !['facebook', 'instagram'].includes(platform)) {
     return NextResponse.json({ error: 'La programmation automatique est actuellement disponible pour Facebook et Instagram uniquement. Vous pouvez enregistrer les autres plateformes en brouillon.' }, { status: 400 })
   }
-  if (scheduledAt && (mediaUrls.length > 1 || (mediaUrls.length === 1 && !/\\.(jpe?g|png)$/i.test(new URL(mediaUrls[0]).pathname)))) {
+  if (scheduledAt && (mediaUrls.length > 1 || (mediaUrls.length === 1 && !/\\.(jpe?g|png)(?:[?#]|$)/i.test(mediaUrls[0])))) {
     return NextResponse.json({ error: 'La programmation Meta accepte actuellement une seule image JPG, JPEG ou PNG par publication.' }, { status: 400 })
   }
 
