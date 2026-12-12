@@ -36,8 +36,8 @@ export async function GET(request:NextRequest){
   const rangeParam=request.nextUrl.searchParams.get('range')??'last_30d'
   const range=['last_7d','last_30d','last_90d'].includes(rangeParam)?rangeParam:'last_30d'
   const result=await db.query(
-    "SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE id=$1 AND platform='facebook' AND status='connected' AND connected_by=$2 LIMIT 1",
-    [connectionId,user.id],
+    "SELECT id,provider_account_id,account_name,encrypted_access_token FROM social_connections WHERE id=$1 AND platform='facebook' AND status='connected' AND ($2::boolean OR connected_by=$3) LIMIT 1",
+    [connectionId,admin,user.id],
   )
   const page=result.rows[0]
   if(!page)return NextResponse.json({error:'Page Facebook introuvable ou non autorisée.'},{status:404})
@@ -75,7 +75,7 @@ export async function GET(request:NextRequest){
     }
   }))
 
-  await db.query('UPDATE social_connections SET last_checked_at=now() WHERE id=$1 AND connected_by=$2',[connectionId,user.id])
+  await db.query('UPDATE social_connections SET last_checked_at=now() WHERE id=$1',[connectionId])
   return NextResponse.json({
     page:{id:String(page.provider_account_id),name:String(page.account_name)},
     range,since,until,metrics,daily:Array.from(daily.values()).sort((a,b)=>a.date.localeCompare(b.date)),
