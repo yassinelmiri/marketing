@@ -38,14 +38,15 @@ export async function POST(request: NextRequest) {
 
     // Validate the complete batch before writing anything, so one invalid file
     // cannot leave earlier files orphaned on the server.
-    const validated = files.map((file) => {
-      const extension = MIME_EXTENSIONS[file.type]
-      if (!extension) throw new Error('Format non autorisé : utilisez JPG, PNG, WEBP, GIF, MP4, MOV ou WEBM.')
-      if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
-        throw new Error('Chaque fichier doit peser plus de 0 octet et moins de 100 Mo.')
+    for (const file of files) {
+      if (!MIME_EXTENSIONS[file.type]) {
+        return NextResponse.json({ error: 'Format non autorisé : utilisez JPG, PNG, WEBP, GIF, MP4, MOV ou WEBM.' }, { status: 400 })
       }
-      return { file, extension }
-    })
+      if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
+        return NextResponse.json({ error: 'Chaque fichier doit peser plus de 0 octet et moins de 100 Mo.' }, { status: 400 })
+      }
+    }
+    const validated = files.map(file => ({ file, extension: MIME_EXTENSIONS[file.type] }))
 
     const uploadDirectory = path.join(process.cwd(), 'public', 'uploads', 'social', `user-${user.id}`)
     await mkdir(uploadDirectory, { recursive: true })
