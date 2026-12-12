@@ -40,7 +40,6 @@ if (!appUrl || !cronSecret || (!process.env.DATABASE_URL && !process.env.PGHOST)
 }
 
 let stopping = false
-let lastSocialTickAt = 0
 const active = new Set()
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -366,6 +365,20 @@ async function runSocialPublishTick() {
   return result
 }
 
+async function socialSchedulerLoop() {
+  console.log('[job-worker] Social Media scheduler started')
+  while (!stopping) {
+    try {
+      await runSocialPublishTick()
+    } catch (error) {
+      console.error('[job-worker] social publish tick failed:', error)
+    }
+    // A tick processes at most one post. Keep the scheduler independent from
+    // queue workers so long-running WhatsApp/import jobs cannot starve publishing.
+    await wait(5000)
+  }
+}
+
 async function processJob(job) {
   let result
   if (job.job_type === 'contacts.import') result = await importContacts(job)
@@ -388,16 +401,6 @@ async function processJob(job) {
 async function workerLoop(slot) {
   while (!stopping) {
     try {
-      // Keep the Social Media scheduler alive even while other background jobs
-      // are queued. Only one slot polls, with a shared in-process throttle.
-      if (slot === 1 && Date.now() - lastSocialTickAt >= 5000) {
-        lastSocialTickAt = Date.now()
-        try {
-          await runSocialPublishTick()
-        } catch (error) {
-          console.error('[job-worker] social publish tick failed:', error)
-        }
-      }
       const job = await claimJob()
       if (!job) {
         await wait(pollMs)
@@ -429,7 +432,10 @@ async function workerLoop(slot) {
 
 async function main() {
   console.log('[job-worker] PostgreSQL worker started', { workerId, concurrency, pollMs })
-  await Promise.all(Array.from({ length: concurrency }, (_, index) => workerLoop(index + 1)))
+  await Promise.all([
+    ...Array.from({ length: concurrency }, (_, index) => workerLoop(index + 1)),
+    socialSchedulerLoop(),
+  ])
 }
 
 function stop(signal) {
