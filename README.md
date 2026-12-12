@@ -15,6 +15,7 @@ Plateforme centralisée de gestion marketing, CRM, campagnes e-mail et WhatsApp.
 - Notifications : centre de notifications et alertes système.
 - E-mail : comptes SMTP multiples, campagnes planifiées, envoi par lots, suivi des ouvertures/clics et désabonnements.
 - WhatsApp : sessions personnelles WhatsApp Web, campagnes persistantes, file d'envoi et suivi des destinataires.
+- Social Media & Ads : connexions Meta, statistiques Facebook/Instagram et programmation des publications prises en charge.
 - Prospection : connexion API REST ou source SQL externe configurable.
 - Jobs en arrière-plan : imports, recherches et campagnes longues.
 - SMS : interface de préparation ; un fournisseur et un backend d'envoi réels restent à intégrer.
@@ -90,9 +91,13 @@ Terminal 2 — worker des campagnes e-mail :
 
     npm run worker:email
 
-Terminal 3 — worker des jobs (imports, prospection et campagnes WhatsApp) :
+Terminal 3 — worker des jobs (imports, prospection, campagnes WhatsApp et planificateur Social Media) :
 
     npm run worker:jobs
+
+Le planificateur Social Media est intégré à ce worker : il vérifie les publications arrivées à échéance toutes les 5 secondes, indépendamment du traitement des autres jobs. Il ne faut donc pas lancer un deuxième worker dédié aux publications sociales. La programmation automatique actuellement prise en charge concerne Facebook et Instagram ; elle accepte une seule image JPG/JPEG/PNG accessible en HTTPS par publication. Les autres formats et plateformes doivent rester en brouillon jusqu'à leur intégration explicite.
+
+En production, vérifier dans .env.local la présence de CRON_SECRET, de la configuration PostgreSQL et de WORKER_APP_URL (adresse loopback si l'application et le worker tournent sur le même serveur). Lancer le worker avec un gestionnaire de processus persistant (PM2 ou systemd) et vérifier ses logs après redémarrage.
 
 Les workers doivent tourner dans des processus Node.js persistants. WhatsApp Web n'est pas compatible avec un environnement serverless éphémère. Les sessions de navigateur sont sauvegardées dans .wwebjs_auth/ et leurs archives de secours chiffrées dans .wwebjs_remote/ ; ces dossiers ne doivent pas être publiés dans Git et doivent être inclus dans les sauvegardes sécurisées du serveur.
 
