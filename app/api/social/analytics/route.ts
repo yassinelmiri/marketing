@@ -8,7 +8,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 type MetricPoint = { value?: number | string; end_time?: string }
-type MetricResult = { data?: Array<{ name?: string; values?: MetricPoint[] }> }
+type MetricResult = { data?: Array<{ name?: string; values?: MetricPoint[]; total_value?: { value?: number | string } }> }
 type AdsResult = { data?: Array<Record<string, unknown>> }
 const presets = ['last_7d', 'last_30d', 'last_90d'] as const
 type Preset = typeof presets[number]
@@ -21,12 +21,17 @@ function totalValues(values?: MetricPoint[]) {
     return sum + (Number.isFinite(value) ? value : 0)
   }, 0)
 }
-async function organicMetric(token: string, accountId: string, metric: string, since: string, until: string) {
-  const result = await metaGraphGet<MetricResult>(
-    `${accountId}/insights?metric=${metric}&period=day&since=${since}&until=${until}`,
-    token,
-  )
+async function organicMetric(token: string, accountId: string, metric: string, since: string, until: string, instagram = false) {
+  const totalValueMetric = instagram && ['views', 'total_interactions', 'profile_views'].includes(metric)
+  const query = totalValueMetric
+    ? `metric=${metric}&metric_type=total_value`
+    : `metric=${metric}&period=day&since=${since}&until=${until}`
+  const result = await metaGraphGet<MetricResult>(`${accountId}/insights?${query}`, token)
   const item = result.data?.find(entry => entry.name === metric) ?? result.data?.[0]
+  if (totalValueMetric) {
+    const value = Number(item?.total_value?.value)
+    return item?.total_value?.value !== undefined && Number.isFinite(value) ? value : null
+  }
   return totalValues(item?.values)
 }
 function number(value: unknown) {
@@ -108,7 +113,7 @@ export async function GET(request: NextRequest) {
           ? { views: 'views', reach: 'reach', engagements: 'total_interactions', clicks: 'profile_views' }
           : { views: 'page_media_view', reach: 'page_total_media_view_unique', engagements: 'page_post_engagements', clicks: 'page_total_actions' }
         const entries = await Promise.all(Object.entries(metricNames).map(async ([key, metric]) => {
-          try { return [key, await organicMetric(token, String(account.provider_account_id), metric, since, until)] as const }
+          try { return [key, await organicMetric(token, String(account.provider_account_id), metric, since, until, isInstagram)] as const }
           catch (error) { errors.push(`${account.account_name} · ${metric}: ${error instanceof Error ? error.message : 'indisponible'}`); return [key, null] as const }
         }))
         const metrics = Object.fromEntries(entries)
