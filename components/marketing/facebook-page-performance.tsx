@@ -31,6 +31,25 @@ type Payload = {
 const fmt = (v: number | null | undefined) =>
   v === null || v === undefined ? "N/D" : new Intl.NumberFormat("fr-FR").format(v)
 
+const PAGE_ANALYTICS_CACHE_TTL = 15 * 60 * 1000
+function readPageAnalyticsCache(key: string): Payload | null {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return null
+    const cached = JSON.parse(raw) as { savedAt?: number; payload?: Payload }
+    if (!cached.savedAt || Date.now() - cached.savedAt > PAGE_ANALYTICS_CACHE_TTL || !cached.payload?.summary || !Array.isArray(cached.payload.pages)) {
+      localStorage.removeItem(key)
+      return null
+    }
+    return cached.payload
+  } catch {
+    return null
+  }
+}
+function writePageAnalyticsCache(key: string, payload: Payload) {
+  try { localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), payload })) } catch { /* storage quota/private mode */ }
+}
+
 /* ---------- Fetch robuste : gère les réponses HTML (404 / 500 / login) ---------- */
 async function safeJsonFetch(url: string, init?: RequestInit): Promise<{ ok: true; data: unknown } | { ok: false; status: number; message: string }> {
   let res: Response
@@ -178,48 +197,58 @@ export function FacebookPagePerformance({
 
   const load = useCallback(() => {
     const reqId = ++reqRef.current
-  if (!connectionsKey) {
+    if (!connectionsKey) {
       setData(null)
       setError("")
       setEndpointMissing(false)
       setLoading(false)
       return
     }
-    setLoading(true)
+
+    const cacheKey = `social-page-performance:v3:${userId}:${connectionsKey}:${range}`
+    let hasCachedData = false
+    try {
+      const cached = readPageAnalyticsCache(cacheKey)
+      if (cached) {
+        setData(cached)
+        setError("")
+        hasCachedData = true
+      }
+    } catch { /* cache is optional */ }
+    setLoading(!hasCachedData)
     setError("")
     setEndpointMissing(false)
 
     safeJsonFetch(
-      `/api/social/meta/pages-performance?range=${encodeURIComponent(range)}&refresh=${refreshKey}`,
+      `/api/social/meta/pages-performance?range=${encodeURIComponent(range)}&refresh=${refreshKey > 0 ? 1 : 0}`,
       { cache: "no-store", credentials: "same-origin" },
     )
       .then((result) => {
         if (reqRef.current !== reqId) return
         if (!result.ok) {
-          // 404 / HTML → endpoint manquant : on n'affiche pas de carte rouge alarmante
           if (result.status === 404 || result.message.includes("pas du JSON")) {
             setEndpointMissing(true)
-            setData(null)
+            if (!hasCachedData) setData(null)
             setError("")
             return
           }
           setError(result.message)
-          setData(null)
+          if (!hasCachedData) setData(null)
           return
         }
         const payload = result.data as Payload
-        // garde-fou : si la structure ne correspond pas, on bascule en "données indisponibles"
         if (!payload || !payload.summary || !Array.isArray(payload.pages)) {
           setError("Réponse API inattendue (structure non conforme).")
-          setData(null)
+          if (!hasCachedData) setData(null)
           return
         }
         setData(payload)
+        writePageAnalyticsCache(cacheKey, payload)
       })
       .finally(() => {
         if (reqRef.current === reqId) setLoading(false)
       })
-  }, [range, refreshKey, connectionsKey])
+  }, [range, refreshKey, connectionsKey, userId])
 
   useEffect(() => { load() }, [load])
 
