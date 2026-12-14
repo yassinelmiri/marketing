@@ -851,11 +851,11 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                 </select>
               </label>
               <label className="sm-field" style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <span style={{ whiteSpace: 'nowrap' }}>Compte</span>
+                <span style={{ whiteSpace: 'nowrap' }}>Page Facebook</span>
                 <select value={analyticsConnectionId} onChange={e => setAnalyticsConnectionId(e.target.value)} style={{ maxWidth: 220 }}>
-                  <option value="all">Tous les comptes</option>
-                  {projectConnections.filter(c => c.status === 'connected' && ['facebook', 'instagram', 'meta_ads'].includes(c.platform)).map(c => (
-                    <option key={c.id} value={String(c.id)}>{c.account_name} · {c.platform === 'meta_ads' ? 'Meta Ads' : c.platform}</option>
+                  <option value="all">Toutes les Pages Facebook</option>
+                  {projectConnections.filter(c => c.status === 'connected' && c.platform === 'facebook').map(c => (
+                    <option key={c.id} value={String(c.id)}>{c.account_name}</option>
                   ))}
                 </select>
               </label>
@@ -867,6 +867,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
             range={period}
             refreshKey={performanceRefreshKey}
             connectionsKey={projectConnections.filter(c => c.platform === 'facebook' && c.status === 'connected').map(c => c.id).sort((a, b) => a - b).join(',')}
+            selectedConnectionId={analyticsConnectionId}
           />
 
           {insightsError && (
