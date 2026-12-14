@@ -321,10 +321,10 @@ export function FacebookPagePerformance({
         <>
           <div className="sm-kpi-grid" style={{ marginTop: 16 }}>
             {[
-              { label: "Vues de contenu", value: visibleTotals.impressions, icon: Eye, color: "#f97316" },
-              { label: "Spectateurs uniques", value: visibleTotals.reach, icon: Users, color: "#a78bfa" },
-              { label: "Interactions", value: visibleTotals.engagements, icon: Activity, color: "#22c55e" },
-              { label: "Clics CTA", value: visibleTotals.clicks, icon: MousePointerClick, color: "#3b82f6" },
+              { label: "Vues de contenu", value: visiblePages.some(page => page.impressions !== null) ? visibleTotals.impressions : null, icon: Eye, color: "#f97316" },
+              { label: "Spectateurs uniques", value: visiblePages.some(page => page.reach !== null) ? visibleTotals.reach : null, icon: Users, color: "#a78bfa" },
+              { label: "Interactions", value: visiblePages.some(page => page.engagements !== null) ? visibleTotals.engagements : null, icon: Activity, color: "#22c55e" },
+              { label: "Clics CTA", value: visiblePages.some(page => page.clicks !== null) ? visibleTotals.clicks : null, icon: MousePointerClick, color: "#3b82f6" },
             ].map((kpi) => {
               const Icon = kpi.icon
               return (
@@ -352,7 +352,7 @@ export function FacebookPagePerformance({
                 <select aria-label="Indicateur du graphique" value={chartMetric} onChange={e => setChartMetric(e.target.value as typeof chartMetric)}>
                   <option value="impressions">Vues</option><option value="reach">Couverture</option><option value="engagements">Interactions</option><option value="clicks">Clics</option>
                 </select>
-                <div className="sm-toggle-group" role="group" aria-label="Regroupement du graphique">
+                <div role="group" aria-label="Regroupement du graphique" style={{ display: "flex", gap: 4 }}>
                   <button type="button" className={"sm-btn sm-btn--sm " + (chartGrouping === "day" ? "sm-btn--primary" : "sm-btn--secondary")} onClick={() => setChartGrouping("day")}>Jour</button>
                   <button type="button" className={"sm-btn sm-btn--sm " + (chartGrouping === "week" ? "sm-btn--primary" : "sm-btn--secondary")} onClick={() => setChartGrouping("week")}>Semaine</button>
                   <button type="button" className={"sm-btn sm-btn--sm " + (chartGrouping === "month" ? "sm-btn--primary" : "sm-btn--secondary")} onClick={() => setChartGrouping("month")}>Mois</button>
