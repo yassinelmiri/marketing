@@ -193,7 +193,6 @@ export async function DELETE(request: NextRequest) {
     const result = await db.query(
       `DELETE FROM social_posts p
         WHERE p.id=$1 AND p.created_by=$2
-          AND (p.project_id=$3 OR p.project_id IS NULL)
           AND p.status IN ('draft','scheduled','failed')
           AND p.external_post_id IS NULL
           AND EXISTS (
@@ -202,7 +201,7 @@ export async function DELETE(request: NextRequest) {
                AND c.connected_by=$2
           )
         RETURNING p.id`,
-      [id, auth.user.id, projectId],
+      [id, auth.user.id],
     )
     if (!result.rows[0]) {
       return NextResponse.json({ error: 'Suppression impossible : seule une publication non envoyée que vous possédez peut être supprimée.' }, { status: 404 })
