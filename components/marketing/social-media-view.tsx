@@ -267,39 +267,28 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
       }
     }
 
-    Promise.all([
-      fetchJson('/api/social/meta/insights?projectId=' + selectedProject + '&range=' + period),
-      fetchJson('/api/social/meta/campaigns?projectId=' + selectedProject + '&range=' + period),
-    ]).then(([insRes, campRes]) => {
-      if (!active) return
+    const insightsRequest = fetchJson('/api/social/meta/insights?projectId=' + selectedProject + '&range=' + period + '&refresh=' + (performanceRefreshKey > 0 ? 1 : 0))
+      .then(insRes => {
+        if (!active) return
+        if (insRes.ok) {
+          setInsights(insRes.data)
+          const apiErrors = Array.isArray(insRes.data?.errors) ? insRes.data.errors : []
+          setInsightsError(apiErrors.join(' · '))
+        } else {
+          setInsights(null)
+          if (!insRes.error.includes('non-JSON')) setInsightsError(insRes.error)
+        }
+      })
 
-      // Insights
-      if (insRes.ok) {
-        setInsights(insRes.data)
-      } else {
-        setInsights(null)
-      }
+    // Les campagnes se chargent indépendamment : elles ne doivent plus bloquer l'affichage des KPI.
+    const campaignsRequest = fetchJson('/api/social/meta/campaigns?projectId=' + selectedProject + '&range=' + period)
+      .then(campRes => {
+        if (!active) return
+        if (campRes.ok && Array.isArray(campRes.data?.campaigns)) setAdCampaigns(campRes.data.campaigns)
+        else setAdCampaigns([])
+      })
 
-      // Campagnes
-      if (campRes.ok && Array.isArray(campRes.data?.campaigns)) {
-        setAdCampaigns(campRes.data.campaigns)
-      } else {
-        setAdCampaigns([])
-      }
-
-      // Message d'erreur UNIQUEMENT si au moins une des deux requêtes a échoué
-      // ET que ce n'est pas un simple "endpoint absent" (qui n'est pas dramatique)
-      const errors: string[] = []
-      if (!insRes.ok && !insRes.error.includes('non-JSON')) errors.push(insRes.error)
-      if (!campRes.ok && !campRes.error.includes('non-JSON')) errors.push(campRes.error)
-
-      // Erreurs renvoyées par l'API elle-même (tableau `errors`)
-      if (insRes.ok && Array.isArray(insRes.data?.errors) && insRes.data.errors.length > 0) {
-        errors.push(...insRes.data.errors)
-      }
-
-      setInsightsError(errors.join(' · '))
-    }).finally(() => {
+    Promise.allSettled([insightsRequest, campaignsRequest]).finally(() => {
       if (active) setAdLoading(false)
     })
 
