@@ -127,7 +127,7 @@ export async function GET(request: NextRequest) {
       currentPromise, previousPromise, dailyPromise,
     ])
     if (currentResult.status === 'rejected') {
-      return { account: null, previous: null, daily: [] as DailyPoint[], errors: [`${accountName}: ${currentResult.reason instanceof Error ? currentResult.reason.message : 'Erreur API inconnue'}`], failed: true, previousFailed: false }
+      return { account: null, previous: null, daily: [] as DailyPoint[], errors: [`${accountName}: ${currentResult.reason instanceof Error ? currentResult.reason.message : 'Erreur API inconnue'}`], failed: true, noData: false, previousFailed: false }
     }
     const currentItem = currentResult.value.data?.[0]
     if (!currentItem || ![currentItem.impressions, currentItem.reach, currentItem.clicks, currentItem.spend].some(value => value !== undefined && value !== null && value !== '')) {
@@ -188,7 +188,7 @@ export async function GET(request: NextRequest) {
     } catch {
       // A stats refresh must not fail because the optional last_checked_at update failed.
     }
-    return { account: current, previous, daily, errors, failed: false, previousFailed }
+    return { account: current, previous, daily, errors, failed: false, noData: false, previousFailed }
   })
 
   const totals = { impressions: 0, reach: 0, clicks: 0, spend: 0, ctr: 0, cpc: 0 }
