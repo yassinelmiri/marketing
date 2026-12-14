@@ -20,10 +20,6 @@ async function getAccess() {
 export async function GET(request: NextRequest) {
   const auth = await getAccess()
   if ('response' in auth) return auth.response
-  const projectId = Number(request.nextUrl.searchParams.get('projectId') || 1)
-  if (!Number.isSafeInteger(projectId) || projectId !== 1) {
-    return NextResponse.json({ error: 'Projet Social Media invalide.' }, { status: 400 })
-  }
   try {
     const result = await db.query(
       `SELECT p.id,p.project_id,p.connection_id,p.platform,p.caption,p.media_urls,p.status,p.scheduled_at,p.published_at,p.external_post_id,p.error_message,p.created_at,
@@ -31,10 +27,9 @@ export async function GET(request: NextRequest) {
          FROM social_posts p
          LEFT JOIN social_connections c ON c.id=p.connection_id
         WHERE ($1::boolean OR p.created_by=$2)
-          AND (p.project_id=$3 OR p.project_id IS NULL)
         ORDER BY CASE WHEN p.status='scheduled' THEN 0 ELSE 1 END,p.scheduled_at ASC NULLS LAST,p.created_at DESC
         LIMIT 100`,
-      [auth.admin, auth.user.id, projectId],
+      [auth.admin, auth.user.id],
     )
     return NextResponse.json({ posts: result.rows }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
@@ -49,7 +44,6 @@ export async function POST(request: NextRequest) {
   let body: Record<string, unknown>
   try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
 
-  const projectId = Number(body.projectId)
   const connectionId = Number(body.connectionId)
   const caption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 5000) : ''
   const platform = typeof body.platform === 'string' ? body.platform : ''
@@ -58,9 +52,6 @@ export async function POST(request: NextRequest) {
     ? body.mediaUrls.filter((value): value is string => typeof value === 'string' && /^https:\/\//i.test(value)).slice(0, 10)
     : []
 
-  if (!Number.isSafeInteger(projectId) || projectId !== 1) {
-    return NextResponse.json({ error: 'Projet Social Media invalide.' }, { status: 400 })
-  }
   if (!Number.isSafeInteger(connectionId) || connectionId <= 0) {
     return NextResponse.json({ error: 'Compte invalide.' }, { status: 400 })
   }
@@ -118,15 +109,14 @@ export async function PATCH(request: NextRequest) {
   try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
 
   const id = Number(body.id)
-  const projectId = Number(body.projectId)
   const caption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 5000) : ''
   const scheduledAt = typeof body.scheduledAt === 'string' && body.scheduledAt ? new Date(body.scheduledAt) : null
   const mediaUrls = Array.isArray(body.mediaUrls)
     ? body.mediaUrls.filter((value): value is string => typeof value === 'string' && /^https:\/\//i.test(value)).slice(0, 10)
     : []
 
-  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(projectId) || projectId !== 1) {
-    return NextResponse.json({ error: 'Publication ou projet invalide.' }, { status: 400 })
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return NextResponse.json({ error: 'Publication invalide.' }, { status: 400 })
   }
   if (!caption) return NextResponse.json({ error: 'Le texte de la publication est obligatoire.' }, { status: 400 })
   if (scheduledAt && (!Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now())) {
@@ -140,7 +130,6 @@ export async function PATCH(request: NextRequest) {
       `SELECT p.platform
          FROM social_posts p
         WHERE p.id=$1 AND p.created_by=$2
-          AND (p.project_id=$3 OR p.project_id IS NULL)
           AND p.status IN ('draft','scheduled','failed')
           AND p.external_post_id IS NULL
           AND EXISTS (
@@ -149,7 +138,7 @@ export async function PATCH(request: NextRequest) {
                AND c.connected_by=$2
           )
         LIMIT 1`,
-      [id, auth.user.id, projectId],
+      [id, auth.user.id],
     )
     if (!existing.rows[0]) {
       return NextResponse.json({ error: 'Modification impossible : publication introuvable, non autorisée ou déjà publiée.' }, { status: 404 })
@@ -167,7 +156,6 @@ export async function PATCH(request: NextRequest) {
       `UPDATE social_posts p
           SET caption=$1, media_urls=$2::jsonb, scheduled_at=$3, status=$4
         WHERE p.id=$5 AND p.created_by=$6
-          AND (p.project_id=$7 OR p.project_id IS NULL)
           AND p.status IN ('draft','scheduled','failed')
           AND p.external_post_id IS NULL
           AND EXISTS (
@@ -176,7 +164,7 @@ export async function PATCH(request: NextRequest) {
                AND c.connected_by=$6
           )
         RETURNING p.id,p.project_id,p.connection_id,p.platform,p.caption,p.media_urls,p.status,p.scheduled_at,p.published_at,p.created_at`,
-      [caption, JSON.stringify(mediaUrls), scheduledAt?.toISOString() ?? null, scheduledAt ? 'scheduled' : 'draft', id, auth.user.id, projectId],
+      [caption, JSON.stringify(mediaUrls), scheduledAt?.toISOString() ?? null, scheduledAt ? 'scheduled' : 'draft', id, auth.user.id],
     )
     if (!result.rows[0]) {
       return NextResponse.json({ error: 'Modification impossible : publication introuvable, non autorisée ou déjà publiée.' }, { status: 404 })
@@ -195,9 +183,8 @@ export async function DELETE(request: NextRequest) {
   try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
 
   const id = Number(body.id)
-  const projectId = Number(body.projectId)
-  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(projectId) || projectId !== 1) {
-    return NextResponse.json({ error: 'Publication ou projet invalide.' }, { status: 400 })
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return NextResponse.json({ error: 'Publication invalide.' }, { status: 400 })
   }
 
   const auth = await getAccess()
