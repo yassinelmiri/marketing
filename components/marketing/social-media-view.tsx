@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'r
 import { MetaCampaignHierarchy } from './meta-campaign-hierarchy'
 import { SocialTopPosts } from './social-top-posts'
 import { FacebookPagePerformance, Donut } from './facebook-page-performance'
+import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 import {
   Activity, ArrowUpRight, BarChart3, CalendarClock, CalendarDays, ChevronLeft, ChevronRight,
   CheckCircle2, CircleAlert, Music2, Globe, Plus, RefreshCw, X, Eye, Users,
@@ -248,53 +249,48 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
     useEffect(() => {
     if (!selectedProject) { setInsights(null); setAdCampaigns([]); return }
     let active = true
-    setAdLoading(true)
+    const cacheKey = `social-performance:${userId}:${selectedProject}:${period}`
+    const cachedInsights = readSessionCache<Insights>(cacheKey + ':insights')
+    const cachedCampaigns = readSessionCache<AdCampaign[]>(cacheKey + ':campaigns')
+    if (cachedInsights && performanceRefreshKey === 0) setInsights(cachedInsights)
+    if (cachedCampaigns && performanceRefreshKey === 0) setAdCampaigns(cachedCampaigns)
+    setAdLoading(!(cachedInsights && cachedCampaigns))
     setInsightsError('')
 
-    // Fetch sécurisé : ne plante pas sur HTML
     const fetchJson = async (url: string) => {
       try {
         const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin' })
         const ct = res.headers.get('content-type') || ''
-        if (!ct.includes('json')) {
-          return { ok: false as const, error: `Réponse non-JSON (HTTP ${res.status}) pour ${url.split('?')[0]}` }
-        }
+        if (!ct.includes('json')) return { ok: false as const, error: `Réponse non-JSON (HTTP ${res.status}) pour ${url.split('?')[0]}` }
         const data = await res.json()
         if (!res.ok) return { ok: false as const, error: data?.error || `HTTP ${res.status}` }
         return { ok: true as const, data }
-      } catch (e) {
-        return { ok: false as const, error: e instanceof Error ? e.message : 'Erreur réseau' }
-      }
+      } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : 'Erreur réseau' } }
     }
 
-    const insightsRequest = fetchJson('/api/social/meta/insights?projectId=' + selectedProject + '&range=' + period + '&refresh=' + (performanceRefreshKey > 0 ? 1 : 0))
-      .then(insRes => {
-        if (!active) return
-        setAdLoading(false)
-        if (insRes.ok) {
-          setInsights(insRes.data)
-          const apiErrors = Array.isArray(insRes.data?.errors) ? insRes.data.errors : []
-          setInsightsError(apiErrors.join(' · '))
-        } else {
-          setInsights(null)
-          if (!insRes.error.includes('non-JSON')) setInsightsError(insRes.error)
-        }
-      })
-
-    // Les campagnes se chargent indépendamment : elles ne doivent plus bloquer l'affichage des KPI.
-    const campaignsRequest = fetchJson('/api/social/meta/campaigns?projectId=' + selectedProject + '&range=' + period)
-      .then(campRes => {
-        if (!active) return
-        if (campRes.ok && Array.isArray(campRes.data?.campaigns)) setAdCampaigns(campRes.data.campaigns)
-        else setAdCampaigns([])
-      })
-
-    Promise.allSettled([insightsRequest, campaignsRequest]).finally(() => {
-      if (active) setAdLoading(false)
+    const insightsRequest = fetchJson('/api/social/meta/insights?projectId=' + selectedProject + '&range=' + period + '&refresh=' + (performanceRefreshKey > 0 ? 1 : 0)).then(insRes => {
+      if (!active) return
+      if (insRes.ok) {
+        setInsights(insRes.data)
+        writeSessionCache(cacheKey + ':insights', insRes.data as Insights, 90_000)
+        const apiErrors = Array.isArray(insRes.data?.errors) ? insRes.data.errors : []
+        setInsightsError(apiErrors.join(' · '))
+      } else if (!cachedInsights) {
+        setInsights(null)
+        if (!insRes.error.includes('non-JSON')) setInsightsError(insRes.error)
+      } else setInsightsError('Affichage des dernières statistiques enregistrées dans cet onglet. Actualisation Meta momentanément indisponible.')
     })
 
+    const campaignsRequest = fetchJson('/api/social/meta/campaigns?projectId=' + selectedProject + '&range=' + period).then(campRes => {
+      if (!active) return
+      if (campRes.ok && Array.isArray(campRes.data?.campaigns)) {
+        setAdCampaigns(campRes.data.campaigns)
+        writeSessionCache(cacheKey + ':campaigns', campRes.data.campaigns as AdCampaign[], 90_000)
+      } else if (!cachedCampaigns) setAdCampaigns([])
+    })
+    Promise.allSettled([insightsRequest, campaignsRequest]).finally(() => { if (active) setAdLoading(false) })
     return () => { active = false }
-  }, [selectedProject, projectConnections.length, period, performanceRefreshKey])
+  }, [selectedProject, projectConnections.length, period, performanceRefreshKey, userId])
   useEffect(() => {
     if (!selectedProject) { setPosts([]); return }
     let active = true
@@ -1181,7 +1177,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
 
       {/* PUBLICATIONS */}
       {activeTab === 'publications' && (
-        <section id="social-publishing" className="sm-panel">
+        <section id="social-publishing" className="sm-panel sm-publishing">
           <div className="sm-status-grid" style={{ marginBottom: 20 }}>
             {[
               { label: 'Total', value: postStats.total, color: '#f97316' },
@@ -1277,7 +1273,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                 </div>
 
                 {/* Aperçu */}
-                <div className="sm-post-preview" aria-live="polite">
+                <div className="sm-post-preview sm-composer-preview" aria-live="polite">
                   <div className="sm-section-head" style={{ marginBottom: 12 }}>
                     <div>
                       <span className="sm-eyebrow">Aperçu en direct</span>
@@ -1372,10 +1368,13 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                     </div>
                     <div style={{ display: 'grid', gap: 5 }}>
                       {dayPosts.slice(0, limit).map(post => (
-                        <div key={post.id} title={post.caption} className={'sm-calendar-post' + (post.status === 'published' ? ' sm-calendar-post--published' : post.status === 'failed' ? ' sm-calendar-post--failed' : '')}>
+                        <button type="button" key={post.id} title={post.caption} onClick={() => {
+                          if (['draft', 'scheduled', 'failed'].includes(post.status)) startEditingSocialPost(post)
+                          else setNotice('Cette publication est déjà envoyée sur la plateforme. Son édition ou sa suppression distante n’est pas disponible depuis ce calendrier.')
+                        }} className={'sm-calendar-post' + (post.status === 'published' ? ' sm-calendar-post--published' : post.status === 'failed' ? ' sm-calendar-post--failed' : '')}>
                           <strong>{platformMeta[post.platform]?.label || post.platform}</strong>
                           <span>{post.caption}</span>
-                        </div>
+                        </button>
                       ))}
                       {dayPosts.length > limit && <small style={{ color: 'var(--sm-text-dim)' }}>+{dayPosts.length - limit} autre(s)</small>}
                     </div>
