@@ -31,7 +31,7 @@ const LinkedinBrandIcon = ({ size = 18, color = '#0a66c2' }: BrandIconProps) => 
 type Project = { id: number; name: string; description: string; color: string; is_active: boolean; connection_count: number }
 type Connection = { id: number; project_id: number; platform: string; provider_account_id: string; account_name: string; account_url: string; status: string; connected_by?: number | null; token_expires_at: string | null; last_checked_at: string | null; metadata: Record<string, unknown> }
 type PageInsights = { page?: { id: string; name: string }; platform?: 'facebook' | 'instagram'; range?: string; since?: string; until?: string; metrics: { impressions: number | null; reach: number | null; engagements: number | null; clicks: number | null }; daily?: Array<{ date: string; impressions: number; reach: number; engagements: number; clicks: number }>; syncedAt?: string; errors?: string[] }
-type Insights = { totals: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }; comparison?: { previousRange: { since: string; until: string }; totals: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }; accounts: Array<{ accountId: string; accountName: string; impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }>; successfulAccounts: number; failedAccounts: number }; accounts?: Array<{ accountId: string; accountName: string; impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }>; daily?: Array<{ date: string; impressions: number; clicks: number; spend: number }>; errors: string[]; range: string; connectedAccounts: number; successfulAccounts?: number; failedAccounts?: number; accountsAttempted?: number; syncedAt?: string; currency?: string | null }
+type Insights = { totals: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }; comparison?: { previousRange: { since: string; until: string }; totals: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }; accounts: Array<{ accountId: string; accountName: string; impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }>; successfulAccounts: number; failedAccounts: number }; accounts?: Array<{ accountId: string; accountName: string; impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }>; daily?: Array<{ date: string; impressions: number; clicks: number; spend: number }>; errors: string[]; range: string; connectedAccounts: number; successfulAccounts?: number; failedAccounts?: number; noDataAccounts?: number; accountsAttempted?: number; syncedAt?: string; currency?: string | null }
 type AdCampaign = { id: string; name: string; objective: string; status: string; connectionId: number; accountName: string; currency?: string | null; daily_budget?: string; lifetime_budget?: string; start_time?: string; stop_time?: string; performance?: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number; cpm?: number; results?: number; costPerResult?: number | null } | null }
 type SocialPost = { id: number; connection_id?: number | null; platform: string; caption: string; status: string; scheduled_at: string | null; published_at: string | null; account_name?: string | null; media_urls?: string[] | null; error_message?: string | null; created_at: string }
 
@@ -867,11 +867,22 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                 <strong style={{ display: 'block', fontSize: 13, marginBottom: 5 }}>Synchronisation Meta incomplète</strong>
                 <span style={{ fontSize: 12, lineHeight: 1.6 }}>{insightsError}</span>
                 <p style={{ margin: '8px 0 0', fontSize: 11.5, color: 'var(--sm-text-muted)' }}>
-                  Vérifiez que le compte publicitaire autorise l'accès aux statistiques (ads_read) et que le jeton Meta est toujours valide.
+                  Ce message correspond à une erreur réellement retournée par Meta. Une réponse vide pour une période sans diffusion est traitée séparément et ne signifie pas que le jeton ou ads_read est invalide.
                 </p>
               </div>
             </div>
           )}
+
+          {insights?.noDataAccounts ? (
+            <div className="sm-alert" role="status" style={{ marginTop: 16, borderColor: 'var(--sm-border)', background: 'rgba(148,163,184,.06)' }}>
+              <div>
+                <strong style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>Aucune diffusion sur certains comptes</strong>
+                <span style={{ fontSize: 11.5, color: 'var(--sm-text-muted)' }}>
+                  Meta n’a retourné aucune ligne de statistiques pour {insights.noDataAccounts} compte(s) sur la période sélectionnée. Cela peut simplement signifier qu’aucune publicité n’a été diffusée. Les données ne sont pas remplacées par des zéros artificiels.
+                </span>
+              </div>
+            </div>
+          ) : null}
 
           {insights?.comparison && insights.connectedAccounts > 0 && insights.comparison.successfulAccounts === 0 && (
             <section className="sm-panel sm-panel--tight" style={{ marginTop: 16 }}>
