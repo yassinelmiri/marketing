@@ -7,6 +7,23 @@ import { decryptMetaToken, metaGraphGet } from '@/lib/social/meta'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
+const PAGE_CACHE_TTL = 5 * 60 * 1000
+const pagePerformanceCache = new Map<string, { expiresAt: number; payload: unknown }>()
+
+async function mapWithConcurrency<T, R>(items: T[], limit: number, mapper: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length)
+  let cursor = 0
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = cursor++
+      if (index >= items.length) return
+      results[index] = await mapper(items[index])
+    }
+  })
+  await Promise.all(workers)
+  return results
+}
+
 type MetricPoint = { value?: number | string; end_time?: string }
 type MetricResponse = { data?: Array<{ name?: string; values?: MetricPoint[] }> }
 const METRICS = [
@@ -38,6 +55,12 @@ export async function GET(request: NextRequest) {
   sinceDate.setUTCDate(sinceDate.getUTCDate() - days + 1)
   const since = sinceDate.toISOString().slice(0, 10)
   const until = untilDate.toISOString().slice(0, 10)
+  const cacheKey = `${admin ? 'workspace' : `user:${user.id}`}:pages:${range}:${since}:${until}`
+  const forceRefresh = request.nextUrl.searchParams.get('refresh') === '1'
+  const cached = pagePerformanceCache.get(cacheKey)
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+    return NextResponse.json(cached.payload, { headers: { 'Cache-Control': 'private, no-store', 'X-Analytics-Cache': 'HIT' } })
+  }
 
   const result = await db.query(
     `SELECT id, provider_account_id, account_name, encrypted_access_token
@@ -47,22 +70,7 @@ export async function GET(request: NextRequest) {
     [admin, user.id],
   )
 
-  const pages: Array<{
-    connectionId: number
-    pageId: string
-    pageName: string
-    impressions: number | null
-    reach: number | null
-    engagements: number | null
-    clicks: number | null
-    engagementRate: number | null
-    availableMetrics: number
-    daily: Array<{ date: string; impressions: number; reach: number; engagements: number; clicks: number }>
-    errors: string[]
-  }> = []
-  const errors: string[] = []
-
-  for (const page of result.rows) {
+  const pageResults = await mapWithConcurrency(result.rows, 3, async (page) => {
     const metrics: Record<string, number | null> = {
       impressions: null, reach: null, engagements: null, clicks: null,
     }
@@ -88,8 +96,9 @@ export async function GET(request: NextRequest) {
           }
           for (const point of item.values) {
             const value = toNumber(point.value)
-            if (value === null || !point.end_time) continue
-            const date = point.end_time.slice(0, 10)
+            const rawDate = point.end_time
+            if (value === null || !rawDate) continue
+            const date = rawDate.slice(0, 10)
             const row = dailyMap.get(date) ?? { date, impressions: 0, reach: 0, engagements: 0, clicks: 0 }
             row[metric.key] += value
             dailyMap.set(date, row)
@@ -101,10 +110,7 @@ export async function GET(request: NextRequest) {
         }
       }))
       for (const [key, value] of values) metrics[key] = value
-      await db.query(
-        'UPDATE social_connections SET last_checked_at=now() WHERE id=$1',
-        [page.id],
-      )
+      await db.query('UPDATE social_connections SET last_checked_at=now() WHERE id=$1', [page.id])
     } catch (error) {
       pageErrors.push(error instanceof Error ? error.message : 'Erreur Meta inconnue')
     }
@@ -112,7 +118,7 @@ export async function GET(request: NextRequest) {
     const availableMetrics = Object.values(metrics).filter(value => value !== null).length
     const reach = metrics.reach
     const engagements = metrics.engagements
-    pages.push({
+    return {
       connectionId: Number(page.id),
       pageId: String(page.provider_account_id),
       pageName: String(page.account_name),
@@ -124,9 +130,10 @@ export async function GET(request: NextRequest) {
       availableMetrics,
       daily: Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
       errors: pageErrors,
-    })
-    if (pageErrors.length) errors.push(`${page.account_name}: ${pageErrors.join(' / ')}`)
-  }
+    }
+  })
+  const pages = pageResults
+  const errors = pages.filter(page => page.errors.length > 0).map(page => `${page.pageName}: ${page.errors.join(' / ')}`)
 
   const totals = pages.reduce((acc, page) => {
     for (const key of ['impressions', 'reach', 'engagements', 'clicks'] as const) {
@@ -140,7 +147,7 @@ export async function GET(request: NextRequest) {
     (b.engagementRate ?? -1) - (a.engagementRate ?? -1),
   )
 
-  return NextResponse.json({
+  const payload = {
     range, since, until, totals,
     engagementRate: totals.reach > 0 ? Number((totals.engagements / totals.reach * 100).toFixed(2)) : null,
     pages: rankedPages,
@@ -153,5 +160,7 @@ export async function GET(request: NextRequest) {
     errors,
     source: 'meta_page_insights',
     syncedAt: new Date().toISOString(),
-  }, { headers: { 'Cache-Control': 'private, no-store' } })
+  }
+  pagePerformanceCache.set(cacheKey, { expiresAt: Date.now() + PAGE_CACHE_TTL, payload })
+  return NextResponse.json(payload, { headers: { 'Cache-Control': 'private, no-store', 'X-Analytics-Cache': 'MISS' } })
 }
