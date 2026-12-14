@@ -994,7 +994,11 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                     </div>
                   </div>
                 </>
-              ) : <p className="sm-chart-empty" style={{ marginTop: 16 }}>Aucune série quotidienne retournée par Meta pour cette période.</p>}
+              ) : <p className="sm-chart-empty" style={{ marginTop: 16 }}>
+                {insights.totals.impressions > 0 || insights.totals.clicks > 0 || insights.totals.spend > 0
+                  ? 'Les totaux sont disponibles, mais Meta n’a pas fourni le détail journalier pour cette période. Les données ne sont pas remplacées par des valeurs estimées.'
+                  : 'Aucune activité publicitaire enregistrée sur cette période. Essayez une autre période ou vérifiez la diffusion des campagnes.'}
+              </p>}
             </section>
           )}
 
