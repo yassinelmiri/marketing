@@ -114,7 +114,14 @@ export async function GET(request: NextRequest) {
     const dailyPromise = metaGraphGet<InsightResponse>(
       `act_${accountId}/insights?fields=impressions,clicks,spend,date_start&time_range=${encodeURIComponent(currentRange)}&time_increment=1&level=account&limit=100`,
       token,
-    )
+    ).then(async response => {
+      if (response.data?.length) return response
+      // Fallback Meta date_preset in case the explicit date range has no daily breakdown.
+      return metaGraphGet<InsightResponse>(
+        `act_${accountId}/insights?fields=impressions,clicks,spend,date_start&date_preset=${datePreset}&time_increment=1&level=account&limit=100`,
+        token,
+      )
+    })
 
     const [currentResult, previousResult, dailyResult] = await Promise.allSettled([
       currentPromise, previousPromise, dailyPromise,
