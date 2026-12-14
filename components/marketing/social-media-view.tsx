@@ -321,7 +321,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
       .catch(e => { if (active) setPageInsightsError(cached ? 'Affichage des dernières données enregistrées dans cet onglet. ' + (e instanceof Error ? e.message : '') : (e instanceof Error ? e.message : 'Impossible de charger les statistiques.')) })
       .finally(() => { if (active) setPageInsightsLoading(false) })
     return () => { active = false }
-  }, [selectedDetail, period, performanceRefreshKey])
+  }, [selectedDetail, period, performanceRefreshKey, userId])
 
   useEffect(() => {
     let active = true
