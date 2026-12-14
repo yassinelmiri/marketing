@@ -24,7 +24,7 @@ async function mapWithConcurrency<T, R>(items: T[], limit: number, mapper: (item
   return results
 }
 
-type MetricPoint = { value?: number | string; end_time?: string }
+type MetricPoint = { value?: number | string; end_time?: string; date_start?: string }
 type MetricResponse = { data?: Array<{ name?: string; values?: MetricPoint[] }> }
 const METRICS = [
   { key: 'impressions', name: 'page_media_view' },
@@ -96,7 +96,7 @@ export async function GET(request: NextRequest) {
           }
           for (const point of item.values) {
             const value = toNumber(point.value)
-            const rawDate = point.end_time
+            const rawDate = point.end_time ?? point.date_start
             if (value === null || !rawDate) continue
             const date = rawDate.slice(0, 10)
             const row = dailyMap.get(date) ?? { date, impressions: 0, reach: 0, engagements: 0, clicks: 0 }
