@@ -57,6 +57,7 @@ export async function GET(request: NextRequest) {
     clicks: number | null
     engagementRate: number | null
     availableMetrics: number
+    daily: Array<{ date: string; impressions: number; reach: number; engagements: number; clicks: number }>
     errors: string[]
   }> = []
   const errors: string[] = []
@@ -66,6 +67,7 @@ export async function GET(request: NextRequest) {
       impressions: null, reach: null, engagements: null, clicks: null,
     }
     const pageErrors: string[] = []
+    const dailyMap = new Map<string, { date: string; impressions: number; reach: number; engagements: number; clicks: number }>()
     try {
       const token = decryptMetaToken(page.encrypted_access_token)
       const values = await Promise.all(METRICS.map(async metric => {
@@ -83,6 +85,14 @@ export async function GET(request: NextRequest) {
           if (!numbers.length) {
             pageErrors.push(`${metric.key}: valeur non exploitable.`)
             return [metric.key, null] as const
+          }
+          for (const point of item.values) {
+            const value = toNumber(point.value)
+            if (value === null || !point.end_time) continue
+            const date = point.end_time.slice(0, 10)
+            const row = dailyMap.get(date) ?? { date, impressions: 0, reach: 0, engagements: 0, clicks: 0 }
+            row[metric.key] += value
+            dailyMap.set(date, row)
           }
           return [metric.key, numbers.reduce((sum, value) => sum + value, 0)] as const
         } catch (error) {
@@ -112,6 +122,7 @@ export async function GET(request: NextRequest) {
       clicks: metrics.clicks,
       engagementRate: reach && engagements !== null ? Number((engagements / reach * 100).toFixed(2)) : null,
       availableMetrics,
+      daily: Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
       errors: pageErrors,
     })
     if (pageErrors.length) errors.push(`${page.account_name}: ${pageErrors.join(' / ')}`)
