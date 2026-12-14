@@ -131,7 +131,9 @@ export async function GET(request: NextRequest) {
     }
     const currentItem = currentResult.value.data?.[0]
     if (!currentItem || ![currentItem.impressions, currentItem.reach, currentItem.clicks, currentItem.spend].some(value => value !== undefined && value !== null && value !== '')) {
-      return { account: null, previous: null, daily: [] as DailyPoint[], errors: [`${accountName}: Meta n’a retourné aucune statistique pour cette période.`], failed: true, previousFailed: false }
+      // Une réponse vide est valide : le compte peut simplement n'avoir eu aucune diffusion
+      // pendant la période. Ne pas la présenter comme un échec ads_read ou de jeton.
+      return { account: null, previous: null, daily: [] as DailyPoint[], errors: [] as string[], failed: false, noData: true, previousFailed: false }
     }
     const impressions = metricValue(currentItem.impressions)
     const reach = metricValue(currentItem.reach)
@@ -196,12 +198,17 @@ export async function GET(request: NextRequest) {
   const dailyMap = new Map<string, DailyPoint>()
   const errors: string[] = []
   let failedAccounts = 0
+  let noDataAccounts = 0
   let failedPreviousAccounts = 0
 
   for (const result of accountResults) {
     errors.push(...result.errors)
-    if (result.failed || !result.account) {
+    if (result.failed) {
       failedAccounts++
+      continue
+    }
+    if (result.noData || !result.account) {
+      noDataAccounts++
       continue
     }
     const row = result.account
@@ -248,6 +255,7 @@ export async function GET(request: NextRequest) {
     connectedAccounts: accounts.length,
     successfulAccounts: rows.length,
     failedAccounts,
+    noDataAccounts,
     accountsAttempted: accounts.length,
     syncedAt: new Date().toISOString(),
   }
