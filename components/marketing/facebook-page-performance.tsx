@@ -178,27 +178,6 @@ export function FacebookPagePerformance({
 
   const load = useCallback(() => {
     const reqId = ++reqRef.current
-    const chartData = useMemo(() => {
-    if (!data) return []
-    const byDate = new Map<string, { date: string; value: number }>()
-    for (const page of visiblePages) {
-      for (const point of page.daily ?? []) {
-        const date = new Date(point.date + "T12:00:00Z")
-        if (!Number.isFinite(date.getTime())) continue
-        if (chartGrouping === "week") {
-          const day = (date.getUTCDay() + 6) % 7
-          date.setUTCDate(date.getUTCDate() - day)
-        }
-        const key = date.toISOString().slice(0, 10)
-        const row = byDate.get(key) ?? { date: key, value: 0 }
-        row.value += point[chartMetric] ?? 0
-        byDate.set(key, row)
-      }
-    }
-    return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date))
-  }, [data, visiblePages, chartMetric, chartGrouping])
-  const chartMax = Math.max(1, ...chartData.map(point => point.value))
-
   if (!connectionsKey) {
       setData(null)
       setError("")
@@ -251,6 +230,27 @@ export function FacebookPagePerformance({
     }
     return acc
   }, { impressions: 0, reach: 0, engagements: 0, clicks: 0 }), [visiblePages])
+  const chartData = useMemo(() => {
+    if (!data) return []
+    const byDate = new Map<string, { date: string; value: number }>()
+    for (const page of visiblePages) {
+      for (const point of page.daily ?? []) {
+        const date = new Date(point.date + "T12:00:00Z")
+        if (!Number.isFinite(date.getTime())) continue
+        if (chartGrouping === "week") {
+          const day = (date.getUTCDay() + 6) % 7
+          date.setUTCDate(date.getUTCDate() - day)
+        }
+        const key = date.toISOString().slice(0, 10)
+        const row = byDate.get(key) ?? { date: key, value: 0 }
+        row.value += point[chartMetric] ?? 0
+        byDate.set(key, row)
+      }
+    }
+    return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date))
+  }, [data, visiblePages, chartMetric, chartGrouping])
+  const chartMax = Math.max(1, ...chartData.map(point => point.value))
+
   const donutData = useMemo(() => {
     if (!data) return []
     const ok = visiblePages.filter(page => page.availableMetrics === 4).length
