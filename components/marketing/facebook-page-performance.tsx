@@ -194,9 +194,12 @@ export function FacebookPagePerformance({
   const [chartMetric, setChartMetric] = useState<"impressions" | "reach" | "engagements" | "clicks">("impressions")
   const [chartGrouping, setChartGrouping] = useState<"day" | "week" | "month">("day")
   const reqRef = useRef(0)
+  const lastRefreshKeyRef = useRef(refreshKey)
 
-  const load = useCallback(() => {
+  const load = useCallback((force = false) => {
     const reqId = ++reqRef.current
+    const parentRequestedRefresh = lastRefreshKeyRef.current !== refreshKey
+    lastRefreshKeyRef.current = refreshKey
     if (!connectionsKey) {
       setData(null)
       setError("")
@@ -220,7 +223,7 @@ export function FacebookPagePerformance({
     setEndpointMissing(false)
 
     safeJsonFetch(
-      `/api/social/meta/pages-performance?range=${encodeURIComponent(range)}&refresh=${refreshKey > 0 ? 1 : 0}`,
+      `/api/social/meta/pages-performance?range=${encodeURIComponent(range)}&refresh=${force || parentRequestedRefresh ? 1 : 0}`,
       { cache: "no-store", credentials: "same-origin" },
     )
       .then((result) => {
@@ -310,7 +313,7 @@ export function FacebookPagePerformance({
           <h4>Performance des Pages Facebook</h4>
           <p>Données organiques Meta Insights · {range === "last_7d" ? "7 jours" : range === "last_90d" ? "90 jours" : "30 jours"}</p>
         </div>
-        <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={load} disabled={loading}>
+        <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => load(true)} disabled={loading}>
           <RefreshCw size={13} /> {loading ? "Sync…" : "Actualiser"}
         </button>
       </div>
