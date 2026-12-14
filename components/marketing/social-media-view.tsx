@@ -1224,7 +1224,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
 
           {projectConnections.filter(c => ['facebook', 'instagram', 'linkedin', 'tiktok'].includes(c.platform) && c.status === 'connected').length === 0
             ? <p style={{ marginTop: 16, padding: 14, borderRadius: 12, background: 'rgba(148,163,184,.08)' }}>Aucun compte de publication disponible. Connectez d’abord une plateforme compatible.</p>
-            : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginTop: 16, alignItems: 'end' }}>
+            : <div className="sm-composer-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginTop: 16, alignItems: 'end' }}>
                 <label className="sm-field">
                   <span>Plateforme</span>
                   <select value={postPlatform} disabled={Boolean(editingPostId)} onChange={e => { setPostPlatform(e.target.value); setPostConnectionId(null) }}>
