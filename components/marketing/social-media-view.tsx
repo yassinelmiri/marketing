@@ -1007,10 +1007,10 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                 </div>
                 {accountPerformance.length === 0 ? <p className="sm-muted">Aucune donnée par compte disponible.</p> : (
                   <div style={{ display: 'grid', gap: 14 }}>
-                    {accountPerformance.map(account => (
+                    {[...accountPerformance].sort((a, b) => b.spend - a.spend).map((account, index) => (
                       <div key={account.accountId}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, marginBottom: 7 }}>
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={account.accountName}>{account.accountName}</span>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={account.accountName}><strong style={{ color: index < 3 ? '#fb923c' : 'var(--sm-text-muted)', marginRight: 6 }}>#{index + 1}</strong>{account.accountName}</span>
                           <strong style={{ whiteSpace: 'nowrap' }}>{fmt(account.spend)} {insights.currency || ''}</strong>
                         </div>
                         <div role="img" aria-label={`Dépenses de ${account.accountName}: ${fmt(account.spend)}`} className="sm-bar-track">
