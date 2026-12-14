@@ -82,6 +82,13 @@ export async function GET(request: NextRequest) {
   )
   const accounts = accountsResult.rows as AccountRow[]
   const periodDays = datePreset === 'last_7d' ? 7 : datePreset === 'last_90d' ? 90 : 30
+  const currentUntil = new Date()
+  const currentSince = new Date(currentUntil)
+  currentSince.setUTCDate(currentSince.getUTCDate() - periodDays + 1)
+  const currentRange = JSON.stringify({
+    since: currentSince.toISOString().slice(0, 10),
+    until: currentUntil.toISOString().slice(0, 10),
+  })
   const previousUntil = new Date()
   previousUntil.setUTCDate(previousUntil.getUTCDate() - periodDays)
   const previousSince = new Date(previousUntil)
@@ -105,7 +112,7 @@ export async function GET(request: NextRequest) {
       token,
     )
     const dailyPromise = metaGraphGet<InsightResponse>(
-      `act_${accountId}/insights?fields=impressions,clicks,spend,date_start&date_preset=${datePreset}&time_increment=1&level=account&limit=100`,
+      `act_${accountId}/insights?fields=impressions,clicks,spend,date_start&time_range=${encodeURIComponent(currentRange)}&time_increment=1&level=account&limit=100`,
       token,
     )
 
@@ -116,7 +123,7 @@ export async function GET(request: NextRequest) {
       return { account: null, previous: null, daily: [] as DailyPoint[], errors: [`${accountName}: ${currentResult.reason instanceof Error ? currentResult.reason.message : 'Erreur API inconnue'}`], failed: true, previousFailed: false }
     }
     const currentItem = currentResult.value.data?.[0]
-    if (!currentItem) {
+    if (!currentItem || ![currentItem.impressions, currentItem.reach, currentItem.clicks, currentItem.spend].some(value => value !== undefined && value !== null && value !== '')) {
       return { account: null, previous: null, daily: [] as DailyPoint[], errors: [`${accountName}: Meta n’a retourné aucune statistique pour cette période.`], failed: true, previousFailed: false }
     }
     const impressions = metricValue(currentItem.impressions)
@@ -131,7 +138,7 @@ export async function GET(request: NextRequest) {
 
     let previous: AccountMetrics | null = null
     let previousFailed = false
-    if (previousResult.status === 'fulfilled' && previousResult.value.data?.[0]) {
+    if (previousResult.status === 'fulfilled' && previousResult.value.data?.[0] && [previousResult.value.data[0].impressions, previousResult.value.data[0].reach, previousResult.value.data[0].clicks, previousResult.value.data[0].spend].some(value => value !== undefined && value !== null && value !== '')) {
       const item = previousResult.value.data[0]
       const previousImpressions = metricValue(item.impressions)
       const previousReach = metricValue(item.reach)
