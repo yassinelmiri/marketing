@@ -160,11 +160,13 @@ export function FacebookPagePerformance({
   range,
   refreshKey,
   connectionsKey,
+  selectedConnectionId,
 }: {
   userId: number
   range: string
   refreshKey: number
   connectionsKey: string
+  selectedConnectionId: string
 }) {
   const [data, setData] = useState<Payload | null>(null)
   const [loading, setLoading] = useState(false)
@@ -179,7 +181,7 @@ export function FacebookPagePerformance({
     const chartData = useMemo(() => {
     if (!data) return []
     const byDate = new Map<string, { date: string; value: number }>()
-    for (const page of data.pages) {
+    for (const page of visiblePages) {
       for (const point of page.daily ?? []) {
         const date = new Date(point.date + "T12:00:00Z")
         if (!Number.isFinite(date.getTime())) continue
@@ -194,7 +196,7 @@ export function FacebookPagePerformance({
       }
     }
     return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date))
-  }, [data, chartMetric, chartGrouping])
+  }, [data, visiblePages, chartMetric, chartGrouping])
   const chartMax = Math.max(1, ...chartData.map(point => point.value))
 
   if (!connectionsKey) {
@@ -242,14 +244,24 @@ export function FacebookPagePerformance({
 
   useEffect(() => { load() }, [load])
 
+  const visiblePages = useMemo(() => data?.pages.filter(page => selectedConnectionId === "all" || String(page.connectionId) === selectedConnectionId) ?? [], [data, selectedConnectionId])
+  const visibleTotals = useMemo(() => visiblePages.reduce((acc, page) => {
+    for (const key of ["impressions", "reach", "engagements", "clicks"] as const) {
+      if (page[key] !== null) acc[key] += page[key] as number
+    }
+    return acc
+  }, { impressions: 0, reach: 0, engagements: 0, clicks: 0 }), [visiblePages])
   const donutData = useMemo(() => {
     if (!data) return []
+    const ok = visiblePages.filter(page => page.availableMetrics === 4).length
+    const failed = visiblePages.filter(page => page.availableMetrics === 0).length
+    const incomplete = visiblePages.length - ok - failed
     return [
-      { label: "Pages OK", value: data.summary.successfulPages, color: "#22c55e" },
-      { label: "Partielles", value: data.summary.incompletePages, color: "#f59e0b" },
-      { label: "Échecs", value: data.summary.failedPages, color: "#ef4444" },
+      { label: "Pages OK", value: ok, color: "#22c55e" },
+      { label: "Partielles", value: incomplete, color: "#f59e0b" },
+      { label: "Échecs", value: failed, color: "#ef4444" },
     ].filter((d) => d.value > 0)
-  }, [data])
+  }, [data, visiblePages])
 
   if (!connectionsKey) {
     return (
@@ -307,10 +319,10 @@ export function FacebookPagePerformance({
         <>
           <div className="sm-kpi-grid" style={{ marginTop: 16 }}>
             {[
-              { label: "Vues de contenu", value: data.totals.impressions, icon: Eye, color: "#f97316" },
-              { label: "Spectateurs uniques", value: data.totals.reach, icon: Users, color: "#a78bfa" },
-              { label: "Interactions", value: data.totals.engagements, icon: Activity, color: "#22c55e" },
-              { label: "Clics CTA", value: data.totals.clicks, icon: MousePointerClick, color: "#3b82f6" },
+              { label: "Vues de contenu", value: visibleTotals.impressions, icon: Eye, color: "#f97316" },
+              { label: "Spectateurs uniques", value: visibleTotals.reach, icon: Users, color: "#a78bfa" },
+              { label: "Interactions", value: visibleTotals.engagements, icon: Activity, color: "#22c55e" },
+              { label: "Clics CTA", value: visibleTotals.clicks, icon: MousePointerClick, color: "#3b82f6" },
             ].map((kpi) => {
               const Icon = kpi.icon
               return (
@@ -361,15 +373,15 @@ export function FacebookPagePerformance({
               <Donut
                 data={donutData}
                 size={168}
-                centerLabel={`Page(s) / ${data.summary.connectedPages}`}
-                centerValue={data.summary.successfulPages}
+                centerLabel={`Page(s) / ${visiblePages.length}`}
+                centerValue={visiblePages.filter(page => page.availableMetrics > 0).length}
               />
             </div>
 
             <div>
               <h4 style={{ margin: "0 0 12px", fontSize: 14 }}>Détail par Page</h4>
               <div className="sm-bars">
-                {[...data.pages].sort((a, b) => (b.engagements ?? -1) - (a.engagements ?? -1) || (b.engagementRate ?? -1) - (a.engagementRate ?? -1)).map((p, index) => {
+                {[...visiblePages].sort((a, b) => (b.engagements ?? -1) - (a.engagements ?? -1) || (b.engagementRate ?? -1) - (a.engagementRate ?? -1)).map((p, index) => {
                   const total = Math.max(1, ...data.pages.map((x) => Math.max(x.impressions ?? 0, x.engagements ?? 0)))
                   return (
                     <div key={p.connectionId}>
@@ -393,13 +405,13 @@ export function FacebookPagePerformance({
           </div>
 
           <div className="sm-pill-row">
-            <span className="sm-status-pill">{data.summary.connectedPages} connectée(s)</span>
-            <span className="sm-status-pill sm-status-pill--active">{data.summary.successfulPages} OK</span>
+            <span className="sm-status-pill">{visiblePages.length} connectée(s)</span>
+            <span className="sm-status-pill sm-status-pill--active">{visiblePages.filter(page => page.availableMetrics > 0).length} OK</span>
             {data.summary.incompletePages > 0 && (
-              <span className="sm-status-pill sm-status-pill--paused">{data.summary.incompletePages} partielle(s)</span>
+              <span className="sm-status-pill sm-status-pill--paused">{visiblePages.filter(page => page.availableMetrics > 0 && page.availableMetrics < 4).length} partielle(s)</span>
             )}
             {data.summary.failedPages > 0 && (
-              <span className="sm-status-pill sm-status-pill--failed">{data.summary.failedPages} échec(s)</span>
+              <span className="sm-status-pill sm-status-pill--failed">{visiblePages.filter(page => page.availableMetrics === 0).length} échec(s)</span>
             )}
           </div>
 
