@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { RefreshCw, Eye, Users, MousePointerClick, Activity, AlertTriangle, ServerCrash } from "lucide-react"
+import { readSessionCache, writeSessionCache } from "@/lib/session-cache"
 
 type PageRow = {
   connectionId: number
@@ -32,23 +33,6 @@ const fmt = (v: number | null | undefined) =>
   v === null || v === undefined ? "N/D" : new Intl.NumberFormat("fr-FR").format(v)
 
 const PAGE_ANALYTICS_CACHE_TTL = 15 * 60 * 1000
-function readPageAnalyticsCache(key: string): Payload | null {
-  try {
-    const raw = localStorage.getItem(key)
-    if (!raw) return null
-    const cached = JSON.parse(raw) as { savedAt?: number; payload?: Payload }
-    if (!cached.savedAt || Date.now() - cached.savedAt > PAGE_ANALYTICS_CACHE_TTL || !cached.payload?.summary || !Array.isArray(cached.payload.pages)) {
-      localStorage.removeItem(key)
-      return null
-    }
-    return cached.payload
-  } catch {
-    return null
-  }
-}
-function writePageAnalyticsCache(key: string, payload: Payload) {
-  try { localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), payload })) } catch { /* storage quota/private mode */ }
-}
 
 /* ---------- Fetch robuste : gère les réponses HTML (404 / 500 / login) ---------- */
 async function safeJsonFetch(url: string, init?: RequestInit): Promise<{ ok: true; data: unknown } | { ok: false; status: number; message: string }> {
@@ -211,7 +195,7 @@ export function FacebookPagePerformance({
     const cacheKey = `social-page-performance:v3:${userId}:${connectionsKey}:${range}`
     let hasCachedData = false
     try {
-      const cached = readPageAnalyticsCache(cacheKey)
+      const cached = readSessionCache<Payload>(cacheKey)
       if (cached) {
         setData(cached)
         setError("")
@@ -246,7 +230,7 @@ export function FacebookPagePerformance({
           return
         }
         setData(payload)
-        writePageAnalyticsCache(cacheKey, payload)
+        writeSessionCache(cacheKey, payload, PAGE_ANALYTICS_CACHE_TTL)
       })
       .finally(() => {
         if (reqRef.current === reqId) setLoading(false)
