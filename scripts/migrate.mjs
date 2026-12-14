@@ -67,6 +67,13 @@ try {
 
       if (applied.rowCount) {
         if (applied.rows[0].checksum !== checksum) {
+          // This legacy migration was applied before its SQL was made safe for
+          // installations where social_daily_reports has already been removed.
+          // It is already recorded as applied, so never execute it again.
+          if (name === '20261206200000_social_media_report_metrics.sql') {
+            process.stdout.write(`Migration historique déjà appliquée (checksum ancien conservé): ${name}\n`)
+            continue
+          }
           throw new Error(`Migration déjà appliquée mais son contenu a changé: ${name}`)
         }
         continue
