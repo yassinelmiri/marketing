@@ -13,6 +13,7 @@ type PageRow = {
   clicks: number | null
   engagementRate: number | null
   availableMetrics: number
+  daily: Array<{ date: string; impressions: number; reach: number; engagements: number; clicks: number }>
   errors: string[]
 }
 type Payload = {
@@ -169,11 +170,34 @@ export function FacebookPagePerformance({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [endpointMissing, setEndpointMissing] = useState(false)
+  const [chartMetric, setChartMetric] = useState<"impressions" | "reach" | "engagements" | "clicks">("impressions")
+  const [chartGrouping, setChartGrouping] = useState<"day" | "week">("day")
   const reqRef = useRef(0)
 
   const load = useCallback(() => {
     const reqId = ++reqRef.current
-    if (!connectionsKey) {
+    const chartData = useMemo(() => {
+    if (!data) return []
+    const byDate = new Map<string, { date: string; value: number }>()
+    for (const page of data.pages) {
+      for (const point of page.daily ?? []) {
+        const date = new Date(point.date + "T12:00:00Z")
+        if (!Number.isFinite(date.getTime())) continue
+        if (chartGrouping === "week") {
+          const day = (date.getUTCDay() + 6) % 7
+          date.setUTCDate(date.getUTCDate() - day)
+        }
+        const key = date.toISOString().slice(0, 10)
+        const row = byDate.get(key) ?? { date: key, value: 0 }
+        row.value += point[chartMetric] ?? 0
+        byDate.set(key, row)
+      }
+    }
+    return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date))
+  }, [data, chartMetric, chartGrouping])
+  const chartMax = Math.max(1, ...chartData.map(point => point.value))
+
+  if (!connectionsKey) {
       setData(null)
       setError("")
       setEndpointMissing(false)
@@ -185,7 +209,7 @@ export function FacebookPagePerformance({
     setEndpointMissing(false)
 
     safeJsonFetch(
-      `/api/social/meta/facebook-pages?range=${encodeURIComponent(range)}&refresh=${refreshKey}`,
+      `/api/social/meta/pages-performance?range=${encodeURIComponent(range)}&refresh=${refreshKey}`,
       { cache: "no-store", credentials: "same-origin" },
     )
       .then((result) => {
@@ -257,7 +281,7 @@ export function FacebookPagePerformance({
               Statistiques de Pages indisponibles
             </strong>
             <span style={{ fontSize: 11.5, lineHeight: 1.55 }}>
-              L'endpoint <code>/api/social/meta/facebook-pages</code> n'est pas encore déployé ou renvoie une page HTML.
+              L'endpoint <code>/api/social/meta/pages-performance</code> n'est pas encore déployé ou renvoie une page HTML.
               Les autres données Meta Ads restent disponibles ci-dessous.
             </span>
           </div>
@@ -307,9 +331,33 @@ export function FacebookPagePerformance({
             </p>
           )}
 
+          <section className="sm-panel sm-panel--tight" style={{ marginTop: 18 }} aria-label="Évolution des performances des Pages Facebook">
+            <div className="sm-section-head">
+              <div><h4>Évolution des Pages</h4><p>Comparaison des données organiques sur la période sélectionnée</p></div>
+              <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+                <select aria-label="Indicateur du graphique" value={chartMetric} onChange={e => setChartMetric(e.target.value as typeof chartMetric)}>
+                  <option value="impressions">Vues</option><option value="reach">Couverture</option><option value="engagements">Interactions</option><option value="clicks">Clics</option>
+                </select>
+                <div className="sm-toggle-group" role="group" aria-label="Regroupement du graphique">
+                  <button type="button" className={"sm-btn sm-btn--sm " + (chartGrouping === "day" ? "sm-btn--primary" : "sm-btn--secondary")} onClick={() => setChartGrouping("day")}>Jour</button>
+                  <button type="button" className={"sm-btn sm-btn--sm " + (chartGrouping === "week" ? "sm-btn--primary" : "sm-btn--secondary")} onClick={() => setChartGrouping("week")}>Semaine</button>
+                </div>
+              </div>
+            </div>
+            {chartData.length ? <>
+              <div className="sm-daily-chart" style={{ height: 190, gap: 6 }}>
+                {chartData.map(point => <div key={point.date} className="sm-daily-column" title={point.date + " · " + fmt(point.value)}>
+                  <div className="sm-daily-bars"><i style={{ height: Math.max(3, point.value / chartMax * 100) + "%" }} /></div>
+                  <small>{chartGrouping === "week" ? new Date(point.date + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "2-digit", month: "short", timeZone: "UTC" }) : new Date(point.date + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "UTC" })}</small>
+                </div>)}
+              </div>
+              <div className="sm-chart-legend"><span><i />{chartMetric === "impressions" ? "Vues" : chartMetric === "reach" ? "Couverture" : chartMetric === "engagements" ? "Interactions" : "Clics"}</span><span>{chartData.length} {chartGrouping === "day" ? "jours" : "semaines"} · Total : <strong>{fmt(chartData.reduce((sum, point) => sum + point.value, 0))}</strong></span></div>
+            </> : <p className="sm-chart-empty">Meta n’a retourné aucune série quotidienne pour ces Pages sur cette période.</p>}
+          </section>
+
           <div className="sm-grid" style={{ marginTop: 20 }}>
             <div>
-              <h4 style={{ margin: "0 0 12px", fontSize: 14 }}>Répartition des Pages</h4>
+              <h4 style={{ margin: "0 0 12px", fontSize: 14 }}>Classement des Pages · interactions</h4>
               <Donut
                 data={donutData}
                 size={168}
@@ -321,16 +369,16 @@ export function FacebookPagePerformance({
             <div>
               <h4 style={{ margin: "0 0 12px", fontSize: 14 }}>Détail par Page</h4>
               <div className="sm-bars">
-                {data.pages.map((p) => {
+                {[...data.pages].sort((a, b) => (b.engagements ?? -1) - (a.engagements ?? -1) || (b.engagementRate ?? -1) - (a.engagementRate ?? -1)).map((p, index) => {
                   const total = Math.max(1, ...data.pages.map((x) => Math.max(x.impressions ?? 0, x.engagements ?? 0)))
                   return (
                     <div key={p.connectionId}>
                       <div className="sm-bar-row">
-                        <span title={p.pageName}>{p.pageName}</span>
+                        <span title={p.pageName}><strong style={{ color: index < 3 ? "#fb923c" : "var(--sm-text-muted)", marginRight: 6 }}>#{index + 1}</strong>{p.pageName}</span>
                         <div className="sm-bar-track">
                           <i style={{ width: `${((p.impressions ?? 0) / total) * 100}%`, background: "linear-gradient(90deg,#f97316,#fb923c)" }} />
                         </div>
-                        <strong>{fmt(p.impressions)}</strong>
+                        <strong>{fmt(p.engagements)} interactions</strong>
                       </div>
                       {p.errors.length > 0 && (
                         <p style={{ margin: "4px 0 0", fontSize: 10.5, color: "var(--sm-amber)" }}>
