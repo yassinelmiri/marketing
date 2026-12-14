@@ -1046,3 +1046,71 @@
   border: 1px solid var(--sm-border-strong);
   color: var(--sm-text-muted);
 }
+
+/* ---------- Social publishing composer polish ---------- */
+.sm-publishing .sm-composer-grid {
+  align-items: start !important;
+  gap: 16px !important;
+}
+.sm-publishing .sm-field {
+  padding: 12px;
+  border: 1px solid var(--sm-border);
+  border-radius: 12px;
+  background: var(--sm-bg-2);
+}
+.sm-publishing .sm-field > span {
+  color: var(--sm-text);
+  font-size: 12px;
+  letter-spacing: .01em;
+}
+.sm-publishing .sm-field input,
+.sm-publishing .sm-field select,
+.sm-publishing .sm-field textarea {
+  background: var(--sm-bg-1);
+  min-height: 42px;
+}
+.sm-publishing .sm-field textarea {
+  min-height: 116px;
+  line-height: 1.6;
+}
+.sm-publishing .sm-field textarea:focus,
+.sm-publishing .sm-field input:focus,
+.sm-publishing .sm-field select:focus {
+  border-color: var(--sm-orange-500);
+  box-shadow: 0 0 0 3px rgba(249,115,22,.14);
+}
+.sm-publishing .sm-composer-preview {
+  margin-top: 2px;
+  background: linear-gradient(145deg, var(--sm-bg-2), var(--sm-bg-1));
+}
+.sm-publishing .sm-post-preview__card {
+  max-width: 620px;
+}
+.sm-publishing .sm-calendar-post {
+  display: block;
+  width: 100%;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 7px;
+  color: var(--sm-text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: filter .15s ease, transform .15s ease;
+}
+.sm-publishing .sm-calendar-post:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+.sm-publishing .sm-calendar-post:focus-visible {
+  outline: 2px solid var(--sm-orange-400);
+  outline-offset: 2px;
+}
+.sm-publishing .sm-post-item {
+  background: var(--sm-bg-1);
+  box-shadow: 0 5px 18px rgba(0,0,0,.08);
+}
+@media (max-width: 768px) {
+  .sm-publishing .sm-composer-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
