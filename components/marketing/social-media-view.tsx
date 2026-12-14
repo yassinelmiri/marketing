@@ -270,6 +270,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
     const insightsRequest = fetchJson('/api/social/meta/insights?projectId=' + selectedProject + '&range=' + period + '&refresh=' + (performanceRefreshKey > 0 ? 1 : 0))
       .then(insRes => {
         if (!active) return
+        setAdLoading(false)
         if (insRes.ok) {
           setInsights(insRes.data)
           const apiErrors = Array.isArray(insRes.data?.errors) ? insRes.data.errors : []
@@ -870,6 +871,19 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                 </p>
               </div>
             </div>
+          )}
+
+          {insights?.comparison && insights.connectedAccounts > 0 && insights.comparison.successfulAccounts === 0 && (
+            <section className="sm-panel sm-panel--tight" style={{ marginTop: 16 }}>
+              <div className="sm-section-head">
+                <div>
+                  <h3>Évolution par rapport à la période précédente</h3>
+                  <p>Comparaison non disponible · {insights.comparison.previousRange.since} au {insights.comparison.previousRange.until}</p>
+                </div>
+                <span className="sm-chart-total">N/D</span>
+              </div>
+              <p className="sm-muted" style={{ margin: 0 }}>Meta n’a retourné aucune statistique exploitable pour la période précédente. Les variations ne sont pas calculées afin d’éviter d’afficher des zéros trompeurs.</p>
+            </section>
           )}
 
           {insights?.comparison && insights.comparison.successfulAccounts > 0 && (
