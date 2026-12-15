@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import type { PoolClient } from 'pg'
 import { db } from '@/lib/db'
-import { encryptMetaToken, hashOAuthState, metaGraphGet, metaGraphVersion } from '@/lib/social/meta'
+import { encryptMetaToken, getMetaOAuthConfig, hashOAuthState, metaGraphGet } from '@/lib/social/meta'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -71,24 +71,21 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const appId = process.env.META_APP_ID
-    const appSecret = process.env.META_APP_SECRET
-    const redirectUri = process.env.META_REDIRECT_URI || new URL('/api/social/meta/callback', origin).toString()
-    if (!appId || !appSecret) throw new Error('Configuration Meta manquante.')
+    const config = await getMetaOAuthConfig()
 
-    const tokenUrl = new URL(`https://graph.facebook.com/${metaGraphVersion()}/oauth/access_token`)
-    tokenUrl.searchParams.set('client_id', appId)
-    tokenUrl.searchParams.set('client_secret', appSecret)
-    tokenUrl.searchParams.set('redirect_uri', redirectUri)
+    const tokenUrl = new URL(`https://graph.facebook.com/${config.graphApiVersion}/oauth/access_token`)
+    tokenUrl.searchParams.set('client_id', config.appId)
+    tokenUrl.searchParams.set('client_secret', config.appSecret)
+    tokenUrl.searchParams.set('redirect_uri', config.redirectUri)
     tokenUrl.searchParams.set('code', code)
     const shortResponse = await fetch(tokenUrl, { cache: 'no-store' })
     const shortToken = await shortResponse.json() as MetaToken & { error?: { message?: string } }
     if (!shortResponse.ok || !shortToken.access_token) throw new Error(shortToken.error?.message || 'Échange du code OAuth impossible.')
 
-    const longUrl = new URL(`https://graph.facebook.com/${metaGraphVersion()}/oauth/access_token`)
+    const longUrl = new URL(`https://graph.facebook.com/${config.graphApiVersion}/oauth/access_token`)
     longUrl.searchParams.set('grant_type', 'fb_exchange_token')
-    longUrl.searchParams.set('client_id', appId)
-    longUrl.searchParams.set('client_secret', appSecret)
+    longUrl.searchParams.set('client_id', config.appId)
+    longUrl.searchParams.set('client_secret', config.appSecret)
     longUrl.searchParams.set('fb_exchange_token', shortToken.access_token)
     const longResponse = await fetch(longUrl, { cache: 'no-store' })
     const longToken = await longResponse.json() as MetaToken & { error?: { message?: string } }
