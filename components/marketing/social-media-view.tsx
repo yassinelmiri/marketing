@@ -528,8 +528,8 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
   function connectMeta() { window.location.assign('/api/social/meta/connect') }
 
   async function disconnectMetaConnection(connection: Connection) {
-    const ownedMetaConnections = projectConnections.filter(item => item.connected_by === userId && ['facebook', 'instagram', 'meta_ads'].includes(item.platform) && item.status === 'connected')
-    const confirmed = window.confirm(`Déconnecter Meta Business ? Cela déconnectera les ${ownedMetaConnections.length} page(s), compte(s) Instagram et compte(s) publicitaire(s) associés à vos connexions Meta dans cette application. Les autres membres et les historiques conservés ne seront pas touchés.`)
+    const activeMetaConnections = projectConnections.filter(item => ['facebook', 'instagram', 'meta_ads'].includes(item.platform) && item.status === 'connected')
+    const confirmed = window.confirm(`Déconnecter Meta Business ? Cela déconnectera les ${activeMetaConnections.length} page(s), compte(s) Instagram et compte(s) publicitaire(s) Meta actuellement visibles dans l’espace. Les jetons seront effacés, mais les publications et historiques resteront conservés.`)
     if (!confirmed) return
     setDisconnectingId(connection.id)
     setError('')
@@ -540,7 +540,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'Déconnexion Meta impossible.')
-      setSelectedDetail(cur => cur?.kind === 'connection' && ownedMetaConnections.some(item => item.id === cur.item.id) ? null : cur)
+      setSelectedDetail(cur => cur?.kind === 'connection' && activeMetaConnections.some(item => item.id === cur.item.id) ? null : cur)
       setNotice('Meta Business a été déconnecté. Les pages et comptes associés ne sont plus affichés. Vous pouvez maintenant connecter un autre compte Meta Business.')
       await refresh()
     } catch (e) {
@@ -551,7 +551,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
   }
 
   const renderConnectionGroup = (platform: string, sectionId: string, title: string, description: string) => {
-    const group = projectConnections.filter(c => c.platform === platform)
+    const group = projectConnections.filter(c => c.platform === platform && c.status === 'connected')
     const meta = platformMeta[platform] ?? platformMeta.facebook
     const Icon = meta.icon
     return (
