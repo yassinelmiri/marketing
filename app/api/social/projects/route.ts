@@ -19,7 +19,7 @@ export async function GET() {
       `SELECT id,1::bigint AS project_id,platform,provider_account_id,account_name,account_url,status,
               token_expires_at,last_checked_at,metadata,created_at,connected_by
          FROM social_connections
-        WHERE ($1::boolean OR connected_by=$2)
+        WHERE status='connected' AND ($1::boolean OR connected_by=$2)
         ORDER BY platform,account_name,created_at DESC`,
       [admin, user.id],
     )
