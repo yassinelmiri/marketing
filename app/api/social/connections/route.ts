@@ -19,18 +19,28 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    // Disconnect all Meta assets belonging to the signed-in member, without affecting
-    // other members. Keep connection rows and reporting history, but erase stored tokens.
-    const result = await db.query(
-      `UPDATE social_connections
-          SET status='revoked', encrypted_access_token='', token_expires_at=NULL,
-              metadata=COALESCE(metadata,'{}'::jsonb) || jsonb_build_object('disconnectedAt',now()),
-              updated_at=now()
-        WHERE connected_by=$1 AND status='connected'
-          AND platform IN ('facebook','instagram','meta_ads')
-        RETURNING id`,
-      [user.id],
-    )
+    // This is an explicit workspace-wide admin action: the admin sees all Meta assets,
+    // so disconnect every active Meta asset in that workspace. Non-admin users remain
+    // restricted to their own connections.
+    const result = admin
+      ? await db.query(
+          `UPDATE social_connections
+              SET status='revoked', encrypted_access_token='', token_expires_at=NULL,
+                  metadata=COALESCE(metadata,'{}'::jsonb) || jsonb_build_object('disconnectedAt',now()),
+                  updated_at=now()
+            WHERE status='connected' AND platform IN ('facebook','instagram','meta_ads')
+            RETURNING id`,
+        )
+      : await db.query(
+          `UPDATE social_connections
+              SET status='revoked', encrypted_access_token='', token_expires_at=NULL,
+                  metadata=COALESCE(metadata,'{}'::jsonb) || jsonb_build_object('disconnectedAt',now()),
+                  updated_at=now()
+            WHERE connected_by=$1 AND status='connected'
+              AND platform IN ('facebook','instagram','meta_ads')
+            RETURNING id`,
+          [user.id],
+        )
     if ((result.rowCount ?? 0) === 0) {
       return NextResponse.json({ error: 'Aucune connexion Meta active à déconnecter.' }, { status: 404 })
     }
