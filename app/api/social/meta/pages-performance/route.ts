@@ -161,6 +161,12 @@ export async function GET(request: NextRequest) {
     source: 'meta_page_insights',
     syncedAt: new Date().toISOString(),
   }
-  pagePerformanceCache.set(cacheKey, { expiresAt: Date.now() + PAGE_CACHE_TTL, payload })
+  const hasPermissionError = pages.some(page =>
+    page.errors.some(message => /pages_read_engagement|pages_read_user_content|impersonating a user's page/i.test(message)),
+  )
+  // Do not retain permission failures: a user may reconnect Meta and grant scopes moments later.
+  if (!hasPermissionError) {
+    pagePerformanceCache.set(cacheKey, { expiresAt: Date.now() + PAGE_CACHE_TTL, payload })
+  }
   return NextResponse.json(payload, { headers: { 'Cache-Control': 'private, no-store', 'X-Analytics-Cache': 'MISS' } })
 }
