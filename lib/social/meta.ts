@@ -59,7 +59,7 @@ export async function getMetaOAuthConfig(): Promise<MetaOAuthConfig> {
   if (!row.app_id || !row.encrypted_app_secret || !row.redirect_uri || !row.graph_api_version) {
     throw new Error('Configuration Meta incomplète. Vérifiez les paramètres administrateur.')
   }
-  if (!/^v\\d+\\.0$/.test(row.graph_api_version)) throw new Error('Version Graph API enregistrée invalide.')
+  if (!/^v\d+\.0$/.test(row.graph_api_version)) throw new Error('Version Graph API enregistrée invalide.')
   return {
     appId: String(row.app_id),
     appSecret: decryptSecret(String(row.encrypted_app_secret)),
@@ -78,7 +78,7 @@ export function hashOAuthState(state: string) {
 
 export async function metaGraphGet<T = Record<string, unknown>>(path: string, accessToken: string): Promise<T> {
   const version = await metaGraphVersion()
-  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\\//, '')}`)
+  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\//, '')}`)
   url.searchParams.set('access_token', accessToken)
   const response = await fetch(url, { cache: 'no-store' })
   const data = await response.json().catch(() => ({}))
@@ -91,7 +91,7 @@ export async function metaGraphGet<T = Record<string, unknown>>(path: string, ac
 
 export async function metaGraphPost<T = Record<string, unknown>>(path: string, accessToken: string, fields: Record<string, string>): Promise<T> {
   const version = await metaGraphVersion()
-  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\\//, '')}`)
+  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\//, '')}`)
   const body = new URLSearchParams({ ...fields, access_token: accessToken })
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, cache: 'no-store' })
   const data = await response.json().catch(() => ({}))
