@@ -194,12 +194,18 @@ export function FacebookPagePerformance({
 
     const cacheKey = `social-page-performance:v3:${userId}:${connectionsKey}:${range}`
     let hasCachedData = false
+    let cachedNeedsPermissionRefresh = false
     try {
       const cached = readSessionCache<Payload>(cacheKey)
       if (cached) {
-        setData(cached)
-        setError("")
-        hasCachedData = true
+        cachedNeedsPermissionRefresh = cached.errors?.some(message =>
+          /pages_read_engagement|pages_read_user_content|impersonating a user's page/i.test(message),
+        ) ?? false
+        if (!cachedNeedsPermissionRefresh) {
+          setData(cached)
+          setError("")
+          hasCachedData = true
+        }
       }
     } catch { /* cache is optional */ }
     setLoading(!hasCachedData)
@@ -207,7 +213,7 @@ export function FacebookPagePerformance({
     setEndpointMissing(false)
 
     safeJsonFetch(
-      `/api/social/meta/pages-performance?range=${encodeURIComponent(range)}&refresh=${force || parentRequestedRefresh ? 1 : 0}`,
+      `/api/social/meta/pages-performance?range=${encodeURIComponent(range)}&refresh=${force || parentRequestedRefresh || cachedNeedsPermissionRefresh ? 1 : 0}`,
       { cache: "no-store", credentials: "same-origin" },
     )
       .then((result) => {
