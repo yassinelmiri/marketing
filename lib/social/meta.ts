@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { createCipheriv, createDecipheriv, randomBytes, createHash } from 'node:crypto'
+import { db } from '@/lib/db'
 
 const ALGORITHM = 'aes-256-gcm'
 
@@ -12,33 +13,72 @@ function encryptionKey() {
   return Buffer.from(raw, 'hex')
 }
 
-export function encryptMetaToken(token: string) {
+function encryptSecret(value: string) {
   const iv = randomBytes(12)
   const cipher = createCipheriv(ALGORITHM, encryptionKey(), iv)
-  const encrypted = Buffer.concat([cipher.update(token, 'utf8'), cipher.final()])
+  const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
   return [iv, cipher.getAuthTag(), encrypted].map((part) => part.toString('base64')).join('.')
 }
 
-export function decryptMetaToken(value: string) {
+function decryptSecret(value: string) {
   const [ivText, tagText, encryptedText] = value.split('.')
-  if (!ivText || !tagText || !encryptedText) throw new Error('Jeton Meta chiffré invalide.')
+  if (!ivText || !tagText || !encryptedText) throw new Error('Secret Meta chiffré invalide.')
   const decipher = createDecipheriv(ALGORITHM, encryptionKey(), Buffer.from(ivText, 'base64'))
   decipher.setAuthTag(Buffer.from(tagText, 'base64'))
   return Buffer.concat([decipher.update(Buffer.from(encryptedText, 'base64')), decipher.final()]).toString('utf8')
+}
+
+// Tokens and the Meta App Secret share the existing server-side encryption key.
+// Do not rotate META_TOKEN_ENCRYPTION_KEY without re-encrypting all stored Meta tokens.
+export function encryptMetaToken(token: string) {
+  return encryptSecret(token)
+}
+
+export function decryptMetaToken(value: string) {
+  return decryptSecret(value)
+}
+
+export function encryptMetaSecret(secret: string) {
+  return encryptSecret(secret)
+}
+
+export type MetaOAuthConfig = {
+  appId: string
+  appSecret: string
+  redirectUri: string
+  graphApiVersion: string
+}
+
+export async function getMetaOAuthConfig(): Promise<MetaOAuthConfig> {
+  const result = await db.query(
+    `SELECT app_id, encrypted_app_secret, redirect_uri, graph_api_version
+       FROM public.social_meta_settings WHERE id = 1 LIMIT 1`,
+  )
+  const row = result.rows[0]
+  if (!row) throw new Error('Configuration Meta absente. Un administrateur doit la renseigner dans Paramètres.')
+  if (!row.app_id || !row.encrypted_app_secret || !row.redirect_uri || !row.graph_api_version) {
+    throw new Error('Configuration Meta incomplète. Vérifiez les paramètres administrateur.')
+  }
+  if (!/^v\\d+\\.0$/.test(row.graph_api_version)) throw new Error('Version Graph API enregistrée invalide.')
+  return {
+    appId: String(row.app_id),
+    appSecret: decryptSecret(String(row.encrypted_app_secret)),
+    redirectUri: String(row.redirect_uri),
+    graphApiVersion: String(row.graph_api_version),
+  }
+}
+
+export async function metaGraphVersion() {
+  return (await getMetaOAuthConfig()).graphApiVersion
 }
 
 export function hashOAuthState(state: string) {
   return createHash('sha256').update(state).digest('hex')
 }
 
-export function metaGraphVersion() {
-  const version = process.env.META_GRAPH_API_VERSION ?? 'v27.0'
-  if (!/^v\d+\.0$/.test(version)) throw new Error('META_GRAPH_API_VERSION invalide.')
-  return version
-}
-
 export async function metaGraphGet<T = Record<string, unknown>>(path: string, accessToken: string): Promise<T> {
-  const url = new URL(`https://graph.facebook.com/${metaGraphVersion()}/${path.replace(/^\//, '')}`)
+  const version = await metaGraphVersion()
+  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\\//, '')}`)
   url.searchParams.set('access_token', accessToken)
   const response = await fetch(url, { cache: 'no-store' })
   const data = await response.json().catch(() => ({}))
@@ -50,7 +90,8 @@ export async function metaGraphGet<T = Record<string, unknown>>(path: string, ac
 }
 
 export async function metaGraphPost<T = Record<string, unknown>>(path: string, accessToken: string, fields: Record<string, string>): Promise<T> {
-  const url = new URL(`https://graph.facebook.com/${metaGraphVersion()}/${path.replace(/^\//, '')}`)
+  const version = await metaGraphVersion()
+  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\\//, '')}`)
   const body = new URLSearchParams({ ...fields, access_token: accessToken })
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, cache: 'no-store' })
   const data = await response.json().catch(() => ({}))
