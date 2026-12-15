@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
-import { hashOAuthState } from '@/lib/social/meta'
+import { getMetaOAuthConfig, hashOAuthState } from '@/lib/social/meta'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -16,11 +16,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Accès refusé.' }, { status: 403 })
   }
 
-  const appId = process.env.META_APP_ID
-  const appSecret = process.env.META_APP_SECRET
-  const redirectUri = process.env.META_REDIRECT_URI || new URL('/api/social/meta/callback', process.env.APP_URL || request.nextUrl.origin).toString()
-  if (!appId || !appSecret) {
-    return NextResponse.json({ error: 'Configuration Meta manquante : META_APP_ID et META_APP_SECRET.' }, { status: 503 })
+  let config
+  try {
+    config = await getMetaOAuthConfig()
+  } catch {
+    return NextResponse.json({ error: 'La configuration Meta doit être renseignée par un administrateur dans Paramètres.' }, { status: 503 })
   }
 
   const state = randomBytes(32).toString('base64url')
@@ -30,10 +30,9 @@ export async function GET(request: NextRequest) {
     [hashOAuthState(state), user.id],
   )
 
-  const version = process.env.META_GRAPH_API_VERSION || 'v27.0'
-  const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`)
-  url.searchParams.set('client_id', appId)
-  url.searchParams.set('redirect_uri', redirectUri)
+  const url = new URL(`https://www.facebook.com/${config.graphApiVersion}/dialog/oauth`)
+  url.searchParams.set('client_id', config.appId)
+  url.searchParams.set('redirect_uri', config.redirectUri)
   url.searchParams.set('state', state)
   url.searchParams.set('response_type', 'code')
   // Ask Meta to show permissions previously declined by this user again.
