@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
-import { getMetaOAuthConfig, hashOAuthState } from '@/lib/social/meta'
+import { getMetaOAuthConfig, hashOAuthState, type MetaOAuthConfig } from '@/lib/social/meta'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Accès refusé.' }, { status: 403 })
   }
 
-  let config
+  let config: MetaOAuthConfig
   try {
     config = await getMetaOAuthConfig()
   } catch {
