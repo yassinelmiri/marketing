@@ -443,6 +443,23 @@ export function FacebookPagePerformance({
             </details>
           )}
 
+          {data.errors.some(message => /pages_read_engagement|pages_read_user_content|impersonating a user's page/i.test(message)) && (
+            <div className="sm-alert sm-alert--warn" role="alert" style={{ marginTop: 12, alignItems: "center" }}>
+              <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <strong style={{ display: "block", marginBottom: 4 }}>Autorisation Facebook manquante</strong>
+                <span>
+                  Le jeton Meta actuel ne dispose pas des autorisations nécessaires pour lire les statistiques des Pages.
+                  Reconnectez Meta et acceptez pages_read_engagement, pages_read_user_content et read_insights.
+                  Si Meta ne les accorde pas, vérifiez leur accès avancé et l’autorisation de l’application dans Meta for Developers.
+                </span>
+              </div>
+              <a className="sm-btn sm-btn--primary sm-btn--sm" href="/api/social/meta/connect" style={{ flexShrink: 0, textDecoration: "none" }}>
+                Réautoriser Meta
+              </a>
+            </div>
+          )}
+
           {data.syncedAt && (
             <small style={{ display: "block", marginTop: 12, color: "var(--sm-text-dim)", fontSize: 11 }}>
               Synchronisé le {new Date(data.syncedAt).toLocaleString("fr-FR")} · {data.since} → {data.until}
