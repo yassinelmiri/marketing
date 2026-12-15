@@ -68,6 +68,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
   const [connections, setConnections] = useState<Connection[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [disconnectingId, setDisconnectingId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [selectedProject, setSelectedProject] = useState<number | null>(null)
@@ -526,6 +527,28 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
 
   function connectMeta() { window.location.assign('/api/social/meta/connect') }
 
+  async function disconnectMetaConnection(connection: Connection) {
+    const confirmed = window.confirm(`Déconnecter « ${connection.account_name} » ? Le jeton de cet accès sera supprimé de l’application. Les autres comptes et les publications/historiques conservés ne seront pas touchés.`)
+    if (!confirmed) return
+    setDisconnectingId(connection.id)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch('/api/social/connections?id=' + encodeURIComponent(String(connection.id)), {
+        method: 'DELETE', credentials: 'same-origin', cache: 'no-store',
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Déconnexion impossible.')
+      if (selectedDetail?.kind === 'connection' && selectedDetail.item.id === connection.id) setSelectedDetail(null)
+      setNotice('Le compte « ' + connection.account_name + ' » a été déconnecté. Vous pouvez connecter un autre compte Meta Business.')
+      await refresh()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Déconnexion impossible.')
+    } finally {
+      setDisconnectingId(null)
+    }
+  }
+
   const renderConnectionGroup = (platform: string, sectionId: string, title: string, description: string) => {
     const group = projectConnections.filter(c => c.platform === platform)
     const meta = platformMeta[platform] ?? platformMeta.facebook
@@ -548,18 +571,26 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
           ? <div className="sm-empty" style={{ padding: 18 }}>Aucun compte {title} connecté. Utilisez « Connecter Meta Business » pour importer vos comptes.</div>
           : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,280px),1fr))', gap: 10 }}>
               {group.map(conn => (
-                <button type="button" key={conn.id} className="sm-account-card" onClick={() => setSelectedDetail({ kind: 'connection', item: conn })} aria-label={'Voir les détails du compte ' + conn.account_name}>
-                  <span className="sm-account-card__icon" style={{ background: meta.color + '15' }}>
-                    <Icon size={18} color={meta.color} />
-                  </span>
-                  <span className="sm-account-card__body">
-                    <strong>{conn.account_name}</strong>
-                    <small>{conn.provider_account_id}</small>
-                  </span>
-                  <span className="sm-account-card__status" style={{ color: conn.status === 'connected' ? 'var(--sm-green)' : 'var(--sm-amber)' }}>
-                    {conn.status === 'connected' ? 'Connecté' : 'À vérifier'}
-                  </span>
-                </button>
+                <div key={conn.id} className="sm-account-card" style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <button type="button" onClick={() => setSelectedDetail({ kind: 'connection', item: conn })} aria-label={'Voir les détails du compte ' + conn.account_name} style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
+                    <span className="sm-account-card__icon" style={{ background: meta.color + '15' }}>
+                      <Icon size={18} color={meta.color} />
+                    </span>
+                    <span className="sm-account-card__body">
+                      <strong>{conn.account_name}</strong>
+                      <small>{conn.provider_account_id}</small>
+                    </span>
+                    <span className="sm-account-card__status" style={{ color: conn.status === 'connected' ? 'var(--sm-green)' : 'var(--sm-amber)' }}>
+                      {conn.status === 'connected' ? 'Connecté' : 'Déconnecté'}
+                    </span>
+                  </button>
+                  {['facebook', 'instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && (
+                    <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => void disconnectMetaConnection(conn)} disabled={disconnectingId === conn.id} style={{ flexShrink: 0 }}>
+                      {disconnectingId === conn.id ? <RefreshCw size={13} className="sm-spin" /> : <X size={13} />}
+                      {disconnectingId === conn.id ? 'Déconnexion…' : 'Déconnecter'}
+                    </button>
+                  )}
+                </div>
               ))}
             </div>}
       </section>
@@ -798,12 +829,19 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                               ? <p className="sm-muted" style={{ fontSize: 12, margin: 0 }}>Aucun compte connecté.</p>
                               : <div style={{ display: 'grid', gap: 8 }}>
                                   {group.map(conn => (
-                                    <button key={conn.id} type="button" className="sm-account-card" onClick={() => setSelectedDetail({ kind: 'connection', item: conn })}>
-                                      <span className="sm-account-card__body"><strong style={{ fontSize: 13 }}>{conn.account_name}</strong></span>
+                                    <div key={conn.id} className="sm-account-card" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                      <button type="button" onClick={() => setSelectedDetail({ kind: 'connection', item: conn })} style={{ flex: 1, minWidth: 0, padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
+                                        <span className="sm-account-card__body"><strong style={{ fontSize: 13 }}>{conn.account_name}</strong></span>
+                                      </button>
                                       <span className="sm-account-card__status" style={{ color: conn.status === 'connected' ? 'var(--sm-green)' : 'var(--sm-amber)' }}>
-                                        {conn.status === 'connected' ? 'Connecté' : 'À vérifier'}
+                                        {conn.status === 'connected' ? 'Connecté' : 'Déconnecté'}
                                       </span>
-                                    </button>
+                                      {platform === 'meta_ads' && conn.status === 'connected' && (
+                                        <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => void disconnectMetaConnection(conn)} disabled={disconnectingId === conn.id}>
+                                          <X size={13} /> Déconnecter
+                                        </button>
+                                      )}
+                                    </div>
                                   ))}
                                 </div>}
                           </section>
