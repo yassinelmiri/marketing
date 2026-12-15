@@ -144,7 +144,7 @@ export function SettingsView({ user, onSaved, isAdmin = false, active = true }: 
         </div>
       </form>
       {isAdmin && <SocialMetaSettings />}
-      {isAdmin && <ProspectionSqlSettings />
+      {isAdmin && <ProspectionSqlSettings />}
       {isAdmin && <SmsDevicesSettings active={active} />}
 
     </section>
