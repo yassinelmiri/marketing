@@ -6,6 +6,7 @@ import type { User } from '@/lib/storage'
 import { useToast } from '@/components/ui/toast'
 import { ProspectionSqlSettings } from '@/components/marketing/prospection-sql-settings'
 import { SmsDevicesSettings } from '@/components/marketing/sms-devices-settings'
+import { SocialMetaSettings } from '@/components/marketing/social-meta-settings'
 
 interface SettingsViewProps {
   user: User
@@ -142,7 +143,8 @@ export function SettingsView({ user, onSaved, isAdmin = false, active = true }: 
           </button>
         </div>
       </form>
-      {isAdmin && <ProspectionSqlSettings />}
+      {isAdmin && <SocialMetaSettings />}
+      {isAdmin && <ProspectionSqlSettings />
       {isAdmin && <SmsDevicesSettings active={active} />}
 
     </section>
