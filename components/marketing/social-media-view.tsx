@@ -786,6 +786,9 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                     <button type="button" className="sm-btn sm-btn--primary" onClick={connectMeta}>
                       <Globe size={16} /> Connecter Meta Business <ArrowUpRight size={15} />
                     </button>
+                    <span className="sm-muted" style={{ flexBasis: '100%', textAlign: 'right', fontSize: 11 }}>
+                      Pour connecter un autre profil Facebook, déconnectez-vous d’abord de Facebook dans ce navigateur ou utilisez une fenêtre privée. Chaque collaborateur autorise son propre compte.
+                    </span>
                     {activeMetaConnections.length > 0 && (
                       <button
                         type="button"
