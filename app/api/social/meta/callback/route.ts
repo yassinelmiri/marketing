@@ -94,10 +94,14 @@ export async function GET(request: NextRequest) {
     const longToken = await longResponse.json() as MetaToken & { error?: { message?: string } }
     if (!longResponse.ok || !longToken.access_token) throw new Error(longToken.error?.message || 'Conversion du jeton longue durée impossible.')
 
-    const [pages, adAccounts] = await Promise.all([
+    const [pages, adAccounts, permissionResponse] = await Promise.all([
       metaGraphGet<{ data: MetaPage[] }>('me/accounts?fields=id,name,access_token,link,instagram_business_account{id,username}', longToken.access_token),
       metaGraphGet<{ data: Array<{ id: string; account_id: string; name: string; currency?: string; account_status?: number }> }>('me/adaccounts?fields=id,account_id,name,currency,account_status', longToken.access_token).catch(() => ({ data: [] })),
+      metaGraphGet<{ data: Array<{ permission: string; status: string }> }>('me/permissions', longToken.access_token).catch(() => ({ data: [] })),
     ])
+    const grantedPermissions = (permissionResponse.data ?? [])
+      .filter(item => item.status === 'granted')
+      .map(item => item.permission)
 
     const client = await db.connect()
     try {
@@ -106,7 +110,7 @@ export async function GET(request: NextRequest) {
       for (const page of pages.data ?? []) {
         await saveConnection(client, Number(oauthState.user_id), 'facebook', page.id, page.name,
           page.link ?? `https://facebook.com/${page.id}`, encryptMetaToken(page.access_token), baseExpiry,
-          { source: 'meta_oauth', pageId: page.id })
+          { source: 'meta_oauth', pageId: page.id, grantedPermissions })
         if (page.instagram_business_account?.id) {
           const username = page.instagram_business_account.username || page.name
           await saveConnection(client, Number(oauthState.user_id), 'instagram', page.instagram_business_account.id, username,
@@ -117,7 +121,7 @@ export async function GET(request: NextRequest) {
       for (const account of adAccounts.data ?? []) {
         await saveConnection(client, Number(oauthState.user_id), 'meta_ads', account.id, account.name, '',
           encryptMetaToken(longToken.access_token), baseExpiry,
-          { accountId: account.account_id, currency: account.currency ?? null, accountStatus: account.account_status ?? null, source: 'meta_oauth' })
+          { accountId: account.account_id, currency: account.currency ?? null, accountStatus: account.account_status ?? null, source: 'meta_oauth', grantedPermissions })
       }
       await client.query('COMMIT')
     } catch (err) {
