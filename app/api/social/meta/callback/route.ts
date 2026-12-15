@@ -7,7 +7,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 type MetaToken = { access_token: string; expires_in?: number }
-type MetaPage = { id: string; name: string; access_token: string; link?: string; instagram_business_account?: { id: string; username?: string } }
+type MetaPage = { id: string; name: string; access_token: string; link?: string; tasks?: string[]; instagram_business_account?: { id: string; username?: string } }
 
 async function saveConnection(
   client: PoolClient,
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
     if (!longResponse.ok || !longToken.access_token) throw new Error(longToken.error?.message || 'Conversion du jeton longue durée impossible.')
 
     const [pages, adAccounts, permissionResponse] = await Promise.all([
-      metaGraphGet<{ data: MetaPage[] }>('me/accounts?fields=id,name,access_token,link,instagram_business_account{id,username}', longToken.access_token),
+      metaGraphGet<{ data: MetaPage[] }>('me/accounts?fields=id,name,access_token,link,tasks,instagram_business_account{id,username}', longToken.access_token),
       metaGraphGet<{ data: Array<{ id: string; account_id: string; name: string; currency?: string; account_status?: number }> }>('me/adaccounts?fields=id,account_id,name,currency,account_status', longToken.access_token).catch(() => ({ data: [] })),
       metaGraphGet<{ data: Array<{ permission: string; status: string }> }>('me/permissions', longToken.access_token).catch(() => ({ data: [] })),
     ])
@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
       for (const page of pages.data ?? []) {
         await saveConnection(client, Number(oauthState.user_id), 'facebook', page.id, page.name,
           page.link ?? `https://facebook.com/${page.id}`, encryptMetaToken(page.access_token), baseExpiry,
-          { source: 'meta_oauth', pageId: page.id, grantedPermissions })
+          { source: 'meta_oauth', pageId: page.id, grantedPermissions, pageTasks: page.tasks ?? [] })
         if (page.instagram_business_account?.id) {
           const username = page.instagram_business_account.username || page.name
           await saveConnection(client, Number(oauthState.user_id), 'instagram', page.instagram_business_account.id, username,
