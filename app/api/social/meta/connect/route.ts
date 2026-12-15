@@ -36,6 +36,8 @@ export async function GET(request: NextRequest) {
   url.searchParams.set('redirect_uri', redirectUri)
   url.searchParams.set('state', state)
   url.searchParams.set('response_type', 'code')
+  // Ask Meta to show permissions previously declined by this user again.
+  url.searchParams.set('auth_type', 'rerequest')
   url.searchParams.set('scope', [
     'pages_show_list','pages_read_engagement','pages_read_user_content','pages_manage_posts','read_insights',
     'ads_read','ads_management','business_management',
