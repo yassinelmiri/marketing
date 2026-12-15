@@ -622,6 +622,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
     : []
 
   const accountsDonut = connectedPlatformStats.filter(x => x.count > 0).map(x => ({ label: x.label, value: x.count, color: x.color }))
+  const activeMetaConnections = projectConnections.filter(c => ['facebook', 'instagram', 'meta_ads'].includes(c.platform) && c.status === 'connected')
 
   return (
     <section className="sm-shell">
@@ -773,14 +774,33 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
             ) : (
               <div className="sm-panel">
                 <div className="sm-section-head">
-                  <div>
-                    <span className="sm-eyebrow">Espace personnel</span>
-                    <h3 style={{ marginTop: 6 }}>Mes comptes connectés</h3>
-                    <p>Connectez directement votre compte Meta Business. Vos pages et comptes publicitaires resteront associés à votre utilisateur.</p>
+                  <div style={{ minWidth: 0 }}>
+                    <span className="sm-eyebrow">Connexion centralisée</span>
+                    <h3 style={{ marginTop: 6 }}>Comptes Meta connectés</h3>
+                    <p>Gérez vos Pages Facebook, comptes Instagram et comptes publicitaires depuis un seul espace. Les données historiques sont conservées lors d’une déconnexion.</p>
+                    <p className="sm-muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
+                      {activeMetaConnections.length} compte(s) Meta actif(s)
+                    </p>
                   </div>
-                  <button type="button" className="sm-btn sm-btn--primary" onClick={connectMeta}>
-                    <Globe size={16} /> Connecter Meta Business <ArrowUpRight size={15} />
-                  </button>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
+                    <button type="button" className="sm-btn sm-btn--primary" onClick={connectMeta}>
+                      <Globe size={16} /> Connecter Meta Business <ArrowUpRight size={15} />
+                    </button>
+                    {activeMetaConnections.length > 0 && (
+                      <button
+                        type="button"
+                        className="sm-btn sm-btn--secondary"
+                        onClick={() => void disconnectMetaConnection(activeMetaConnections[0])}
+                        disabled={disconnectingId !== null}
+                        aria-label="Déconnecter tous les comptes Meta de cet espace"
+                        title="Déconnecter les comptes Meta connectés sans supprimer leur historique"
+                        style={{ borderColor: 'rgba(239,68,68,.42)', color: 'var(--sm-red, #ef4444)' }}
+                      >
+                        {disconnectingId !== null ? <RefreshCw size={15} className="sm-spin" /> : <X size={15} />}
+                        {disconnectingId !== null ? 'Déconnexion…' : 'Déconnecter Meta'}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, marginTop: 22 }}>
