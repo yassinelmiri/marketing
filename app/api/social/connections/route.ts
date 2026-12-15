@@ -18,28 +18,23 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'Accès au module refusé.' }, { status: 403 })
   }
 
-  const id = Number(request.nextUrl.searchParams.get('id'))
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return NextResponse.json({ error: 'Compte invalide.' }, { status: 400 })
-  }
-
   try {
-    // Disconnect only the current user's Meta connection. Keep the row and analytics/history,
-    // but erase its stored credential and mark it revoked. Other members' accounts are untouched.
+    // Disconnect all Meta assets belonging to the signed-in member, without affecting
+    // other members. Keep connection rows and reporting history, but erase stored tokens.
     const result = await db.query(
       `UPDATE social_connections
           SET status='revoked', encrypted_access_token='', token_expires_at=NULL,
               metadata=COALESCE(metadata,'{}'::jsonb) || jsonb_build_object('disconnectedAt',now()),
               updated_at=now()
-        WHERE id=$1 AND connected_by=$2
+        WHERE connected_by=$1 AND status='connected'
           AND platform IN ('facebook','instagram','meta_ads')
-        RETURNING id,account_name`,
-      [id, user.id],
+        RETURNING id`,
+      [user.id],
     )
-    if (!result.rows[0]) {
-      return NextResponse.json({ error: 'Compte introuvable ou vous ne possédez pas cette connexion.' }, { status: 404 })
+    if ((result.rowCount ?? 0) === 0) {
+      return NextResponse.json({ error: 'Aucune connexion Meta active à déconnecter.' }, { status: 404 })
     }
-    return NextResponse.json({ success: true, connection: result.rows[0] }, { headers: { 'Cache-Control': 'private, no-store' } })
+    return NextResponse.json({ success: true, disconnectedCount: result.rowCount }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     console.error('[social/connections] DELETE:', error)
     return NextResponse.json({ error: 'Impossible de déconnecter ce compte Meta.' }, { status: 500 })
