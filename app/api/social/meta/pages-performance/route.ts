@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
   }
 
   const result = await db.query(
-    `SELECT id, provider_account_id, account_name, encrypted_access_token
+    `SELECT id, provider_account_id, account_name, encrypted_access_token, metadata
        FROM social_connections
       WHERE ($1::boolean OR connected_by=$2) AND platform='facebook' AND status='connected'
       ORDER BY account_name`,
@@ -75,6 +75,15 @@ export async function GET(request: NextRequest) {
       impressions: null, reach: null, engagements: null, clicks: null,
     }
     const pageErrors: string[] = []
+    const metadata = typeof page.metadata === 'string'
+      ? (() => { try { return JSON.parse(page.metadata) as Record<string, unknown> } catch { return {} } })()
+      : (page.metadata ?? {}) as Record<string, unknown>
+    const grantedPermissions = Array.isArray(metadata.grantedPermissions)
+      ? metadata.grantedPermissions.filter((value): value is string => typeof value === 'string')
+      : []
+    const pageTasks = Array.isArray(metadata.pageTasks)
+      ? metadata.pageTasks.filter((value): value is string => typeof value === 'string')
+      : []
     const dailyMap = new Map<string, { date: string; impressions: number; reach: number; engagements: number; clicks: number }>()
     try {
       const token = decryptMetaToken(page.encrypted_access_token)
@@ -105,7 +114,11 @@ export async function GET(request: NextRequest) {
           }
           return [metric.key, numbers.reduce((sum, value) => sum + value, 0)] as const
         } catch (error) {
-          pageErrors.push(`${metric.key}: ${error instanceof Error ? error.message : 'Donnée indisponible'}`)
+          const message = error instanceof Error ? error.message : 'Donnée indisponible'
+          pageErrors.push(`${metric.key}: ${message}`)
+          if (/pages_read_engagement|pages_read_user_content|impersonating a user's page/i.test(message)) {
+            pageErrors.push(`Diagnostic Meta — permissions accordées: ${grantedPermissions.length ? grantedPermissions.join(', ') : 'aucune remontée'}; tâches de la Page: ${pageTasks.length ? pageTasks.join(', ') : 'non disponibles'}.`)
+          }
           return [metric.key, null] as const
         }
       }))
