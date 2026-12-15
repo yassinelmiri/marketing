@@ -528,22 +528,23 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
   function connectMeta() { window.location.assign('/api/social/meta/connect') }
 
   async function disconnectMetaConnection(connection: Connection) {
-    const confirmed = window.confirm(`Déconnecter « ${connection.account_name} » ? Le jeton de cet accès sera supprimé de l’application. Les autres comptes et les publications/historiques conservés ne seront pas touchés.`)
+    const ownedMetaConnections = projectConnections.filter(item => item.connected_by === userId && ['facebook', 'instagram', 'meta_ads'].includes(item.platform) && item.status === 'connected')
+    const confirmed = window.confirm(`Déconnecter Meta Business ? Cela déconnectera les ${ownedMetaConnections.length} page(s), compte(s) Instagram et compte(s) publicitaire(s) associés à vos connexions Meta dans cette application. Les autres membres et les historiques conservés ne seront pas touchés.`)
     if (!confirmed) return
     setDisconnectingId(connection.id)
     setError('')
     setNotice('')
     try {
-      const response = await fetch('/api/social/connections?id=' + encodeURIComponent(String(connection.id)), {
+      const response = await fetch('/api/social/connections', {
         method: 'DELETE', credentials: 'same-origin', cache: 'no-store',
       })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Déconnexion impossible.')
-      if (selectedDetail?.kind === 'connection' && selectedDetail.item.id === connection.id) setSelectedDetail(null)
-      setNotice('Le compte « ' + connection.account_name + ' » a été déconnecté. Vous pouvez connecter un autre compte Meta Business.')
+      if (!response.ok) throw new Error(data.error || 'Déconnexion Meta impossible.')
+      setSelectedDetail(cur => cur?.kind === 'connection' && ownedMetaConnections.some(item => item.id === cur.item.id) ? null : cur)
+      setNotice('Meta Business a été déconnecté. Les pages et comptes associés ne sont plus affichés. Vous pouvez maintenant connecter un autre compte Meta Business.')
       await refresh()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Déconnexion impossible.')
+      setError(e instanceof Error ? e.message : 'Déconnexion Meta impossible.')
     } finally {
       setDisconnectingId(null)
     }
@@ -584,7 +585,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                       {conn.status === 'connected' ? 'Connecté' : 'Déconnecté'}
                     </span>
                   </button>
-                  {['facebook', 'instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && (
+                  {['facebook', 'instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && conn.connected_by === userId && (
                     <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => void disconnectMetaConnection(conn)} disabled={disconnectingId === conn.id} style={{ flexShrink: 0 }}>
                       {disconnectingId === conn.id ? <RefreshCw size={13} className="sm-spin" /> : <X size={13} />}
                       {disconnectingId === conn.id ? 'Déconnexion…' : 'Déconnecter'}
