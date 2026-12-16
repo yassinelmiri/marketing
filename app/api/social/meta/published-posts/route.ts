@@ -48,6 +48,7 @@ export async function GET() {
 
     const posts: Array<{
       id: string
+      connection_id: number
       platform: 'facebook' | 'instagram'
       account_name: string
       caption: string
@@ -76,6 +77,7 @@ export async function GET() {
           if (!item.id || (connection.platform === 'facebook' && item.is_published === false)) continue
           posts.push({
             id: `meta:${connection.platform}:${item.id}`,
+            connection_id: connection.id,
             platform: connection.platform,
             account_name: connection.account_name,
             caption: item.message ?? item.caption ?? '',
