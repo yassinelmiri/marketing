@@ -76,7 +76,7 @@ export async function PUT(request: NextRequest) {
     if (!encryptedSecret) {
       return NextResponse.json({ error: 'Votre Meta App Secret est obligatoire lors de la première configuration.' }, { status: 400 })
     }
-    await db.query(
+    const saved = await db.query<{ user_id: number; app_id: string; updated_at: string }>(
       `INSERT INTO public.social_meta_member_settings
          (user_id, app_id, encrypted_app_secret, redirect_uri, graph_api_version, updated_at)
        VALUES ($1, $2, $3, $4, $5, now())
@@ -85,14 +85,35 @@ export async function PUT(request: NextRequest) {
          encrypted_app_secret = EXCLUDED.encrypted_app_secret,
          redirect_uri = EXCLUDED.redirect_uri,
          graph_api_version = EXCLUDED.graph_api_version,
-         updated_at = now()`,
+         updated_at = now()
+       RETURNING user_id, app_id, updated_at`,
       [user.id, appId, encryptedSecret, redirectUri, graphApiVersion],
     )
-    return NextResponse.json({ success: true, message: 'Votre configuration Meta personnelle a été enregistrée.' }, {
+    const savedRow = saved.rows[0]
+    if (!savedRow || Number(savedRow.user_id) !== Number(user.id)) {
+      console.error('[social/meta/settings] PUT persistence verification failed:', {
+        authenticatedUserId: user.id,
+        returnedUserId: savedRow?.user_id ?? null,
+      })
+      return NextResponse.json({ error: 'La configuration Meta n’a pas pu être confirmée en base. Réessayez.' }, { status: 500 })
+    }
+    return NextResponse.json({
+      success: true,
+      message: 'Votre configuration Meta personnelle a été enregistrée.',
+      settings: {
+        appId: savedRow.app_id,
+        updatedAt: savedRow.updated_at,
+        secretConfigured: true,
+      },
+    }, {
       headers: { 'Cache-Control': 'no-store' },
     })
   } catch (error) {
-    console.error('[social/meta/settings] PUT failed:', error)
-    return NextResponse.json({ error: 'Enregistrement impossible. Vérifiez la clé de chiffrement META_TOKEN_ENCRYPTION_KEY côté serveur.' }, { status: 500 })
+    console.error('[social/meta/settings] PUT failed:', {
+      authenticatedUserId: user.id,
+      errorName: error instanceof Error ? error.name : 'UnknownError',
+      errorMessage: error instanceof Error ? error.message : String(error),
+    })
+    return NextResponse.json({ error: 'Enregistrement impossible. Vérifiez la configuration de chiffrement côté serveur ou consultez les logs.' }, { status: 500 })
   }
 }
