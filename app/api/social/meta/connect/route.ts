@@ -19,8 +19,24 @@ export async function GET(request: NextRequest) {
   let config: MetaOAuthConfig
   try {
     config = await getMetaOAuthConfig(user.id)
-  } catch {
-    return NextResponse.json({ error: 'Configurez votre Meta App ID et Meta App Secret dans vos paramètres personnels avant de connecter un compte.' }, { status: 503 })
+  } catch (error) {
+    const errorName = error instanceof Error ? error.name : 'UnknownError'
+    const errorMessage = error instanceof Error ? error.message : String(error)
+    console.error('[social/meta/connect] OAuth configuration lookup failed:', {
+      authenticatedUserId: user.id,
+      errorName,
+      errorMessage,
+    })
+
+    const missingConfiguration =
+      errorMessage.includes('renseigner votre propre Meta App ID') ||
+      errorMessage.includes('configuration Meta est incomplète')
+
+    return NextResponse.json({
+      error: missingConfiguration
+        ? 'Aucune configuration Meta complète n’a été trouvée pour votre compte. Enregistrez vos paramètres personnels puis réessayez.'
+        : 'Votre configuration Meta existe peut-être, mais le serveur ne peut pas la lire. Contactez l’administrateur avec l’heure de cette tentative.',
+    }, { status: 503 })
   }
 
   const state = randomBytes(32).toString('base64url')
