@@ -79,12 +79,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [performanceRefreshKey, setPerformanceRefreshKey] = useState(0)
   const [period, setPeriod] = useState<'last_7d' | 'last_30d' | 'last_90d'>('last_30d')
   const [adCampaigns, setAdCampaigns] = useState<AdCampaign[]>([])
-  const [campaignSearch, setCampaignSearch] = useState('')
-  const [campaignStatusFilter, setCampaignStatusFilter] = useState('all')
   const [adLoading, setAdLoading] = useState(false)
-  const [campaignName, setCampaignName] = useState('')
-  const [campaignObjective, setCampaignObjective] = useState('OUTCOME_TRAFFIC')
-  const [adAccountId, setAdAccountId] = useState<number | null>(null)
   const [selectedDetail, setSelectedDetail] = useState<{ kind: 'connection'; item: Connection } | { kind: 'campaign'; item: AdCampaign } | null>(null)
   const [pageInsights, setPageInsights] = useState<PageInsights | null>(null)
   const [pageInsightsLoading, setPageInsightsLoading] = useState(false)
@@ -222,19 +217,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       .finally(() => { if (!controller.signal.aborted) setAdminAdPagesLoading(false) })
     return () => controller.abort()
   }, [isAdmin, adminSelectedAdAccountId])
-  const accountPerformance = useMemo(() => insights?.accounts ?? [], [insights])
-  const maxAccountSpend = Math.max(1, ...accountPerformance.map(a => a.spend))
-
-  const campaignStatusStats = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const c of adCampaigns) {
-      const status = String(c.status || 'UNKNOWN').toUpperCase()
-      counts.set(status, (counts.get(status) ?? 0) + 1)
-    }
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])
-  }, [adCampaigns])
-  const maxCampaignStatusCount = Math.max(1, ...campaignStatusStats.map(([, c]) => c))
-
   const syncMetaPublishedPosts = useCallback(async (force = false) => {
     const connectionScope = connections
       .filter(connection => ['facebook', 'instagram'].includes(connection.platform) && connection.status === 'connected')
@@ -754,45 +736,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       setPosts(cur => cur.filter(p => p.id !== post.id))
     } catch (e) { setError(e instanceof Error ? e.message : 'Suppression impossible.') }
     finally { setPostSaving(false) }
-  }
-
-  async function createMetaCampaign() {
-    if (!selectedProject || !adAccountId || !campaignName.trim()) return
-    setSaving(true); setError('')
-    try {
-      const response = await fetch('/api/social/meta/campaigns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ projectId: selectedProject, connectionId: adAccountId, name: campaignName, objective: campaignObjective }) })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Création de campagne impossible.')
-      setNotice('Campagne créée dans Meta et laissée en pause. Ajoutez ensuite un ensemble publicitaire et une création avant toute diffusion.')
-      setCampaignName('')
-      const list = await fetch('/api/social/meta/campaigns?projectId=' + selectedProject + '&range=' + period, { cache: 'no-store' }).then(r => r.json())
-      setAdCampaigns(Array.isArray(list.campaigns) ? list.campaigns : [])
-    } catch (e) { setError(e instanceof Error ? e.message : 'Création Meta impossible.') }
-    finally { setSaving(false) }
-  }
-
-  async function updateMetaCampaign(campaign: AdCampaign, action: 'pause' | 'resume' | 'archive' | 'edit') {
-    let name: string | undefined
-    if (action === 'pause' && !window.confirm('Mettre cette campagne en pause dans Meta ?')) return
-    if (action === 'resume' && !window.confirm('Réactiver cette campagne dans Meta ? La diffusion et les dépenses pourront reprendre.')) return
-    if (action === 'archive' && !window.confirm('Archiver définitivement cette campagne dans Meta ?')) return
-    if (action === 'edit') {
-      const value = window.prompt('Nouveau nom de campagne :', campaign.name)
-      if (value === null) return
-      name = value.trim()
-      if (!name) return
-    }
-    setSaving(true); setError('')
-    try {
-      const response = await fetch('/api/social/meta/campaigns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ action, connectionId: campaign.connectionId, campaignId: campaign.id, name }) })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Modification de campagne impossible.')
-      setNotice(action === 'pause' ? 'Campagne mise en pause dans Meta.' : action === 'resume' ? 'Campagne réactivée dans Meta.' : action === 'archive' ? 'Campagne archivée dans Meta.' : 'Nom de campagne modifié.')
-      const list = await fetch('/api/social/meta/campaigns?range=' + period, { cache: 'no-store' }).then(r => r.json())
-      setAdCampaigns(Array.isArray(list.campaigns) ? list.campaigns : [])
-      setSelectedDetail(cur => cur?.kind === 'campaign' ? { kind: 'campaign', item: { ...cur.item, ...(action === 'edit' ? { name } : {}), ...(action !== 'edit' ? { status: data.status } : {}) } } : cur)
-    } catch (e) { setError(e instanceof Error ? e.message : 'Modification Meta impossible.') }
-    finally { setSaving(false) }
   }
 
   function connectMeta() { window.location.assign('/api/social/meta/connect') }
@@ -1331,16 +1274,20 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 )
               })}
             </div>
-          ) : (
+          ) : insights && insights.connectedAccounts > 0 ? (
             <div className="sm-empty" style={{ marginTop: 14, padding: 16 }}>
-              <h3 style={{ fontSize: 14 }}>{adAccounts.length ? 'Aucune statistique récupérée' : 'Aucun compte publicitaire Meta connecté'}</h3>
+              <h3 style={{ fontSize: 14 }}>Aucune diffusion publicitaire détectée</h3>
               <p style={{ margin: '6px 0 0' }}>
-                {adAccounts.length
-                  ? 'Le compte est bien enregistré, mais Meta ne retourne aucune donnée pour la période choisie. Vérifiez les autorisations et essayez une autre période.'
-                  : 'Connectez Meta Business puis autorisez l’accès aux comptes publicitaires pour afficher les performances.'}
+                Meta n’a retourné aucune ligne d’insights pour {insights.noDataAccountNames?.join(', ') || 'le compte publicitaire'} sur la période sélectionnée.
+                Vérifiez que les campagnes ont bien diffusé pendant cette période, puis essayez 90 jours. Une réponse vide ne signifie pas à elle seule que les autorisations sont invalides.
               </p>
             </div>
-          )}
+          ) : adAccounts.length === 0 ? (
+            <div className="sm-empty" style={{ marginTop: 14, padding: 16 }}>
+              <h3 style={{ fontSize: 14 }}>Aucun compte publicitaire Meta connecté</h3>
+              <p style={{ margin: '6px 0 0' }}>Connectez Meta Business puis autorisez l’accès aux comptes publicitaires pour afficher les performances.</p>
+            </div>
+          ) : null}
 
           {insights && insights.connectedAccounts > 0 && (
             <section className="sm-panel sm-panel--tight" style={{ marginTop: 16 }} aria-label="Évolution quotidienne des performances">
@@ -1401,30 +1348,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
           )}
 
           {insights && insights.connectedAccounts > 0 && (
-            <div className="sm-grid" style={{ marginTop: 16 }}>
-              <section className="sm-panel sm-panel--tight" aria-label="Dépenses par compte publicitaire">
-                <div className="sm-section-head">
-                  <div>
-                    <h4>Dépenses par compte</h4>
-                    <p>Comparaison sur la période sélectionnée</p>
-                  </div>
-                  <Wallet size={18} style={{ opacity: .65 }} />
-                </div>
-                {accountPerformance.length === 0 ? <p className="sm-muted">Aucune donnée par compte disponible.</p> : (
-                  <div style={{ display: 'grid', gap: 14 }}>
-                    {[...accountPerformance].sort((a, b) => b.spend - a.spend).map((account, index) => (
-                      <div key={account.accountId}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, marginBottom: 7 }}>
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={account.accountName}><strong style={{ color: index < 3 ? '#fb923c' : 'var(--sm-text-muted)', marginRight: 6 }}>#{index + 1}</strong>{account.accountName}</span>
-                          <strong style={{ whiteSpace: 'nowrap' }}>{fmt(account.spend)} {insights.currency || ''}</strong>
-                        </div>
-                        <div role="img" aria-label={`Dépenses de ${account.accountName}: ${fmt(account.spend)}`} className="sm-bar-track">
-                          <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, (account.spend / maxAccountSpend) * 100))}%`, borderRadius: 99, background: 'linear-gradient(90deg,#f97316,#fb923c)', transition: 'width .35s ease' }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+
               </section>
 
               <section className="sm-panel sm-panel--tight" aria-label="Répartition des campagnes par statut">
@@ -1466,93 +1390,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
               Dernière synchronisation : {new Date(insights.syncedAt).toLocaleString('fr-FR')} · {insights.successfulAccounts ?? 0}/{insights.connectedAccounts ?? 0} compte(s) OK
             </small>
           )}
-
-          {/* Créer une campagne */}
-          <div style={{ borderTop: '1px solid var(--sm-border)', marginTop: 22, paddingTop: 20 }}>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <Megaphone size={19} />
-              <h3 style={{ margin: 0 }}>Créer une campagne Meta</h3>
-            </div>
-            <p className="sm-muted">La campagne sera créée directement dans le compte publicitaire et restera en pause par sécurité.</p>
-            {adAccounts.length === 0 ? (
-              <p style={{ padding: 12, borderRadius: 10, background: 'rgba(148,163,184,.07)', fontSize: 13 }}>Aucun compte publicitaire connecté. Connectez Meta Business pour importer vos comptes.</p>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10, alignItems: 'end' }}>
-                <label className="sm-field">
-                  <span>Compte publicitaire</span>
-                  <select value={adAccountId ?? ''} onChange={e => setAdAccountId(Number(e.target.value) || null)}>
-                    <option value="">Sélectionner</option>
-                    {adAccounts.map(a => <option key={a.id} value={a.id}>{a.account_name}</option>)}
-                  </select>
-                </label>
-                <label className="sm-field">
-                  <span>Nom de campagne</span>
-                  <input value={campaignName} onChange={e => setCampaignName(e.target.value)} placeholder="Ex. Campagne Leads Décembre" maxLength={240} />
-                </label>
-                <label className="sm-field">
-                  <span>Objectif</span>
-                  <select value={campaignObjective} onChange={e => setCampaignObjective(e.target.value)}>
-                    <option value="OUTCOME_AWARENESS">Notoriété</option>
-                    <option value="OUTCOME_TRAFFIC">Trafic</option>
-                    <option value="OUTCOME_ENGAGEMENT">Interactions</option>
-                    <option value="OUTCOME_LEADS">Prospects / Leads</option>
-                    <option value="OUTCOME_SALES">Ventes</option>
-                    <option value="OUTCOME_APP_PROMOTION">Promotion d’application</option>
-                  </select>
-                </label>
-                <button type="button" className="sm-btn sm-btn--primary" onClick={() => void createMetaCampaign()} disabled={saving || !adAccountId || !campaignName.trim()}>
-                  <Plus size={15} />{saving ? 'Création…' : 'Créer dans Meta (pause)'}
-                </button>
-              </div>
-            )}
-
-            <div style={{ marginTop: 20 }}>
-              <div className="sm-section-head">
-                <h4>Campagnes existantes <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--sm-text-muted)' }}>({filteredCampaigns.length}/{adCampaigns.length})</span></h4>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <input aria-label="Rechercher une campagne" value={campaignSearch} onChange={e => setCampaignSearch(e.target.value)} placeholder="Rechercher une campagne…" className="sm-input" style={{ minWidth: 190 }} />
-                  <select aria-label="Filtrer par statut" value={campaignStatusFilter} onChange={e => setCampaignStatusFilter(e.target.value)} className="sm-input">
-                    <option value="all">Tous les statuts</option>
-                    <option value="ACTIVE">Actives</option>
-                    <option value="PAUSED">En pause</option>
-                    <option value="ARCHIVED">Archivées</option>
-                  </select>
-                </div>
-              </div>
-              {adLoading ? <p className="sm-muted">Chargement des campagnes…</p>
-                : adCampaigns.length === 0 ? <p className="sm-muted">Aucune campagne récupérée depuis l’API Meta.</p>
-                : filteredCampaigns.length === 0 ? <p className="sm-muted">Aucune campagne ne correspond à votre recherche.</p>
-                : <div style={{ display: 'grid', gap: 8 }}>
-                    {filteredCampaigns.map(c => (
-                      <div key={c.id} className="sm-campaign">
-                        <button type="button" className="sm-campaign__main" onClick={() => setSelectedDetail({ kind: 'campaign', item: c })}>
-                          <Megaphone size={18} style={{ flexShrink: 0 }} />
-                          <span style={{ minWidth: 0 }}>
-                            <strong>{c.name}</strong>
-                            <small>{c.accountName} · {c.objective}</small>
-                            <small style={{ marginTop: 5 }}>
-                              {c.performance
-                                ? `${fmt(c.performance.spend)} ${c.currency || insights?.currency || ''} dépensés · ${fmt(c.performance.clicks)} clics · CTR ${fmt(c.performance.ctr)}% · CPM ${fmt(c.performance.cpm ?? 0)}`
-                                : 'Performance N/D pour cette période'}
-                              {(c.daily_budget || c.lifetime_budget) && (
-                                <> · Budget {c.daily_budget ? 'quotidien ' + formatMetaBudget(c.daily_budget, c.currency) : 'total ' + formatMetaBudget(c.lifetime_budget, c.currency)}</>
-                              )}
-                            </small>
-                          </span>
-                          <ArrowUpRight size={14} style={{ flexShrink: 0 }} />
-                        </button>
-                        <div className="sm-campaign__actions">
-                          <span className={'sm-status-pill ' + (String(c.status).toUpperCase() === 'ACTIVE' ? 'sm-status-pill--active' : String(c.status).toUpperCase() === 'PAUSED' ? 'sm-status-pill--paused' : 'sm-status-pill--archived')}>{c.status}</span>
-                          <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" disabled={saving} onClick={() => void updateMetaCampaign(c, 'edit')}>Modifier</button>
-                          {String(c.status).toUpperCase() === 'PAUSED'
-                            ? <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" disabled={saving} onClick={() => void updateMetaCampaign(c, 'resume')}>Reprendre</button>
-                            : String(c.status).toUpperCase() !== 'ARCHIVED' && <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" disabled={saving} onClick={() => void updateMetaCampaign(c, 'pause')}>Pause</button>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>}
-            </div>
-          </div>
 
           <div className="sm-pill-row">
             <span className="sm-status-pill">Insights API</span>
