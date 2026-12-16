@@ -1337,6 +1337,8 @@
 }
 
 @media (max-width: 640px) {
+  .sm-tab span { display: inline; }
+  .sm-tab { min-height: 40px; }
   .sm-header {
     padding: 18px;
     border-radius: 16px;
