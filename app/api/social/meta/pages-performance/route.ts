@@ -70,10 +70,12 @@ export async function GET(request: NextRequest) {
     [admin, user.id],
   )
 
-  const uniquePageConnections = Array.from(
-    new Map((result.rows as Array<{ provider_account_id: string; [key: string]: unknown }>)
-      .map(page => [String(page.provider_account_id), page])).values(),
-  )
+  const uniquePageConnectionMap = new Map<string, (typeof result.rows)[number]>()
+  for (const page of result.rows) {
+    const pageId = String(page.provider_account_id)
+    if (!uniquePageConnectionMap.has(pageId)) uniquePageConnectionMap.set(pageId, page)
+  }
+  const uniquePageConnections = Array.from(uniquePageConnectionMap.values())
   const pageResults = await mapWithConcurrency(uniquePageConnections, 3, async (page) => {
     const metrics: Record<string, number | null> = {
       impressions: null, reach: null, engagements: null, clicks: null,
