@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
-import { decryptMetaToken, metaGraphGet } from '@/lib/social/meta'
+import { decryptMetaToken, metaGraphGet, metaGraphGetAll } from '@/lib/social/meta'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -14,7 +14,6 @@ const METRICS=[
   {key:'impressions',name:'page_media_view'},
   {key:'reach',name:'page_total_media_view_unique'},
   {key:'engagements',name:'page_post_engagements'},
-  {key:'clicks',name:'page_total_actions'},
 ] as const
 
 function dateRange(range:string){
@@ -74,6 +73,42 @@ export async function GET(request:NextRequest){
       errors.push(`${metric.name}: ${error instanceof Error?error.message:'Donnée indisponible'}`)
     }
   }))
+
+  // post_clicks is a lifetime Page-post metric in Graph API v27.0.
+  // Sum it for posts published inside the selected date range; never use page_total_actions (CTA clicks).
+  try {
+    const feed = await metaGraphGetAll<{id?:string;created_time?:string}>(
+      page.provider_account_id + '/posts?fields=id,created_time&since=' + since + '&until=' + until + '&limit=100',
+      token,
+    )
+    const posts = feed.data.filter((post): post is {id:string;created_time:string} => Boolean(post.id && post.created_time))
+    let clickTotal = 0
+    for (let index = 0; index < posts.length; index += 5) {
+      const batch = posts.slice(index, index + 5)
+      const results = await Promise.all(batch.map(async post => {
+        try {
+          const response = await metaGraphGet<MetricResult>(post.id + '/insights?metric=post_clicks', token)
+          const metric = response.data?.find(item => item.name === 'post_clicks') ?? response.data?.[0]
+          const value = Number(metric?.values?.[0]?.value ?? 0)
+          return {post, value: Number.isFinite(value) ? value : 0}
+        } catch (error) {
+          errors.push('post_clicks (' + post.id + '): ' + (error instanceof Error ? error.message : 'Donnée indisponible'))
+          return {post, value: 0}
+        }
+      }))
+      for (const result of results) {
+        clickTotal += result.value
+        const date = result.post.created_time.slice(0, 10)
+        const row = daily.get(date) ?? {date, impressions:0, reach:0, engagements:0, clicks:0}
+        row.clicks += result.value
+        daily.set(date, row)
+      }
+    }
+    metrics.clicks = clickTotal
+  } catch (error) {
+    errors.push('post_clicks: ' + (error instanceof Error ? error.message : 'Lecture des clics des publications impossible.'))
+    metrics.clicks = null
+  }
 
   await db.query('UPDATE social_connections SET last_checked_at=now() WHERE id=$1',[connectionId])
   return NextResponse.json({
