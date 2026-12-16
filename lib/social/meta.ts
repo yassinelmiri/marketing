@@ -104,7 +104,7 @@ export async function metaGraphGet<T = Record<string, unknown>>(path: string, ac
 
 export async function metaGraphGetAll<T = Record<string, unknown>>(path: string, accessToken: string): Promise<{ data: T[] }> {
   const version = await metaGraphVersion()
-  let nextUrl: URL | null = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\\/+/, '')}`)
+  let nextUrl: URL | null = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\/+/, '')}`)
   nextUrl.searchParams.set('access_token', accessToken)
   const visited = new Set<string>()
   const data: T[] = []
