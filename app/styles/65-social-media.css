@@ -1926,3 +1926,18 @@
     width: 100%;
   }
 }
+
+
+.sm-meta-post-no-media {
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+  padding: 18px;
+  color: var(--sm-text-dim);
+  background:
+    linear-gradient(135deg, rgba(249,115,22,.06), transparent 55%),
+    var(--sm-bg-2);
+  border-bottom: 1px solid var(--sm-border);
+  text-align: center;
+  font-size: 12px;
+}
