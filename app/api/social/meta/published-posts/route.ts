@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
-import { decryptMetaToken, metaGraphGet } from '@/lib/social/meta'
+import { decryptMetaToken, metaGraphGetAll } from '@/lib/social/meta'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -23,7 +23,6 @@ type MetaPost = {
   attachments?: { data?: Array<{ media?: { image?: { src?: string }; source?: string }; type?: string; url?: string }> }
 }
 
-type MetaList = { data?: MetaPost[] }
 
 export async function GET() {
   const user = await getCurrentUser()
@@ -72,8 +71,8 @@ export async function GET() {
         const path = connection.platform === 'facebook'
           ? `${connection.provider_account_id}/feed?fields=id,message,created_time,permalink_url,full_picture,is_published,attachments{media,type,url}&limit=50`
           : `${connection.provider_account_id}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=25`
-        const response = await metaGraphGet<MetaList>(path, token)
-        for (const item of response.data ?? []) {
+        const response = await metaGraphGetAll<MetaPost>(path, token)
+        for (const item of response.data) {
           if (!item.id || (connection.platform === 'facebook' && item.is_published === false)) continue
           posts.push({
             id: `meta:${connection.platform}:${item.id}`,
