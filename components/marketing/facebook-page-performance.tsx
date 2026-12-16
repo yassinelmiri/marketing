@@ -245,7 +245,15 @@ export function FacebookPagePerformance({
 
   useEffect(() => { load() }, [load])
 
-  const visiblePages = useMemo(() => data?.pages.filter(page => selectedConnectionId === "all" || String(page.connectionId) === selectedConnectionId) ?? [], [data, selectedConnectionId])
+  const visiblePages = useMemo(() => {
+    const filtered = data?.pages.filter(page => selectedConnectionId === "all" || String(page.connectionId) === selectedConnectionId) ?? []
+    const unique = new Map<string, PageRow>()
+    for (const page of filtered) {
+      const current = unique.get(String(page.pageId))
+      if (!current || page.availableMetrics > current.availableMetrics) unique.set(String(page.pageId), page)
+    }
+    return Array.from(unique.values())
+  }, [data, selectedConnectionId])
   const visibleTotals = useMemo(() => visiblePages.reduce((acc, page) => {
     for (const key of ["impressions", "reach", "engagements", "clicks"] as const) {
       if (page[key] !== null) acc[key] += page[key] as number
