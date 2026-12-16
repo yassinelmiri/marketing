@@ -1934,7 +1934,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                             {[
                               { label: selectedDetail.item.platform === 'instagram' ? 'Vues' : 'Vues de contenu', value: pageInsights.metrics?.impressions, icon: Eye, color: '#f97316' },
                               { label: selectedDetail.item.platform === 'instagram' ? 'Comptes touchés' : 'Spectateurs uniques', value: pageInsights.metrics?.reach, icon: Users, color: '#a78bfa' },
-                              { label: selectedDetail.item.platform === 'instagram' ? 'Vues du profil' : 'Actions sur la Page', value: pageInsights.metrics?.clicks, icon: MousePointerClick, color: '#3b82f6' },
+                              { label: selectedDetail.item.platform === 'instagram' ? 'Vues du profil' : 'Clics sur les publications', value: pageInsights.metrics?.clicks, icon: MousePointerClick, color: '#3b82f6' },
                               { label: 'Interactions', value: pageInsights.metrics?.engagements, icon: Activity, color: '#22c55e' },
                             ].map(metric => {
                               const Icon = metric.icon
