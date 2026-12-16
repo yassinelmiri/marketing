@@ -23,6 +23,8 @@ ALTER TABLE public.social_meta_member_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.social_oauth_states
   ADD COLUMN IF NOT EXISTS meta_app_config_user_id bigint
   REFERENCES public.social_meta_member_settings(user_id) ON DELETE SET NULL;
+ALTER TABLE public.social_oauth_states
+  ADD COLUMN IF NOT EXISTS meta_app_config_updated_at timestamptz;
 
 -- Preserve the old central configuration by assigning it to the administrator
 -- who last saved it. No credentials are copied to other members.
