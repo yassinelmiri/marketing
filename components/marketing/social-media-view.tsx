@@ -1355,14 +1355,14 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             <Send size={22} />
           </div>
 
-          {projectConnections.filter(c => ['facebook', 'instagram', 'linkedin', 'tiktok'].includes(c.platform) && c.status === 'connected').length === 0
+          {projectConnections.filter(c => ['facebook', 'instagram'].includes(c.platform) && c.status === 'connected').length === 0
             ? <p style={{ marginTop: 16, padding: 14, borderRadius: 12, background: 'rgba(148,163,184,.08)' }}>Aucun compte de publication disponible. Connectez d’abord une plateforme compatible.</p>
             : <div className="sm-composer-grid">
                 <div className="sm-composer-fields">
                 <label className="sm-field">
                   <span>Plateforme</span>
                   <select value={postPlatform} disabled={Boolean(editingPostId)} onChange={e => { setPostPlatform(e.target.value); setPostConnectionId(null) }}>
-                    {['facebook', 'instagram', 'linkedin', 'tiktok'].filter(p => projectConnections.some(c => c.platform === p && c.status === 'connected')).map(p => (
+                    {['facebook', 'instagram'].filter(p => projectConnections.some(c => c.platform === p && c.status === 'connected')).map(p => (
                       <option key={p} value={p}>{platformMeta[p]?.label || p}</option>
                     ))}
                   </select>
@@ -1542,8 +1542,9 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
           <div style={{ marginTop: 22, borderTop: '1px solid var(--sm-border)', paddingTop: 16 }}>
             <div className="sm-section-head">
               <div>
-                <h4>Publications & calendrier</h4>
+                <h4>Historique des publications</h4>
                 <small style={{ color: 'var(--sm-text-muted)' }}>{posts.filter(p => p.status === 'scheduled').length} programmée(s) · {posts.filter(p => p.status === 'draft').length} brouillon(s) · {posts.filter(p => p.status === 'published').length} publiée(s)</small>
+                <p className="sm-muted">Historique des publications créées ou suivies dans cette application. Les anciens posts publiés directement sur Facebook ou Instagram nécessitent une synchronisation Meta séparée.</p>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <input aria-label="Rechercher une publication" value={postSearch} onChange={e => setPostSearch(e.target.value)} placeholder="Rechercher…" className="sm-input" style={{ minWidth: 150 }} />
