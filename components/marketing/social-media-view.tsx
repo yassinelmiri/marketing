@@ -908,6 +908,42 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                       })}
                     </div>
                   </div>
+                  {isAdmin && (
+                    <section className="sm-panel sm-admin-ad-pages" aria-label="Pages liées aux comptes Meta Ads">
+                      <div className="sm-section-head">
+                        <div>
+                          <h3>Pages liées à un compte Meta Ads</h3>
+                          <p>Sélectionnez un compte publicitaire pour afficher les Pages qu’il a déjà promues dans Meta.</p>
+                        </div>
+                        <label className="sm-field sm-admin-ad-pages__select">
+                          <span>Compte Meta Ads</span>
+                          <select value={adminSelectedAdAccountId} onChange={event => setAdminSelectedAdAccountId(event.target.value)}>
+                            <option value="">Sélectionner un compte</option>
+                            {adAccounts.map(account => <option key={account.id} value={String(account.id)}>{account.account_name}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      {!adAccounts.length ? (
+                        <div className="sm-empty">Aucun compte Meta Ads connecté.</div>
+                      ) : adminAdPagesLoading ? (
+                        <p className="sm-muted">Chargement des Pages depuis Meta…</p>
+                      ) : adminAdPagesError ? (
+                        <div className="sm-alert sm-alert--warn" role="alert">{adminAdPagesError}</div>
+                      ) : adminAdAccountPages.length ? (
+                        <div className="sm-admin-ad-pages__list">
+                          {adminAdAccountPages.map(page => (
+                            <div className="sm-account-card" key={page.id}>
+                              <span className="sm-account-card__icon" style={{ background: '#1877f215' }}><FacebookBrandIcon size={19} /></span>
+                              <span className="sm-account-card__body"><strong>{page.name}</strong><small>{page.id}</small></span>
+                              <span className="sm-account-card__status">Page promue</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="sm-empty">Meta n’a retourné aucune Page promue pour ce compte publicitaire.</div>
+                      )}
+                    </section>
+                  )}
                 </div>
               </div>
             )}
