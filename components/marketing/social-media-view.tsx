@@ -1821,7 +1821,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             </div>
             {selectedCalendarDay && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '12px 0' }}>
-                <strong style={{ fontSize: 13 }}>Publications du {new Date(selectedCalendarDay + 'T12:00:00').toLocaleDateString('fr-FR')} · {visibleMetaPublishedPosts.length}</strong>
+                <strong style={{ fontSize: 13 }}>Publications du {new Date(selectedCalendarDay + 'T12:00:00').toLocaleDateString('fr-FR')} · {searchedMetaPublishedPosts.length}</strong>
                 <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => setSelectedCalendarDay(null)}>Afficher toutes les dates</button>
               </div>
             )}
@@ -1839,6 +1839,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                               : <img src={post.thumbnail_url || post.media_url || ''} alt="Média publié" loading="lazy" style={{ width: '100%', maxHeight: 230, objectFit: 'cover', borderRadius: 10 }} />}
                           </a>
                         )}
+                        {!post.thumbnail_url && !post.media_url && <div className="sm-meta-post-no-media"><span>Aucun aperçu média disponible</span></div>}
                         <div className="sm-post-item__body">
                           <strong>{platformMeta[post.platform]?.label} · {post.account_name}</strong>
                           <p style={{ whiteSpace: 'pre-wrap' }}>{post.caption || 'Publication sans texte'}</p>
