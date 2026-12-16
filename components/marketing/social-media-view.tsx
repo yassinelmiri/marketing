@@ -101,7 +101,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [analyticsConnectionId, setAnalyticsConnectionId] = useState('all')
 
   const [posts, setPosts] = useState<SocialPost[]>([])
-  const [metaPublishedPosts, setMetaPublishedPosts] = useState<Array<{ id: string; platform: 'facebook' | 'instagram'; account_name: string; caption: string; published_at: string | null; permalink: string | null; media_url: string | null; media_type: string | null; thumbnail_url: string | null }>>([])
+  const [metaPublishedPosts, setMetaPublishedPosts] = useState<Array<{ id: string; connection_id: number; platform: 'facebook' | 'instagram'; account_name: string; caption: string; published_at: string | null; permalink: string | null; media_url: string | null; media_type: string | null; thumbnail_url: string | null }>>([])
   const [metaPostsErrors, setMetaPostsErrors] = useState<Array<{ connectionId: number; platform: string; accountName: string; error: string }>>([])
   const [metaPostsLoading, setMetaPostsLoading] = useState(false)
   const [metaPostsSyncedAt, setMetaPostsSyncedAt] = useState('')
@@ -118,6 +118,8 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [editingPostId, setEditingPostId] = useState<number | null>(null)
   const [calendarMode, setCalendarMode] = useState<'month' | 'week'>('month')
   const [calendarAnchor, setCalendarAnchor] = useState(() => new Date())
+  const [calendarPlatformFilter, setCalendarPlatformFilter] = useState<'all' | 'facebook' | 'instagram'>('all')
+  const [calendarConnectionFilter, setCalendarConnectionFilter] = useState('all')
   const [activeTab, setActiveTab] = useState<'dashboard' | 'accounts' | 'performance' | 'publications' | 'reports'>('dashboard')
 
   const refresh = useCallback(async () => {
@@ -239,10 +241,17 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const filteredMetaCalendarPosts = useMemo(() => metaPublishedPosts.filter(post => {
     const q = postSearch.trim().toLocaleLowerCase('fr')
     const matchQ = !q || [post.caption, post.account_name, post.platform].some(value => String(value ?? '').toLocaleLowerCase('fr').includes(q))
-    const matchPlatform = postListPlatformFilter === 'all' || post.platform === postListPlatformFilter
+    const matchPlatform = calendarPlatformFilter === 'all' || post.platform === calendarPlatformFilter
+    const matchAccount = calendarConnectionFilter === 'all' || String(post.connection_id) === calendarConnectionFilter
     const matchStatus = postStatusFilter === 'all' || postStatusFilter === 'published'
-    return matchQ && matchPlatform && matchStatus && Boolean(post.published_at)
-  }), [metaPublishedPosts, postSearch, postListPlatformFilter, postStatusFilter])
+    return matchQ && matchPlatform && matchAccount && matchStatus && Boolean(post.published_at)
+  }), [metaPublishedPosts, postSearch, postStatusFilter, calendarPlatformFilter, calendarConnectionFilter])
+
+  const filteredCalendarAppPosts = useMemo(() => filteredPosts.filter(post => {
+    const matchPlatform = calendarPlatformFilter === 'all' || post.platform === calendarPlatformFilter
+    const matchAccount = calendarConnectionFilter === 'all' || String(post.connection_id ?? '') === calendarConnectionFilter
+    return matchPlatform && matchAccount
+  }), [filteredPosts, calendarPlatformFilter, calendarConnectionFilter])
 
   const calendarPostsByDay = useMemo(() => {
     type CalendarEntry = {
@@ -262,7 +271,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       const key = socialCalendarDateKey(date)
       grouped.set(key, [...(grouped.get(key) ?? []), entry])
     }
-    for (const post of filteredPosts) {
+    for (const post of filteredCalendarAppPosts) {
       const value = calendarPostDate(post)
       if (value) add({ id: 'app-' + post.id, platform: post.platform, caption: post.caption, account_name: post.account_name, date: value, source: 'app', status: post.status })
     }
@@ -271,9 +280,9 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     }
     for (const entries of grouped.values()) entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
     return grouped
-  }, [filteredPosts, filteredMetaCalendarPosts])
+  }, [filteredCalendarAppPosts, filteredMetaCalendarPosts])
 
-  const calendarPosts = filteredPosts.filter(p => calendarPostDate(p)).length + filteredMetaCalendarPosts.length
+  const calendarPosts = filteredCalendarAppPosts.filter(p => calendarPostDate(p)).length + filteredMetaCalendarPosts.length
 
   const postStats = useMemo(() => {
     const total = posts.length
@@ -1535,8 +1544,25 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 </div>
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginBottom: 12 }}>
-              <strong style={{ fontSize: 15, textTransform: 'capitalize' }}>{calendarTitle}</strong>
+            <div className="sm-calendar-filters">
+              <label className="sm-calendar-filter">
+                <span>Plateforme</span>
+                <select value={calendarPlatformFilter} onChange={event => setCalendarPlatformFilter(event.target.value as 'all' | 'facebook' | 'instagram')} className="sm-input" aria-label="Filtrer le calendrier par plateforme">
+                  <option value="all">Facebook + Instagram</option>
+                  <option value="facebook">Facebook uniquement</option>
+                  <option value="instagram">Instagram uniquement</option>
+                </select>
+              </label>
+              <label className="sm-calendar-filter">
+                <span>Page / compte</span>
+                <select value={calendarConnectionFilter} onChange={event => setCalendarConnectionFilter(event.target.value)} className="sm-input" aria-label="Filtrer le calendrier par page ou compte">
+                  <option value="all">Toutes les pages et tous les comptes</option>
+                  {connections.filter(connection => ['facebook', 'instagram'].includes(connection.platform) && connection.status === 'connected').map(connection => (
+                    <option key={connection.id} value={String(connection.id)}>{connection.account_name} · {platformMeta[connection.platform]?.label || connection.platform}</option>
+                  ))}
+                </select>
+              </label>
+              <strong className="sm-calendar-current-title">{calendarTitle}</strong>
             </div>
             <div className="sm-calendar-grid">
               {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(d => (
