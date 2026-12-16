@@ -101,6 +101,10 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [analyticsConnectionId, setAnalyticsConnectionId] = useState('all')
 
   const [posts, setPosts] = useState<SocialPost[]>([])
+  const [metaPublishedPosts, setMetaPublishedPosts] = useState<Array<{ id: string; platform: 'facebook' | 'instagram'; account_name: string; caption: string; published_at: string | null; permalink: string | null; media_url: string | null; media_type: string | null; thumbnail_url: string | null }>>([])
+  const [metaPostsErrors, setMetaPostsErrors] = useState<Array<{ connectionId: number; platform: string; accountName: string; error: string }>>([])
+  const [metaPostsLoading, setMetaPostsLoading] = useState(false)
+  const [metaPostsSyncedAt, setMetaPostsSyncedAt] = useState('')
   const [postSearch, setPostSearch] = useState('')
   const [postStatusFilter, setPostStatusFilter] = useState('all')
   const [postListPlatformFilter, setPostListPlatformFilter] = useState('all')
@@ -190,6 +194,23 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])
   }, [adCampaigns])
   const maxCampaignStatusCount = Math.max(1, ...campaignStatusStats.map(([, c]) => c))
+
+  const syncMetaPublishedPosts = async () => {
+    setMetaPostsLoading(true)
+    setMetaPostsErrors([])
+    try {
+      const response = await fetch('/api/social/meta/published-posts', { cache: 'no-store', credentials: 'same-origin' })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Synchronisation Meta impossible.')
+      setMetaPublishedPosts(Array.isArray(data.posts) ? data.posts : [])
+      setMetaPostsErrors(Array.isArray(data.errors) ? data.errors : [])
+      setMetaPostsSyncedAt(typeof data.syncedAt === 'string' ? data.syncedAt : new Date().toISOString())
+    } catch (error) {
+      setMetaPostsErrors([{ connectionId: 0, platform: 'meta', accountName: 'Meta', error: error instanceof Error ? error.message : 'Synchronisation impossible.' }])
+    } finally {
+      setMetaPostsLoading(false)
+    }
+  }
 
   const filteredPosts = useMemo(() => posts.filter(post => {
     const q = postSearch.trim().toLocaleLowerCase('fr')
@@ -1535,6 +1556,47 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 Aucune publication datée à afficher. Les brouillons sans date restent visibles dans la liste ci-dessous.
               </p>
             )}
+          </div>
+
+          {/* Publications importées depuis Meta */}
+          <div className="sm-panel sm-panel--tight" style={{ marginTop: 22 }}>
+            <div className="sm-section-head">
+              <div>
+                <span className="sm-eyebrow">Facebook & Instagram</span>
+                <h4>Publications déjà publiées (Meta)</h4>
+                <p className="sm-muted">Dernières publications récupérées directement depuis les comptes connectés. Elles restent séparées des brouillons et publications programmées dans l’application.</p>
+                {metaPostsSyncedAt && <small className="sm-muted">Dernière synchronisation : {new Date(metaPostsSyncedAt).toLocaleString('fr-FR')}</small>}
+              </div>
+              <button type="button" className="sm-btn sm-btn--secondary" onClick={() => void syncMetaPublishedPosts()} disabled={metaPostsLoading}>
+                <RefreshCw size={14} className={metaPostsLoading ? 'sm-spin' : ''} /> {metaPostsLoading ? 'Synchronisation…' : 'Synchroniser'}
+              </button>
+            </div>
+            {metaPostsErrors.length > 0 && <div className="sm-alert sm-alert--warn" role="status">
+              {metaPostsErrors.map((item, index) => <p key={item.connectionId + ':' + index} style={{ margin: '4px 0' }}><strong>{item.accountName}</strong> : {item.error}</p>)}
+            </div>}
+            {metaPostsLoading && metaPublishedPosts.length === 0
+              ? <p className="sm-muted">Récupération des publications depuis Meta…</p>
+              : metaPublishedPosts.length === 0
+                ? <p className="sm-muted">Aucune publication Meta importée. Cliquez sur « Synchroniser » pour charger les dernières publications des comptes connectés.</p>
+                : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(230px,1fr))', gap: 12 }}>
+                    {metaPublishedPosts.map(post => (
+                      <article key={post.id} className="sm-post-item" style={{ display: 'grid', gap: 9, minWidth: 0 }}>
+                        {(post.thumbnail_url || post.media_url) && (
+                          <a href={post.permalink || post.media_url || '#'} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
+                            {post.media_type?.toUpperCase().includes('VIDEO')
+                              ? <video src={post.media_url || undefined} poster={post.thumbnail_url || undefined} controls playsInline style={{ width: '100%', maxHeight: 230, objectFit: 'cover', borderRadius: 10 }} />
+                              : <img src={post.thumbnail_url || post.media_url || ''} alt="Média publié" loading="lazy" style={{ width: '100%', maxHeight: 230, objectFit: 'cover', borderRadius: 10 }} />}
+                          </a>
+                        )}
+                        <div className="sm-post-item__body">
+                          <strong>{platformMeta[post.platform]?.label} · {post.account_name}</strong>
+                          <p style={{ whiteSpace: 'pre-wrap' }}>{post.caption || 'Publication sans texte'}</p>
+                          <small>{post.published_at ? new Date(post.published_at).toLocaleString('fr-FR') : 'Date indisponible'}</small>
+                        </div>
+                        {post.permalink && <a className="sm-btn sm-btn--secondary sm-btn--sm" href={post.permalink} target="_blank" rel="noreferrer">Voir sur {post.platform === 'facebook' ? 'Facebook' : 'Instagram'} <ArrowUpRight size={13} /></a>}
+                      </article>
+                    ))}
+                  </div>}
           </div>
 
           {/* Liste publications */}
