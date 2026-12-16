@@ -528,7 +528,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   function connectMeta() { window.location.assign('/api/social/meta/connect') }
 
   async function disconnectMetaConnection(connection: Connection) {
-    const confirmed = window.confirm(`Déconnecter uniquement « ${connection.account_name} » ? Les autres comptes Meta resteront connectés. L’historique et les publications seront conservés.`)
+    const confirmed = window.confirm(`Déconnecter uniquement la connexion sélectionnée pour « ${connection.account_name} » ? Si cette Page est partagée, elle peut rester visible via les connexions des autres membres. L’historique et les publications seront conservés.`)
     if (!confirmed) return
     setDisconnectingId(connection.id)
     setError('')
