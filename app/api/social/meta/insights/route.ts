@@ -133,7 +133,7 @@ export async function GET(request: NextRequest) {
     if (!currentItem || ![currentItem.impressions, currentItem.reach, currentItem.clicks, currentItem.spend].some(value => value !== undefined && value !== null && value !== '')) {
       // Une réponse vide est valide : le compte peut simplement n'avoir eu aucune diffusion
       // pendant la période. Ne pas la présenter comme un échec ads_read ou de jeton.
-      return { account: null, previous: null, daily: [] as DailyPoint[], errors: [] as string[], failed: false, noData: true, previousFailed: false }
+      return { account: null, accountName, previous: null, daily: [] as DailyPoint[], errors: [], failed: false, noData: true, previousFailed: false }
     }
     const impressions = metricValue(currentItem.impressions)
     const reach = metricValue(currentItem.reach)
@@ -199,6 +199,7 @@ export async function GET(request: NextRequest) {
   const errors: string[] = []
   let failedAccounts = 0
   let noDataAccounts = 0
+  const noDataAccountNames: string[] = []
   let failedPreviousAccounts = 0
 
   for (const result of accountResults) {
@@ -209,6 +210,7 @@ export async function GET(request: NextRequest) {
     }
     if (result.noData || !result.account) {
       noDataAccounts++
+      noDataAccountNames.push(result.accountName ?? 'Compte Meta Ads')
       continue
     }
     const row = result.account
@@ -256,6 +258,7 @@ export async function GET(request: NextRequest) {
     successfulAccounts: rows.length,
     failedAccounts,
     noDataAccounts,
+    noDataAccountNames,
     accountsAttempted: accounts.length,
     syncedAt: new Date().toISOString(),
   }
