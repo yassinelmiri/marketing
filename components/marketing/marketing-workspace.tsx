@@ -259,7 +259,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   // ============================================================
 
   const normalizedRoleName = roleName.trim().toLocaleLowerCase('fr')
-  const isAdmin = currentUser?.role_id === 1 || normalizedRoleName === 'manager' || normalizedRoleName === 'gestionnaire'
+  const isAdmin = currentUser?.role_id === 1 || ['admin', 'administrateur', 'manager', 'gestionnaire'].includes(normalizedRoleName)
 
   const visibleNav = useMemo(() => {
     if (!currentUser) return []
