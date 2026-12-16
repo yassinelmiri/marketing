@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
-import { decryptMetaToken, metaGraphGet } from '@/lib/social/meta'
+import { decryptMetaToken, metaGraphGet, metaGraphGetAll } from '@/lib/social/meta'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -10,6 +10,8 @@ export const dynamic = 'force-dynamic'
 type MetricPoint = { value?: number | string; end_time?: string }
 type MetricResult = { data?: Array<{ name?: string; values?: MetricPoint[]; total_value?: { value?: number | string } }> }
 type AdsResult = { data?: Array<Record<string, unknown>> }
+type PagePostsResult = { data?: Array<{ id?: string; created_time?: string }> }
+type PostInsightResult = { data?: Array<{ name?: string; values?: MetricPoint[] }> }
 const presets = ['last_7d', 'last_30d', 'last_90d'] as const
 type Preset = typeof presets[number]
 
@@ -34,6 +36,40 @@ async function organicMetric(token: string, accountId: string, metric: string, s
   }
   return totalValues(item?.values)
 }
+async function facebookOrganicPostClicks(token: string, pageId: string, since: string, until: string) {
+  const feed = await metaGraphGetAll<{ id?: string; created_time?: string }>(
+    pageId + '/posts?fields=id,created_time&since=' + since + '&until=' + until + '&limit=100',
+    token,
+  )
+  const posts = feed.data.filter((post): post is { id: string; created_time: string } => Boolean(post.id && post.created_time))
+  if (posts.length === 0) return { clicks: 0, postsFound: 0 }
+  let clicks = 0
+  let successful = 0
+  const failures: string[] = []
+  for (let index = 0; index < posts.length; index += 5) {
+    const batch = posts.slice(index, index + 5)
+    const results = await Promise.all(batch.map(async post => {
+      try {
+        const response = await metaGraphGet<PostInsightResult>(post.id + '/insights?metric=post_clicks&period=lifetime', token)
+        const metric = response.data?.find(item => item.name === 'post_clicks')
+        const raw = metric?.values?.[0]?.value
+        if (raw === undefined || raw === null) return { ok: false, value: 0, id: post.id }
+        const value = Number(raw)
+        return { ok: Number.isFinite(value), value: Number.isFinite(value) ? value : 0, id: post.id }
+      } catch (error) {
+        failures.push(post.id + ': ' + (error instanceof Error ? error.message : 'indisponible'))
+        return { ok: false, value: 0, id: post.id }
+      }
+    }))
+    for (const result of results) {
+      if (result.ok) successful++
+      clicks += result.value
+    }
+  }
+  if (successful === 0) throw new Error('Meta n’a retourné aucune métrique post_clicks pour ' + posts.length + ' publications. ' + failures.slice(0, 2).join(' · '))
+  return { clicks, postsFound: posts.length }
+}
+
 function number(value: unknown) {
   const parsed = Number(value ?? 0)
   return Number.isFinite(parsed) ? parsed : 0
@@ -111,11 +147,20 @@ export async function GET(request: NextRequest) {
         const isInstagram = account.platform === 'instagram'
         const metricNames = isInstagram
           ? { views: 'views', reach: 'reach', engagements: 'total_interactions', clicks: 'profile_views' }
-          : { views: 'page_media_view', reach: 'page_total_media_view_unique', engagements: 'page_post_engagements', clicks: 'page_total_actions' }
+          : { views: 'page_media_view', reach: 'page_total_media_view_unique', engagements: 'page_post_engagements' }
         const entries = await Promise.all(Object.entries(metricNames).map(async ([key, metric]) => {
           try { return [key, await organicMetric(token, String(account.provider_account_id), metric, since, until, isInstagram)] as const }
           catch (error) { errors.push(`${account.account_name} · ${metric}: ${error instanceof Error ? error.message : 'indisponible'}`); return [key, null] as const }
         }))
+        if (!isInstagram) {
+          try {
+            const postClicks = await facebookOrganicPostClicks(token, String(account.provider_account_id), since, until)
+            entries.push(['clicks', postClicks.clicks])
+          } catch (error) {
+            errors.push(`${account.account_name} · post_clicks: ${error instanceof Error ? error.message : 'indisponible'}`)
+            entries.push(['clicks', null])
+          }
+        }
         const metrics = Object.fromEntries(entries)
         const organic = {
           views: metrics.views as number | null,
