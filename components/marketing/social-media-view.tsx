@@ -144,16 +144,20 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
 
   useEffect(() => {
     if (activeTab !== 'dashboard') return
-    let active = true
+    const controller = new AbortController()
     setTopPublishedPagesLoading(true)
-    fetch(`/api/social/meta/pages-performance?range=${period}`, { cache: 'no-store', credentials: 'same-origin' })
+    fetch(`/api/social/meta/pages-performance?range=${period}`, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: controller.signal,
+    })
       .then(async response => {
         const data = await response.json()
         if (!response.ok) throw new Error(data.error || 'Classement des Pages indisponible.')
         return data
       })
       .then(data => {
-        if (!active) return
+        if (controller.signal.aborted) return
         const pages = Array.isArray(data.pages) ? data.pages : []
         setTopPublishedPages(pages
           .filter((page: { engagements?: number | null; engagementRate?: number | null }) => page.engagements !== null || page.engagementRate !== null)
@@ -161,9 +165,9 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             (b.engagements ?? -1) - (a.engagements ?? -1) || (b.engagementRate ?? -1) - (a.engagementRate ?? -1))
           .slice(0, 3))
       })
-      .catch(() => { if (active) setTopPublishedPages([]) })
-      .finally(() => { if (active) setTopPublishedPagesLoading(false) })
-    return () => { active = false }
+      .catch(() => { if (!controller.signal.aborted) setTopPublishedPages([]) })
+      .finally(() => { if (!controller.signal.aborted) setTopPublishedPagesLoading(false) })
+    return () => controller.abort()
   }, [activeTab, period, connections.length])
 
   useEffect(() => {
@@ -198,20 +202,24 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       setAdminAdPagesLoading(false)
       return
     }
-    let active = true
+    const controller = new AbortController()
     setAdminAdAccountPages([])
     setAdminAdPagesError('')
     setAdminAdPagesLoading(true)
-    fetch('/api/social/meta/ad-account-pages?connectionId=' + encodeURIComponent(adminSelectedAdAccountId), { cache: 'no-store', credentials: 'same-origin' })
+    fetch('/api/social/meta/ad-account-pages?connectionId=' + encodeURIComponent(adminSelectedAdAccountId), {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: controller.signal,
+    })
       .then(async response => {
         const data = await response.json()
         if (!response.ok) throw new Error(data.error || 'Impossible de charger les Pages liées à ce compte.')
         return data
       })
-      .then(data => { if (active) setAdminAdAccountPages(Array.isArray(data.pages) ? data.pages : []) })
-      .catch(error => { if (active) setAdminAdPagesError(error instanceof Error ? error.message : 'Erreur Meta inconnue.') })
-      .finally(() => { if (active) setAdminAdPagesLoading(false) })
-    return () => { active = false }
+      .then(data => { if (!controller.signal.aborted) setAdminAdAccountPages(Array.isArray(data.pages) ? data.pages : []) })
+      .catch(error => { if (!controller.signal.aborted) setAdminAdPagesError(error instanceof Error ? error.message : 'Erreur Meta inconnue.') })
+      .finally(() => { if (!controller.signal.aborted) setAdminAdPagesLoading(false) })
+    return () => controller.abort()
   }, [isAdmin, adminSelectedAdAccountId])
   const accountPerformance = useMemo(() => insights?.accounts ?? [], [insights])
   const maxAccountSpend = Math.max(1, ...accountPerformance.map(a => a.spend))
@@ -437,18 +445,62 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     return () => { active = false }
   }, [selectedProject, projectConnections.length, period, performanceRefreshKey, userId])
   useEffect(() => {
-    if (!selectedProject) { setPosts([]); return }
-    let active = true
-    const loadPosts = () => {
-      fetch('/api/social/posts?projectId=' + selectedProject, { cache: 'no-store', credentials: 'same-origin' })
-        .then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Publications indisponibles'); return d })
-        .then(d => { if (active) setPosts(Array.isArray(d.posts) ? d.posts : []) })
-        .catch(e => { if (active) setError(e instanceof Error ? e.message : 'Chargement des publications impossible.') })
+    if (!selectedProject || activeTab !== 'publications') {
+      if (!selectedProject) setPosts([])
+      return
     }
-    loadPosts()
-    const t = window.setInterval(loadPosts, 15000)
-    return () => { active = false; window.clearInterval(t) }
-  }, [selectedProject])
+
+    let disposed = false
+    let requestController: AbortController | null = null
+    let intervalId: number | null = null
+
+    const loadPosts = () => {
+      if (document.visibilityState === 'hidden' || disposed) return
+      requestController?.abort()
+      requestController = new AbortController()
+      fetch('/api/social/posts?projectId=' + selectedProject, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        signal: requestController.signal,
+      })
+        .then(async response => {
+          const data = await response.json()
+          if (!response.ok) throw new Error(data.error || 'Publications indisponibles')
+          return data
+        })
+        .then(data => {
+          if (!disposed && !requestController?.signal.aborted) setPosts(Array.isArray(data.posts) ? data.posts : [])
+        })
+        .catch(error => {
+          if (!disposed && error?.name !== 'AbortError') {
+            setError(error instanceof Error ? error.message : 'Chargement des publications impossible.')
+          }
+        })
+    }
+
+    const startPolling = () => {
+      if (intervalId !== null) window.clearInterval(intervalId)
+      loadPosts()
+      intervalId = window.setInterval(loadPosts, 15000)
+    }
+    const stopPolling = () => {
+      if (intervalId !== null) window.clearInterval(intervalId)
+      intervalId = null
+      requestController?.abort()
+    }
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') startPolling()
+      else stopPolling()
+    }
+
+    startPolling()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => {
+      disposed = true
+      stopPolling()
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [selectedProject, activeTab])
 
   useEffect(() => {
     const conn = selectedDetail?.kind === 'connection' ? selectedDetail.item : null
