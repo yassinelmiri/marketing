@@ -236,20 +236,44 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
 
   const calendarPostDate = (post: SocialPost) => post.status === 'published' ? (post.published_at || post.scheduled_at) : (post.scheduled_at || post.published_at)
 
+  const filteredMetaCalendarPosts = useMemo(() => metaPublishedPosts.filter(post => {
+    const q = postSearch.trim().toLocaleLowerCase('fr')
+    const matchQ = !q || [post.caption, post.account_name, post.platform].some(value => String(value ?? '').toLocaleLowerCase('fr').includes(q))
+    const matchPlatform = postListPlatformFilter === 'all' || post.platform === postListPlatformFilter
+    const matchStatus = postStatusFilter === 'all' || postStatusFilter === 'published'
+    return matchQ && matchPlatform && matchStatus && Boolean(post.published_at)
+  }), [metaPublishedPosts, postSearch, postListPlatformFilter, postStatusFilter])
+
   const calendarPostsByDay = useMemo(() => {
-    const grouped = new Map<string, SocialPost[]>()
+    type CalendarEntry = {
+      id: string
+      platform: string
+      caption: string
+      account_name?: string | null
+      date: string
+      source: 'app' | 'meta'
+      status?: string
+      permalink?: string | null
+    }
+    const grouped = new Map<string, CalendarEntry[]>()
+    const add = (entry: CalendarEntry) => {
+      const date = new Date(entry.date)
+      if (!Number.isFinite(date.getTime())) return
+      const key = socialCalendarDateKey(date)
+      grouped.set(key, [...(grouped.get(key) ?? []), entry])
+    }
     for (const post of filteredPosts) {
       const value = calendarPostDate(post)
-      if (!value) continue
-      const date = new Date(value)
-      if (!Number.isFinite(date.getTime())) continue
-      const key = socialCalendarDateKey(date)
-      grouped.set(key, [...(grouped.get(key) ?? []), post])
+      if (value) add({ id: 'app-' + post.id, platform: post.platform, caption: post.caption, account_name: post.account_name, date: value, source: 'app', status: post.status })
     }
+    for (const post of filteredMetaCalendarPosts) {
+      if (post.published_at) add({ id: 'meta-' + post.id, platform: post.platform, caption: post.caption, account_name: post.account_name, date: post.published_at, source: 'meta', status: 'published', permalink: post.permalink })
+    }
+    for (const entries of grouped.values()) entries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
     return grouped
-  }, [filteredPosts])
+  }, [filteredPosts, filteredMetaCalendarPosts])
 
-  const calendarPosts = filteredPosts.filter(p => calendarPostDate(p))
+  const calendarPosts = filteredPosts.filter(p => calendarPostDate(p)).length + filteredMetaCalendarPosts.length
 
   const postStats = useMemo(() => {
     const total = posts.length
@@ -1531,9 +1555,15 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                       {dayPosts.length > 0 && <span style={{ fontSize: 10, color: 'var(--sm-text-dim)' }}>{dayPosts.length} post(s)</span>}
                     </div>
                     <div style={{ display: 'grid', gap: 5 }}>
-                      {dayPosts.slice(0, limit).map(post => (
+                      {dayPosts.slice(0, limit).map(post => post.source === 'meta' ? (
+                        <a key={post.id} href={post.permalink || '#'} target="_blank" rel="noreferrer" title={post.caption} className="sm-calendar-post sm-calendar-post--published sm-calendar-post--meta">
+                          <strong>{platformMeta[post.platform]?.label || post.platform} · Meta</strong>
+                          <span>{post.account_name || post.caption || 'Publication publiée'}</span>
+                        </a>
+                      ) : (
                         <button type="button" key={post.id} title={post.caption} onClick={() => {
-                          if (['draft', 'scheduled', 'failed'].includes(post.status)) startEditingSocialPost(post)
+                          const appPost = filteredPosts.find(item => 'app-' + item.id === post.id)
+                          if (appPost && ['draft', 'scheduled', 'failed'].includes(appPost.status)) startEditingSocialPost(appPost)
                           else setNotice('Cette publication est déjà envoyée sur la plateforme. Son édition ou sa suppression distante n’est pas disponible depuis ce calendrier.')
                         }} className={'sm-calendar-post' + (post.status === 'published' ? ' sm-calendar-post--published' : post.status === 'failed' ? ' sm-calendar-post--failed' : '')}>
                           <strong>{platformMeta[post.platform]?.label || post.platform}</strong>
