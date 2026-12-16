@@ -66,11 +66,15 @@ export async function GET(request: NextRequest) {
     `SELECT id, provider_account_id, account_name, encrypted_access_token, metadata
        FROM social_connections
       WHERE ($1::boolean OR connected_by=$2) AND platform='facebook' AND status='connected'
-      ORDER BY account_name`,
+      ORDER BY provider_account_id, updated_at DESC NULLS LAST, id DESC`,
     [admin, user.id],
   )
 
-  const pageResults = await mapWithConcurrency(result.rows, 3, async (page) => {
+  const uniquePageConnections = Array.from(
+    new Map((result.rows as Array<{ provider_account_id: string; [key: string]: unknown }>)
+      .map(page => [String(page.provider_account_id), page])).values(),
+  )
+  const pageResults = await mapWithConcurrency(uniquePageConnections, 3, async (page) => {
     const metrics: Record<string, number | null> = {
       impressions: null, reach: null, engagements: null, clicks: null,
     }
@@ -145,7 +149,11 @@ export async function GET(request: NextRequest) {
       errors: pageErrors,
     }
   })
-  const pages = pageResults
+  const pages = Array.from(pageResults.reduce((map, page) => {
+    const current = map.get(page.pageId)
+    if (!current || page.availableMetrics > current.availableMetrics) map.set(page.pageId, page)
+    return map
+  }, new Map<string, typeof pageResults[number]>()).values())
   const errors = pages.filter(page => page.errors.length > 0).map(page => `${page.pageName}: ${page.errors.join(' / ')}`)
 
   const totals = pages.reduce((acc, page) => {
