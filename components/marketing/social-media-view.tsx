@@ -1532,7 +1532,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                   {postActionType !== 'none' && <label className="sm-field">
                     <span>{postActionType === 'whatsapp' ? 'Numéro WhatsApp avec indicatif pays' : postActionType === 'messenger' ? 'Identifiant de Page ou lien Messenger' : postActionType === 'link' ? 'Adresse HTTPS' : 'Numéro de téléphone avec indicatif pays'}</span>
                     <input value={postActionValue} onChange={e => setPostActionValue(e.target.value)} placeholder={postActionType === 'whatsapp' ? '212612345678' : postActionType === 'messenger' ? 'nomdelapage' : postActionType === 'link' ? 'https://votre-site.com' : '+212612345678'} />
-                    <small>Le lien sera ajouté automatiquement à la fin du texte de la publication.</small>
+                    <small>Le lien sera ajouté automatiquement à la fin du texte de la publication. Sur Instagram, les liens dans la légende ne sont pas cliquables ; les visiteurs devront les copier.</small>
                   </label>}
                   <label className="sm-field">
                     <span>Ajouter des images ou vidéos / Reels</span>
