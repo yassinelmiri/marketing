@@ -20,7 +20,7 @@ type MetaPost = {
   thumbnail_url?: string
   media_type?: string
   is_published?: boolean
-  attachments?: { data?: Array<{ media?: { image?: { src?: string }; source?: string }; type?: string; url?: string }> }
+  attachments?: { data?: Array<{ media?: { image?: { src?: string }; source?: string }; type?: string; url?: string; subattachments?: { data?: Array<{ media?: { image?: { src?: string }; source?: string }; type?: string; url?: string }> } }> }
 }
 
 
@@ -56,6 +56,7 @@ export async function GET() {
       media_url: string | null
       media_type: string | null
       thumbnail_url: string | null
+      media_items: Array<{ url: string; thumbnail_url: string | null; media_type: string | null }>
     }> = []
     const errors: Array<{ connectionId: number; platform: string; accountName: string; error: string }> = []
 
@@ -69,11 +70,32 @@ export async function GET() {
       try {
         const token = decryptMetaToken(connection.encrypted_access_token)
         const path = connection.platform === 'facebook'
-          ? `${connection.provider_account_id}/feed?fields=id,message,created_time,permalink_url,full_picture,is_published,attachments{media,type,url}&limit=50`
+          ? `${connection.provider_account_id}/feed?fields=id,message,created_time,permalink_url,full_picture,is_published,attachments{media,type,url,subattachments{media,type,url}}&limit=50`
           : `${connection.provider_account_id}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=25`
         const response = await metaGraphGetAll<MetaPost>(path, token)
         for (const item of response.data) {
           if (!item.id || (connection.platform === 'facebook' && item.is_published === false)) continue
+          const attachmentItems = (item.attachments?.data ?? []).flatMap(attachment => [
+            attachment,
+            ...(attachment.subattachments?.data ?? []),
+          ])
+          const mediaItems = attachmentItems
+            .map(attachment => {
+              const url = attachment.media?.source ?? attachment.media?.image?.src
+              if (!url) return null
+              return {
+                url,
+                thumbnail_url: attachment.media?.image?.src ?? url,
+                media_type: attachment.type ?? null,
+              }
+            })
+            .filter((media): media is { url: string; thumbnail_url: string; media_type: string | null } => Boolean(media))
+          const primaryMediaUrl = item.media_url ?? item.full_picture ?? mediaItems[0]?.url ?? null
+          const normalizedMediaItems = mediaItems.length > 0
+            ? mediaItems
+            : primaryMediaUrl
+              ? [{ url: primaryMediaUrl, thumbnail_url: item.thumbnail_url ?? item.full_picture ?? primaryMediaUrl, media_type: item.media_type ?? null }]
+              : []
           posts.push({
             id: `meta:${connection.platform}:${item.id}`,
             connection_id: connection.id,
@@ -82,9 +104,10 @@ export async function GET() {
             caption: item.message ?? item.caption ?? '',
             published_at: item.created_time ?? item.timestamp ?? null,
             permalink: item.permalink_url ?? item.permalink ?? null,
-            media_url: item.media_url ?? item.full_picture ?? item.attachments?.data?.[0]?.media?.source ?? item.attachments?.data?.[0]?.media?.image?.src ?? null,
+            media_url: primaryMediaUrl,
             media_type: item.media_type ?? (item.full_picture ? 'IMAGE' : null),
-            thumbnail_url: item.thumbnail_url ?? item.full_picture ?? item.media_url ?? item.attachments?.data?.[0]?.media?.image?.src ?? null,
+            thumbnail_url: item.thumbnail_url ?? item.full_picture ?? item.media_url ?? mediaItems[0]?.thumbnail_url ?? null,
+            media_items: normalizedMediaItems,
           })
         }
       } catch (error) {
