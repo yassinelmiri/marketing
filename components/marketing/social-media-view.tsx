@@ -107,6 +107,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [metaPostsErrors, setMetaPostsErrors] = useState<Array<{ connectionId: number; platform: string; accountName: string; error: string }>>([])
   const [metaPostsLoading, setMetaPostsLoading] = useState(false)
   const [metaPostsSyncedAt, setMetaPostsSyncedAt] = useState('')
+  const [metaPostSearch, setMetaPostSearch] = useState('')
   const [postSearch, setPostSearch] = useState('')
   const [postStatusFilter, setPostStatusFilter] = useState('all')
   const [postListPlatformFilter, setPostListPlatformFilter] = useState('all')
@@ -312,6 +313,12 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     const matchDay = !selectedCalendarDay || Boolean(post.published_at && socialCalendarDateKey(new Date(post.published_at)) === selectedCalendarDay)
     return matchPlatform && matchAccount && matchDay
   }), [metaPublishedPosts, calendarPlatformFilter, calendarConnectionFilter, selectedCalendarDay])
+
+  const searchedMetaPublishedPosts = useMemo(() => {
+    const query = metaPostSearch.trim().toLocaleLowerCase('fr')
+    if (!query) return visibleMetaPublishedPosts
+    return visibleMetaPublishedPosts.filter(post => [post.caption, post.account_name, post.platform].some(value => String(value ?? '').toLocaleLowerCase('fr').includes(query)))
+  }, [visibleMetaPublishedPosts, metaPostSearch])
 
   const filteredCalendarAppPosts = useMemo(() => filteredPosts.filter(post => {
     const matchPlatform = calendarPlatformFilter === 'all' || post.platform === calendarPlatformFilter
@@ -1796,6 +1803,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 <p className="sm-muted">Dernières publications récupérées directement depuis les comptes connectés. Elles restent séparées des brouillons et publications programmées dans l’application.</p>
                 {metaPostsSyncedAt && <small className="sm-muted">Dernière synchronisation : {new Date(metaPostsSyncedAt).toLocaleString('fr-FR')}</small>}
                 <small className="sm-muted" style={{ display: 'block', marginTop: 5 }}>Page : {calendarConnectionFilter === 'all' ? 'Toutes' : connections.find(connection => String(connection.id) === calendarConnectionFilter)?.account_name || 'Sélectionnée'} · {selectedCalendarDay ? new Date(selectedCalendarDay + 'T12:00:00').toLocaleDateString('fr-FR') : 'Toutes les dates'}</small>
+                <small className="sm-muted" style={{ display: 'block', marginTop: 4 }}>{searchedMetaPublishedPosts.length} affichée(s) sur {metaPublishedPosts.length} publication(s) importée(s)</small>
               </div>
               <button type="button" className="sm-btn sm-btn--secondary" onClick={() => void syncMetaPublishedPosts(true)} disabled={metaPostsLoading}>
                 <RefreshCw size={14} className={metaPostsLoading ? 'sm-spin' : ''} /> {metaPostsLoading ? 'Synchronisation…' : 'Synchroniser'}
@@ -1804,6 +1812,13 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             {metaPostsErrors.length > 0 && <div className="sm-alert sm-alert--warn" role="status">
               {metaPostsErrors.map((item, index) => <p key={item.connectionId + ':' + index} style={{ margin: '4px 0' }}><strong>{item.accountName}</strong> : {item.error}</p>)}
             </div>}
+            <div className="sm-meta-post-toolbar">
+              <label className="sm-field sm-meta-post-search">
+                <span>Rechercher dans les publications importées</span>
+                <input value={metaPostSearch} onChange={event => setMetaPostSearch(event.target.value)} placeholder="Texte, nom de page ou plateforme…" aria-label="Rechercher dans les publications importées" />
+              </label>
+              {metaPostSearch && <button type="button" className="sm-btn sm-btn--ghost sm-btn--sm" onClick={() => setMetaPostSearch('')}>Effacer la recherche</button>}
+            </div>
             {selectedCalendarDay && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '12px 0' }}>
                 <strong style={{ fontSize: 13 }}>Publications du {new Date(selectedCalendarDay + 'T12:00:00').toLocaleDateString('fr-FR')} · {visibleMetaPublishedPosts.length}</strong>
@@ -1812,10 +1827,10 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             )}
             {metaPostsLoading && metaPublishedPosts.length === 0
               ? <p className="sm-muted">Récupération des publications depuis Meta…</p>
-              : visibleMetaPublishedPosts.length === 0
-                ? <p className="sm-muted">{selectedCalendarDay ? 'Aucune publication Meta pour ce jour et ces filtres.' : 'Aucune publication Meta ne correspond aux filtres sélectionnés.'}</p>
+              : searchedMetaPublishedPosts.length === 0
+                ? <p className="sm-chart-empty">{metaPostSearch.trim() ? 'Aucune publication ne correspond à votre recherche.' : selectedCalendarDay ? 'Aucune publication Meta pour ce jour et ces filtres.' : 'Aucune publication Meta ne correspond aux filtres sélectionnés.'}</p>
                 : <div className="sm-meta-post-grid">
-                    {visibleMetaPublishedPosts.map(post => (
+                    {searchedMetaPublishedPosts.map(post => (
                       <article key={post.id} className="sm-post-item sm-meta-post-card">
                         {(post.thumbnail_url || post.media_url) && (
                           <a href={post.permalink || post.media_url || '#'} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
