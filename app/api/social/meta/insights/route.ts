@@ -103,10 +103,47 @@ export async function GET(request: NextRequest) {
     const token = decryptMetaToken(account.encrypted_access_token)
     const errors: string[] = []
 
-    const currentPromise = metaGraphGet<InsightResponse>(
-      `act_${accountId}/insights?fields=impressions,reach,clicks,spend,ctr,cpc&date_preset=${datePreset}&level=account`,
-      token,
-    )
+    const currentPromise = (async (): Promise<InsightResponse> => {
+      let accountResponse: InsightResponse | null = null
+      let accountError: unknown = null
+      try {
+        accountResponse = await metaGraphGet<InsightResponse>(
+          `act_${accountId}/insights?fields=impressions,reach,clicks,spend,ctr,cpc&date_preset=${datePreset}&level=account`,
+          token,
+        )
+      } catch (error) {
+        accountError = error
+      }
+
+      // Some ad accounts return no account-level row while campaign-level insights are available.
+      // Retry at campaign level so clicks and spend are not hidden when Meta omits the account aggregate.
+      try {
+        const campaignResponse = await metaGraphGet<InsightResponse>(
+          `act_${accountId}/insights?fields=impressions,reach,clicks,spend&date_preset=${datePreset}&level=campaign&limit=500`,
+          token,
+        )
+        const campaignRows = campaignResponse.data ?? []
+        if (campaignRows.length) {
+          const sum = (key: 'impressions' | 'reach' | 'clicks' | 'spend') =>
+            campaignRows.reduce((total, row) => total + metricValue(row[key]), 0)
+          const currentItem = accountResponse?.data?.[0]
+          return {
+            data: [{
+              ...currentItem,
+              impressions: currentItem?.impressions ?? String(sum('impressions')),
+              reach: currentItem?.reach ?? String(sum('reach')),
+              clicks: currentItem?.clicks ?? String(sum('clicks')),
+              spend: currentItem?.spend ?? String(sum('spend')),
+              ctr: currentItem?.ctr ?? (sum('impressions') ? String(Number((sum('clicks') / sum('impressions') * 100).toFixed(2))) : '0'),
+              cpc: currentItem?.cpc ?? (sum('clicks') ? String(Number((sum('spend') / sum('clicks')).toFixed(2))) : '0'),
+            }],
+          }
+        }
+      } catch (fallbackError) {
+        if (!accountResponse) throw accountError ?? fallbackError
+      }
+      return accountResponse ?? { data: [] }
+    })()
     const previousPromise = metaGraphGet<InsightResponse>(
       `act_${accountId}/insights?fields=impressions,reach,clicks,spend&time_range=${encodeURIComponent(previousRange)}&level=account`,
       token,
