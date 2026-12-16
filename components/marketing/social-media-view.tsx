@@ -457,11 +457,12 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     const loadPosts = () => {
       if (document.visibilityState === 'hidden' || disposed) return
       requestController?.abort()
-      requestController = new AbortController()
+      const controller = new AbortController()
+      requestController = controller
       fetch('/api/social/posts?projectId=' + selectedProject, {
         cache: 'no-store',
         credentials: 'same-origin',
-        signal: requestController.signal,
+        signal: controller.signal,
       })
         .then(async response => {
           const data = await response.json()
@@ -469,7 +470,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
           return data
         })
         .then(data => {
-          if (!disposed && !requestController?.signal.aborted) setPosts(Array.isArray(data.posts) ? data.posts : [])
+          if (!disposed && !controller.signal.aborted) setPosts(Array.isArray(data.posts) ? data.posts : [])
         })
         .catch(error => {
           if (!disposed && error?.name !== 'AbortError') {
@@ -505,33 +506,53 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   useEffect(() => {
     const conn = selectedDetail?.kind === 'connection' ? selectedDetail.item : null
     if (!conn || !['facebook', 'instagram'].includes(conn.platform)) { setPageInsights(null); setPageInsightsError(''); setPageInsightsLoading(false); return }
-    let active = true
+    const controller = new AbortController()
     const endpoint = conn.platform === 'instagram' ? '/api/social/meta/instagram-insights' : '/api/social/meta/page-insights'
     const cacheKey = `social-account-performance:${userId}:${conn.id}:${period}`
     const cached = readSessionCache<PageInsights>(cacheKey)
     if (cached && performanceRefreshKey === 0) setPageInsights(cached)
     else setPageInsights(null)
     setPageInsightsError(''); setPageInsightsLoading(!cached || performanceRefreshKey > 0)
-    fetch(endpoint + '?connectionId=' + conn.id + '&range=' + period + '&refresh=' + performanceRefreshKey, { cache: 'no-store', credentials: 'same-origin' })
+    fetch(endpoint + '?connectionId=' + conn.id + '&range=' + period + '&refresh=' + performanceRefreshKey, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: controller.signal,
+    })
       .then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Statistiques indisponibles.'); return d })
-      .then(d => { if (active) { setPageInsights(d); writeSessionCache(cacheKey, d as PageInsights, 90_000); setPageInsightsError(Array.isArray(d.errors) ? d.errors.join(' · ') : '') } })
-      .catch(e => { if (active) setPageInsightsError(cached ? 'Affichage des dernières données enregistrées dans cet onglet. ' + (e instanceof Error ? e.message : '') : (e instanceof Error ? e.message : 'Impossible de charger les statistiques.')) })
-      .finally(() => { if (active) setPageInsightsLoading(false) })
-    return () => { active = false }
+      .then(d => {
+        if (controller.signal.aborted) return
+        setPageInsights(d)
+        writeSessionCache(cacheKey, d as PageInsights, 90_000)
+        setPageInsightsError(Array.isArray(d.errors) ? d.errors.join(' · ') : '')
+      })
+      .catch(e => {
+        if (controller.signal.aborted) return
+        setPageInsightsError(cached ? 'Affichage des dernières données enregistrées dans cet onglet. ' + (e instanceof Error ? e.message : '') : (e instanceof Error ? e.message : 'Impossible de charger les statistiques.'))
+      })
+      .finally(() => { if (!controller.signal.aborted) setPageInsightsLoading(false) })
+    return () => controller.abort()
   }, [selectedDetail, period, performanceRefreshKey, userId])
 
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
     const cacheKey = `social-unified-performance:${userId}:${period}:${analyticsConnectionId}`
     const cached = readSessionCache<NonNullable<typeof unifiedAnalytics>>(cacheKey)
     if (cached && performanceRefreshKey === 0) setUnifiedAnalytics(cached)
     setAnalyticsLoading(!cached || performanceRefreshKey > 0)
-    fetch('/api/social/analytics?range=' + period + (analyticsConnectionId !== 'all' ? '&connectionId=' + encodeURIComponent(analyticsConnectionId) : ''), { cache: 'no-store', credentials: 'same-origin' })
+    fetch('/api/social/analytics?range=' + period + (analyticsConnectionId !== 'all' ? '&connectionId=' + encodeURIComponent(analyticsConnectionId) : ''), {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: controller.signal,
+    })
       .then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Analyses unifiées indisponibles.'); return d })
-      .then(d => { if (active) { setUnifiedAnalytics(d); writeSessionCache(cacheKey, d as NonNullable<typeof unifiedAnalytics>, 90_000) } })
-      .catch(() => { if (active && !cached) setUnifiedAnalytics(null) })
-      .finally(() => { if (active) setAnalyticsLoading(false) })
-    return () => { active = false }
+      .then(d => {
+        if (controller.signal.aborted) return
+        setUnifiedAnalytics(d)
+        writeSessionCache(cacheKey, d as NonNullable<typeof unifiedAnalytics>, 90_000)
+      })
+      .catch(() => { if (!controller.signal.aborted && !cached) setUnifiedAnalytics(null) })
+      .finally(() => { if (!controller.signal.aborted) setAnalyticsLoading(false) })
+    return () => controller.abort()
   }, [period, performanceRefreshKey, projectConnections.length, analyticsConnectionId, userId])
 
   function downloadReport() {
