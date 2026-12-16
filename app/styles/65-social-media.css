@@ -1898,3 +1898,31 @@
     font-size: 12px;
   }
 }
+
+
+/* ---------- Recherche des publications importées ---------- */
+.sm-meta-post-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 14px 0 16px;
+}
+.sm-meta-post-search {
+  flex: 1 1 280px;
+  max-width: 520px;
+}
+.sm-meta-post-search input {
+  min-height: 40px;
+}
+@media (max-width: 560px) {
+  .sm-meta-post-toolbar,
+  .sm-meta-post-search {
+    width: 100%;
+    max-width: none;
+  }
+  .sm-meta-post-toolbar > button {
+    width: 100%;
+  }
+}
