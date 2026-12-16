@@ -54,7 +54,7 @@ function MediaFilePreview({ file }: { file: File }) {
   if (!previewUrl) return null
   return file.type.startsWith('video/')
     ? <video src={previewUrl} controls muted playsInline style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 10, background: '#000' }} />
-    : <img src={previewUrl} alt={file.name} style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 10, background: 'rgba(148,163,184,.12)' }} />
+    : <img src={previewUrl} alt={file.name} style={{ display: 'block', width: '100%', height: 'auto', maxHeight: 520, objectFit: 'contain', objectPosition: 'center', borderRadius: 10, background: 'rgba(148,163,184,.12)' }} />
 }
 
 function socialCalendarDateKey(date: Date) {
@@ -74,6 +74,8 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [selectedProject, setSelectedProject] = useState<number | null>(null)
   const [insights, setInsights] = useState<Insights | null>(null)
   const [insightsError, setInsightsError] = useState('')
+  const [topPublishedPages, setTopPublishedPages] = useState<Array<{ connectionId: number; pageName: string; engagements: number | null; engagementRate: number | null; reach: number | null }>>([])
+  const [topPublishedPagesLoading, setTopPublishedPagesLoading] = useState(false)
   const [performanceRefreshKey, setPerformanceRefreshKey] = useState(0)
   const [period, setPeriod] = useState<'last_7d' | 'last_30d' | 'last_90d'>('last_30d')
   const [adCampaigns, setAdCampaigns] = useState<AdCampaign[]>([])
@@ -136,6 +138,30 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   }, [])
 
   useEffect(() => { void refresh() }, [refresh])
+
+  useEffect(() => {
+    if (activeTab !== 'dashboard') return
+    let active = true
+    setTopPublishedPagesLoading(true)
+    fetch(`/api/social/meta/pages-performance?range=${period}`, { cache: 'no-store', credentials: 'same-origin' })
+      .then(async response => {
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Classement des Pages indisponible.')
+        return data
+      })
+      .then(data => {
+        if (!active) return
+        const pages = Array.isArray(data.pages) ? data.pages : []
+        setTopPublishedPages(pages
+          .filter((page: { engagements?: number | null; engagementRate?: number | null }) => page.engagements !== null || page.engagementRate !== null)
+          .sort((a: { engagements: number | null; engagementRate: number | null }, b: { engagements: number | null; engagementRate: number | null }) =>
+            (b.engagements ?? -1) - (a.engagements ?? -1) || (b.engagementRate ?? -1) - (a.engagementRate ?? -1))
+          .slice(0, 3))
+      })
+      .catch(() => { if (active) setTopPublishedPages([]) })
+      .finally(() => { if (active) setTopPublishedPagesLoading(false) })
+    return () => { active = false }
+  }, [activeTab, period, connections.length])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -675,7 +701,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                       {conn.status === 'connected' ? 'Connecté' : 'Déconnecté'}
                     </span>
                   </button>
-                  {['instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && (isAdmin || conn.connected_by === userId) && (
+                  {conn.platform === 'meta_ads' && conn.status === 'connected' && (isAdmin || conn.connected_by === userId) && (
                     <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => void disconnectMetaConnection(conn)} disabled={disconnectingId === conn.id} style={{ flexShrink: 0 }}>
                       {disconnectingId === conn.id ? <RefreshCw size={13} className="sm-spin" /> : <X size={13} />}
                       {disconnectingId === conn.id ? 'Déconnexion…' : 'Déconnecter'}
@@ -792,6 +818,19 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             {postsDonut.length
               ? <Donut data={postsDonut} centerLabel="Publications" />
               : <p className="sm-muted">Aucune publication pour le moment.</p>}
+            <div className="sm-top-pages">
+              <div className="sm-top-pages__heading">
+                <strong>Top 3 des Pages</strong>
+                <span>Classement par interactions · {period === 'last_7d' ? '7 jours' : period === 'last_90d' ? '90 jours' : '30 jours'}</span>
+              </div>
+              {topPublishedPagesLoading ? <p className="sm-muted">Chargement du classement…</p> : topPublishedPages.length ? topPublishedPages.map((page, index) => (
+                <div className={'sm-top-page sm-top-page--' + (index + 1)} key={page.connectionId}>
+                  <span className="sm-top-page__rank">{index + 1}</span>
+                  <span className="sm-top-page__info"><strong>{page.pageName}</strong><small>{fmt(page.engagements ?? 0)} interactions · {page.engagementRate === null ? 'Taux N/D' : fmt(page.engagementRate) + '% engagement'}</small></span>
+                  <span className="sm-top-page__reach">{page.reach === null ? '—' : fmt(page.reach)}</span>
+                </div>
+              )) : <p className="sm-muted">Aucune donnée d’interaction disponible pour classer les Pages.</p>}
+            </div>
           </div>
 
           {/* Ads — donut */}
@@ -1500,7 +1539,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                             <div key={url + index}>
                               {/\.(mp4|mov|webm)(\?|$)/i.test(url)
                                 ? <video src={url} controls muted playsInline style={{ display: 'block', width: '100%', height: 145, objectFit: 'cover' }} />
-                                : <img src={url} alt="Aperçu du média" loading="lazy" style={{ display: 'block', width: '100%', height: 145, objectFit: 'cover' }} />}
+                                : <img src={url} alt="Aperçu du média" loading="lazy" style={{ display: 'block', width: '100%', height: 'auto', maxHeight: 520, objectFit: 'contain', objectPosition: 'center' }} />}
                             </div>
                           ))}
                         </div>
