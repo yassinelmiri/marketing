@@ -31,7 +31,7 @@ const LinkedinBrandIcon = ({ size = 18, color = '#0a66c2' }: BrandIconProps) => 
 )
 type Project = { id: number; name: string; description: string; color: string; is_active: boolean; connection_count: number }
 type Connection = { id: number; project_id: number; platform: string; provider_account_id: string; account_name: string; account_url: string; status: string; connected_by?: number | null; shared_by_count?: number; connected_by_user_ids?: number[]; token_expires_at: string | null; last_checked_at: string | null; metadata: Record<string, unknown> }
-type PageInsights = { page?: { id: string; name: string }; platform?: 'facebook' | 'instagram'; range?: string; since?: string; until?: string; metrics: { impressions: number | null; reach: number | null; engagements: number | null; clicks: number | null }; daily?: Array<{ date: string; impressions: number; reach: number; engagements: number; clicks: number }>; syncedAt?: string; errors?: string[] }
+type PageInsights = { page?: { id: string; name: string }; platform?: 'facebook' | 'instagram'; range?: string; since?: string; until?: string; metrics: { impressions: number | null; reach: number | null; engagements: number | null; clicks: number | null }; daily?: Array<{ date: string; impressions: number; reach: number; engagements: number; clicks: number }>; clicksDiagnostics?: { postsFound: number; postsQueried: number; metricsFound: number; metricsMissing: number; clicksTotal: number | null }; syncedAt?: string; errors?: string[] }
 type Insights = { totals: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }; comparison?: { previousRange: { since: string; until: string }; totals: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }; accounts: Array<{ accountId: string; accountName: string; impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }>; successfulAccounts: number; failedAccounts: number }; accounts?: Array<{ accountId: string; accountName: string; impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }>; daily?: Array<{ date: string; impressions: number; clicks: number; spend: number }>; errors: string[]; range: string; connectedAccounts: number; successfulAccounts?: number; failedAccounts?: number; noDataAccounts?: number; noDataAccountNames?: string[]; accountsAttempted?: number; syncedAt?: string; currency?: string | null }
 type AdCampaign = { id: string; name: string; objective: string; status: string; connectionId: number; accountName: string; currency?: string | null; daily_budget?: string; lifetime_budget?: string; start_time?: string; stop_time?: string; performance?: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number; cpm?: number; results?: number; costPerResult?: number | null } | null }
 type SocialPost = { id: number; connection_id?: number | null; platform: string; caption: string; status: string; scheduled_at: string | null; published_at: string | null; account_name?: string | null; media_urls?: string[] | null; error_message?: string | null; created_at: string }
@@ -1970,6 +1970,13 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                                 <span><i style={{ background: 'var(--sm-orange-500)' }} />Vues</span>
                                 <span><i style={{ background: 'var(--sm-blue)' }} />Interactions</span>
                               </div>
+                            </div>
+                          )}
+
+                          {selectedDetail.item.platform === 'facebook' && pageInsights.clicksDiagnostics && (
+                            <div className="sm-muted" style={{ marginTop: 8, fontSize: 11 }}>
+                              Vérification des clics Meta : {pageInsights.clicksDiagnostics.postsFound} publication(s) trouvée(s), {pageInsights.clicksDiagnostics.metricsFound} métrique(s) reçue(s), {pageInsights.clicksDiagnostics.metricsMissing} sans métrique.
+                              {pageInsights.clicksDiagnostics.postsFound === 0 ? ' Aucun post Facebook trouvé sur la période sélectionnée.' : pageInsights.clicksDiagnostics.metricsFound === 0 ? ' Meta ne fournit pas les données de clics pour ces publications.' : ' Les clics affichés correspondent aux valeurs retournées par Meta.'}
                             </div>
                           )}
 
