@@ -83,7 +83,7 @@ export function hashOAuthState(state: string) {
 
 export async function metaGraphGet<T = Record<string, unknown>>(path: string, accessToken: string): Promise<T> {
   const version = await metaGraphVersion()
-  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\\//, '')}`)
+  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\/+/, '')}`)
   url.searchParams.set('access_token', accessToken)
   const response = await fetch(url, { cache: 'no-store' })
   const data = await response.json().catch(() => ({}))
@@ -96,7 +96,7 @@ export async function metaGraphGet<T = Record<string, unknown>>(path: string, ac
 
 export async function metaGraphPost<T = Record<string, unknown>>(path: string, accessToken: string, fields: Record<string, string>): Promise<T> {
   const version = await metaGraphVersion()
-  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\\//, '')}`)
+  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\/+/, '')}`)
   const body = new URLSearchParams({ ...fields, access_token: accessToken })
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, cache: 'no-store' })
   const data = await response.json().catch(() => ({}))
