@@ -1608,9 +1608,9 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
               ? <p className="sm-muted">Récupération des publications depuis Meta…</p>
               : metaPublishedPosts.length === 0
                 ? <p className="sm-muted">Aucune publication Meta importée. Cliquez sur « Synchroniser » pour charger les dernières publications des comptes connectés.</p>
-                : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(230px,1fr))', gap: 12 }}>
+                : <div className="sm-meta-post-grid">
                     {metaPublishedPosts.map(post => (
-                      <article key={post.id} className="sm-post-item" style={{ display: 'grid', gap: 9, minWidth: 0 }}>
+                      <article key={post.id} className="sm-post-item sm-meta-post-card">
                         {(post.thumbnail_url || post.media_url) && (
                           <a href={post.permalink || post.media_url || '#'} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
                             {post.media_type?.toUpperCase().includes('VIDEO')
