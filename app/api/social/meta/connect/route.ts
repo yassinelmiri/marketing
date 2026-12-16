@@ -25,11 +25,16 @@ export async function GET(request: NextRequest) {
 
   const state = randomBytes(32).toString('base64url')
   await db.query('DELETE FROM social_oauth_states WHERE expires_at < now() OR consumed_at IS NOT NULL')
-  await db.query(
-    `INSERT INTO social_oauth_states(state_hash,project_id,user_id,meta_app_config_user_id,expires_at)
-     VALUES($1,NULL,$2,$2,now()+interval '10 minutes')`,
+  const stateInsert = await db.query(
+    `INSERT INTO social_oauth_states
+       (state_hash,project_id,user_id,meta_app_config_user_id,meta_app_config_updated_at,expires_at)
+     SELECT $1,NULL,$2,user_id,updated_at,now()+interval '10 minutes'
+       FROM public.social_meta_member_settings WHERE user_id=$2`,
     [hashOAuthState(state), user.id],
   )
+  if (!stateInsert.rowCount) {
+    return NextResponse.json({ error: 'Votre configuration Meta personnelle est introuvable. Enregistrez-la puis réessayez.' }, { status: 409 })
+  }
 
   const url = new URL(`https://www.facebook.com/${config.graphApiVersion}/dialog/oauth`)
   url.searchParams.set('client_id', config.appId)
