@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 import { sameOriginError } from '@/lib/api/request-security'
-import { decryptMetaToken, metaGraphGet, metaGraphPost } from '@/lib/social/meta'
+import { decryptMetaToken, metaGraphGet, metaGraphGetAll, metaGraphPost } from '@/lib/social/meta'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
       const path = level === 'adsets'
         ? campaignId + '/adsets?fields=id,name,status,daily_budget,lifetime_budget,start_time,end_time,optimization_goal,billing_event&limit=100'
         : adSetId + '/ads?fields=id,name,status,creative{id,name,thumbnail_url,object_story_spec}&limit=100'
-      const result = await metaGraphGet<MetaResponse>(path, token)
+      const result = await metaGraphGetAll<MetaRow>(path, token)
       return NextResponse.json({ [level]: result.data ?? [], source: 'meta_marketing_api', syncedAt: new Date().toISOString() }, { headers: { 'Cache-Control': 'private, no-store' } })
     } catch (error) {
       return NextResponse.json({ error: error instanceof Error ? error.message : 'Détails Meta indisponibles.' }, { status: 502 })
@@ -86,13 +86,13 @@ export async function GET(request: NextRequest) {
     try {
       const accountId = String(account.provider_account_id).replace(/^act_/, '')
       const token = decryptMetaToken(account.encrypted_access_token)
-      const data = await metaGraphGet<MetaResponse>(`act_${accountId}/campaigns?fields=id,name,objective,status,daily_budget,lifetime_budget,start_time,stop_time&limit=100`, token)
-      const report = await metaGraphGet<MetaResponse>(
+      const data = await metaGraphGetAll<MetaRow>(`act_${accountId}/campaigns?fields=id,name,objective,status,daily_budget,lifetime_budget,start_time,stop_time&limit=100`, token)
+      const report = await metaGraphGetAll<MetaRow>(
         `act_${accountId}/insights?fields=campaign_id,impressions,reach,clicks,spend,ctr,cpc,actions&level=campaign&date_preset=${datePreset}&limit=500`,
         token,
       ).catch(error => {
         errors.push(`${account.account_name}: statistiques des campagnes indisponibles — ${error instanceof Error ? error.message : 'Erreur API'}`)
-        return { data: [] } as MetaResponse
+        return { data: [] }
       })
       const metricsByCampaign = new Map<string, ReturnType<typeof performance>>()
       for (const row of report.data ?? []) {
