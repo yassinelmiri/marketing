@@ -53,7 +53,7 @@ export async function getMetaOAuthConfig(userId: number | string): Promise<MetaO
   // Auth helpers may expose PostgreSQL IDs as strings. Normalize strictly before querying.
   const normalizedUserId = typeof userId === 'number'
     ? userId
-    : typeof userId === 'string' && /^\\d+$/.test(userId)
+    : typeof userId === 'string' && /^\d+$/.test(userId)
       ? Number(userId)
       : Number.NaN
   if (!Number.isSafeInteger(normalizedUserId) || normalizedUserId <= 0) {
