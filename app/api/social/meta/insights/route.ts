@@ -136,7 +136,7 @@ export async function GET(request: NextRequest) {
               ...currentItem,
               impressions: currentItem?.impressions ?? String(sum('impressions')),
               reach: currentItem?.reach ?? String(sum('reach')),
-              clicks: currentItem?.clicks ?? String(sum('clicks')),
+              clicks: accountHasClicks ? accountItem!.clicks : String(sum('clicks')),
               spend: currentItem?.spend ?? String(sum('spend')),
               ctr: currentItem?.ctr ?? (sum('impressions') ? String(Number((sum('clicks') / sum('impressions') * 100).toFixed(2))) : '0'),
               cpc: currentItem?.cpc ?? (sum('clicks') ? String(Number((sum('spend') / sum('clicks')).toFixed(2))) : '0'),
