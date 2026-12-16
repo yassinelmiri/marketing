@@ -192,7 +192,7 @@ export function FacebookPagePerformance({
       return
     }
 
-    const cacheKey = `social-page-performance:v3:${userId}:${connectionsKey}:${range}`
+    const cacheKey = `social-page-performance:v4:${userId}:${connectionsKey}:${range}`
     let hasCachedData = false
     let cachedNeedsPermissionRefresh = false
     try {
