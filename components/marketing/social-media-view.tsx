@@ -113,6 +113,8 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [postPlatform, setPostPlatform] = useState('facebook')
   const [postConnectionId, setPostConnectionId] = useState<number | null>(null)
   const [postCaption, setPostCaption] = useState('')
+  const [postActionType, setPostActionType] = useState<'none' | 'whatsapp' | 'messenger' | 'link' | 'call'>('none')
+  const [postActionValue, setPostActionValue] = useState('')
   const [postMediaUrls, setPostMediaUrls] = useState('')
   const [postMediaFiles, setPostMediaFiles] = useState<File[]>([])
   const [postScheduledAt, setPostScheduledAt] = useState('')
@@ -542,6 +544,35 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  function buildPostCaption() {
+    const baseCaption = postCaption.trim()
+    if (!baseCaption) throw new Error('Le texte de la publication est obligatoire.')
+    if (postActionType === 'none') return baseCaption
+    const rawValue = postActionValue.trim()
+    if (!rawValue) throw new Error('Saisissez la destination du lien choisi.')
+    let url = ''
+    let label = ''
+    if (postActionType === 'whatsapp') {
+      const phone = rawValue.replace(/\D/g, '')
+      if (phone.length < 8 || phone.length > 15) throw new Error('Saisissez un numéro WhatsApp avec indicatif pays, par exemple 212612345678.')
+      url = 'https://wa.me/' + phone; label = 'WhatsApp'
+    } else if (postActionType === 'messenger') {
+      url = /^https:\/\//i.test(rawValue) ? rawValue : 'https://m.me/' + rawValue.replace(/^@/, '')
+      if (!/^https:\/\/(?:m\.me|www\.facebook\.com)\//i.test(url)) throw new Error('Saisissez un identifiant de Page ou un lien Messenger valide.')
+      label = 'Messenger'
+    } else if (postActionType === 'link') {
+      if (!/^https:\/\//i.test(rawValue)) throw new Error('Le lien externe doit commencer par https://.')
+      url = rawValue; label = 'Lien'
+    } else {
+      const phone = rawValue.replace(/[^+\d]/g, '')
+      if (phone.replace(/\D/g, '').length < 8 || phone.replace(/\D/g, '').length > 15) throw new Error('Saisissez un numéro de téléphone valide avec indicatif pays.')
+      url = 'tel:' + phone; label = 'Appel'
+    }
+    const result = baseCaption + '\n\n↗ ' + label + ' : ' + url
+    if (result.length > 5000) throw new Error('Le texte et le lien dépassent la limite de 5 000 caractères.')
+    return result
+  }
+
   async function saveSocialPost() {
     if (!selectedProject || !postConnectionId || !postCaption.trim()) return
     setPostSaving(true); setError('')
@@ -556,14 +587,15 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
         uploadedUrls = (uploadData.files ?? []).map((f: { url: string }) => f.url)
       }
       const mediaUrls = [...postMediaUrls.split(/\n|,/).map(v => v.trim()).filter(Boolean), ...uploadedUrls]
+      const caption = buildPostCaption()
       const response = await fetch('/api/social/posts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-        body: JSON.stringify({ projectId: selectedProject, connectionId: postConnectionId, platform: postPlatform, caption: postCaption, mediaUrls, scheduledAt: postScheduledAt ? new Date(postScheduledAt).toISOString() : null }),
+        body: JSON.stringify({ projectId: selectedProject, connectionId: postConnectionId, platform: postPlatform, caption, mediaUrls, scheduledAt: postScheduledAt ? new Date(postScheduledAt).toISOString() : null }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Enregistrement impossible.')
       setNotice(data.message || 'Publication enregistrée.')
-      setPostCaption(''); setPostMediaUrls(''); setPostMediaFiles([]); setPostScheduledAt('')
+      setPostCaption(''); setPostActionType('none'); setPostActionValue(''); setPostMediaUrls(''); setPostMediaFiles([]); setPostScheduledAt('')
       const list = await fetch('/api/social/posts?projectId=' + selectedProject, { cache: 'no-store' }).then(r => r.json())
       setPosts(Array.isArray(list.posts) ? list.posts : [])
     } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible.') }
@@ -575,7 +607,14 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     setEditingPostId(post.id)
     setPostPlatform(post.platform)
     setPostConnectionId(post.connection_id ?? null)
-    setPostCaption(post.caption)
+    const actionMatch = post.caption.match(/\n\n↗ (WhatsApp|Messenger|Lien|Appel) : (https?:\/\/\S+|tel:\S+)$/i)
+    setPostCaption(actionMatch ? post.caption.slice(0, actionMatch.index).trimEnd() : post.caption)
+    if (actionMatch) {
+      const kind = actionMatch[1].toLowerCase()
+      setPostActionType(kind === 'lien' ? 'link' : kind === 'appel' ? 'call' : kind as 'whatsapp' | 'messenger')
+      const destination = actionMatch[2]
+      setPostActionValue(kind === 'whatsapp' ? destination.replace('https://wa.me/', '') : kind === 'messenger' ? destination.replace('https://m.me/', '') : kind === 'appel' ? destination.replace(/^tel:/, '') : destination)
+    } else { setPostActionType('none'); setPostActionValue('') }
     setPostMediaUrls((post.media_urls ?? []).join('\n'))
     setPostMediaFiles([])
     setPostScheduledAt(post.scheduled_at ? new Date(new Date(post.scheduled_at).getTime() - new Date(post.scheduled_at).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')
@@ -583,7 +622,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   }
 
   function cancelEditingSocialPost() {
-    setEditingPostId(null); setPostCaption(''); setPostMediaUrls(''); setPostMediaFiles([]); setPostScheduledAt(''); setPostConnectionId(null)
+    setEditingPostId(null); setPostCaption(''); setPostActionType('none'); setPostActionValue(''); setPostMediaUrls(''); setPostMediaFiles([]); setPostScheduledAt(''); setPostConnectionId(null)
   }
 
   async function updateSocialPost() {
@@ -600,9 +639,10 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
         uploadedUrls = (uploadData.files ?? []).map((f: { url: string }) => f.url)
       }
       const mediaUrls = [...postMediaUrls.split(/\n|,/).map(v => v.trim()).filter(Boolean), ...uploadedUrls]
+      const caption = buildPostCaption()
       const response = await fetch('/api/social/posts', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-        body: JSON.stringify({ id: editingPostId, projectId: selectedProject, caption: postCaption, mediaUrls, scheduledAt: postScheduledAt ? new Date(postScheduledAt).toISOString() : null }),
+        body: JSON.stringify({ id: editingPostId, projectId: selectedProject, caption, mediaUrls, scheduledAt: postScheduledAt ? new Date(postScheduledAt).toISOString() : null }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Modification impossible.')
@@ -1484,6 +1524,17 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 </label>
                 <div style={{ gridColumn: '1/-1', display: 'grid', gap: 10 }}>
                   <label className="sm-field">
+                    <span>Ajouter un lien d’action à la publication (facultatif)</span>
+                    <select value={postActionType} onChange={e => { setPostActionType(e.target.value as typeof postActionType); setPostActionValue('') }}>
+                      <option value="none">Aucun lien</option><option value="whatsapp">WhatsApp</option><option value="messenger">Messenger</option><option value="link">Lien externe</option><option value="call">Appel téléphonique</option>
+                    </select>
+                  </label>
+                  {postActionType !== 'none' && <label className="sm-field">
+                    <span>{postActionType === 'whatsapp' ? 'Numéro WhatsApp avec indicatif pays' : postActionType === 'messenger' ? 'Identifiant de Page ou lien Messenger' : postActionType === 'link' ? 'Adresse HTTPS' : 'Numéro de téléphone avec indicatif pays'}</span>
+                    <input value={postActionValue} onChange={e => setPostActionValue(e.target.value)} placeholder={postActionType === 'whatsapp' ? '212612345678' : postActionType === 'messenger' ? 'nomdelapage' : postActionType === 'link' ? 'https://votre-site.com' : '+212612345678'} />
+                    <small>Le lien sera ajouté automatiquement à la fin du texte de la publication.</small>
+                  </label>}
+                  <label className="sm-field">
                     <span>Ajouter des images ou vidéos / Reels</span>
                     <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm" multiple onChange={e => setPostMediaFiles(cur => [...cur, ...Array.from(e.target.files ?? [])].slice(0, 10))} />
                     <small>JPG, PNG, WEBP, GIF, MP4, MOV ou WEBM · 10 fichiers maximum · 100 Mo par fichier.</small>
@@ -1531,7 +1582,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                       <span style={{ fontSize: 10, fontWeight: 700, padding: '5px 8px', borderRadius: 20, background: 'rgba(249,115,22,.12)', color: 'var(--sm-orange-400)' }}>APERÇU</span>
                     </div>
                     <div className="sm-post-preview__body">
-                      <p>{postCaption || 'Le texte de votre publication apparaîtra ici…'}</p>
+                      <p style={{ whiteSpace: 'pre-wrap' }}>{postCaption || 'Le texte de votre publication apparaîtra ici…'}{postActionType !== 'none' && postActionValue.trim() ? '\n\n↗ ' + ({ whatsapp: 'WhatsApp', messenger: 'Messenger', link: 'Lien', call: 'Appel' } as const)[postActionType] + ' : ' + (postActionType === 'whatsapp' ? 'https://wa.me/' + postActionValue.replace(/\D/g, '') : postActionType === 'messenger' ? (/^https:\/\//i.test(postActionValue) ? postActionValue : 'https://m.me/' + postActionValue.replace(/^@/, '')) : postActionType === 'call' ? 'tel:' + postActionValue.replace(/[^+\d]/g, '') : postActionValue)}</p>
                       {(postMediaFiles.length > 0 || postMediaUrls.split(/\n|,/).map(v => v.trim()).filter(Boolean).length > 0) && (
                         <div className="sm-post-preview__media">
                           {postMediaFiles.map((file, index) => (
