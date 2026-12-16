@@ -90,6 +90,7 @@ export async function GET() {
               }
             })
             .filter((media): media is { url: string; thumbnail_url: string; media_type: string | null } => Boolean(media))
+            .filter((media, index, all) => all.findIndex(candidate => candidate.url === media.url) === index)
           const primaryMediaUrl = item.media_url ?? item.full_picture ?? mediaItems[0]?.url ?? null
           const normalizedMediaItems = mediaItems.length > 0
             ? mediaItems
