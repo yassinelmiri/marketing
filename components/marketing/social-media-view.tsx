@@ -63,7 +63,7 @@ function socialCalendarDateKey(date: Date) {
 
 const fmt = (v: number) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number.isFinite(v) ? v : 0)
 
-export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }) {
+export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: boolean }) {
   const [projects, setProjects] = useState<Project[]>([])
   const [connections, setConnections] = useState<Connection[]>([])
   const [loading, setLoading] = useState(true)
@@ -528,20 +528,23 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
   function connectMeta() { window.location.assign('/api/social/meta/connect') }
 
   async function disconnectMetaConnection(connection: Connection) {
-    const activeMetaConnections = projectConnections.filter(item => ['facebook', 'instagram', 'meta_ads'].includes(item.platform) && item.status === 'connected')
-    const confirmed = window.confirm(`Déconnecter Meta Business ? Cela déconnectera les ${activeMetaConnections.length} page(s), compte(s) Instagram et compte(s) publicitaire(s) Meta actuellement visibles dans l’espace. Les jetons seront effacés, mais les publications et historiques resteront conservés.`)
+    const confirmed = window.confirm(`Déconnecter uniquement « ${connection.account_name} » ? Les autres comptes Meta resteront connectés. L’historique et les publications seront conservés.`)
     if (!confirmed) return
     setDisconnectingId(connection.id)
     setError('')
     setNotice('')
     try {
       const response = await fetch('/api/social/connections', {
-        method: 'DELETE', credentials: 'same-origin', cache: 'no-store',
+        method: 'DELETE',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ connectionId: connection.id }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'Déconnexion Meta impossible.')
-      setSelectedDetail(cur => cur?.kind === 'connection' && activeMetaConnections.some(item => item.id === cur.item.id) ? null : cur)
-      setNotice('Meta Business a été déconnecté. Les pages et comptes associés ne sont plus affichés. Vous pouvez maintenant connecter un autre compte Meta Business.')
+      setSelectedDetail(cur => cur?.kind === 'connection' && cur.item.id === connection.id ? null : cur)
+      setNotice(`Le compte « ${connection.account_name} » a été déconnecté. Les autres connexions et l’historique sont conservés.`)
       await refresh()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Déconnexion Meta impossible.')
@@ -585,7 +588,7 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                       {conn.status === 'connected' ? 'Connecté' : 'Déconnecté'}
                     </span>
                   </button>
-                  {['facebook', 'instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && conn.connected_by === userId && (
+                  {['facebook', 'instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && (isAdmin || conn.connected_by === userId) && (
                     <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => void disconnectMetaConnection(conn)} disabled={disconnectingId === conn.id} style={{ flexShrink: 0 }}>
                       {disconnectingId === conn.id ? <RefreshCw size={13} className="sm-spin" /> : <X size={13} />}
                       {disconnectingId === conn.id ? 'Déconnexion…' : 'Déconnecter'}
@@ -789,20 +792,9 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                     <span className="sm-muted" style={{ flexBasis: '100%', textAlign: 'right', fontSize: 11 }}>
                       Pour connecter un autre profil Facebook, déconnectez-vous d’abord de Facebook dans ce navigateur ou utilisez une fenêtre privée. Chaque collaborateur autorise son propre compte.
                     </span>
-                    {activeMetaConnections.length > 0 && (
-                      <button
-                        type="button"
-                        className="sm-btn sm-btn--secondary"
-                        onClick={() => void disconnectMetaConnection(activeMetaConnections[0])}
-                        disabled={disconnectingId !== null}
-                        aria-label="Déconnecter tous les comptes Meta de cet espace"
-                        title="Déconnecter les comptes Meta connectés sans supprimer leur historique"
-                        style={{ borderColor: 'rgba(239,68,68,.42)', color: 'var(--sm-red, #ef4444)' }}
-                      >
-                        {disconnectingId !== null ? <RefreshCw size={15} className="sm-spin" /> : <X size={15} />}
-                        {disconnectingId !== null ? 'Déconnexion…' : 'Déconnecter Meta'}
-                      </button>
-                    )}
+                    <span className="sm-muted" style={{ fontSize: 11 }}>
+                      Déconnexion disponible individuellement sur chaque compte.
+                    </span>
                   </div>
                 </div>
 
@@ -860,9 +852,10 @@ export function SocialMediaView({ userId }: { userId: number; isAdmin: boolean }
                                       <span className="sm-account-card__status" style={{ color: conn.status === 'connected' ? 'var(--sm-green)' : 'var(--sm-amber)' }}>
                                         {conn.status === 'connected' ? 'Connecté' : 'Déconnecté'}
                                       </span>
-                                      {platform === 'meta_ads' && conn.status === 'connected' && (
+                                      {['facebook', 'instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && (
                                         <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => void disconnectMetaConnection(conn)} disabled={disconnectingId === conn.id}>
-                                          <X size={13} /> Déconnecter
+                                          {disconnectingId === conn.id ? <RefreshCw size={13} className="sm-spin" /> : <X size={13} />}
+                                          {disconnectingId === conn.id ? 'Déconnexion…' : 'Déconnecter'}
                                         </button>
                                       )}
                                     </div>
