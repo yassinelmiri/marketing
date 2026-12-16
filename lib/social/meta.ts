@@ -102,6 +102,38 @@ export async function metaGraphGet<T = Record<string, unknown>>(path: string, ac
   return data as T
 }
 
+export async function metaGraphGetAll<T = Record<string, unknown>>(path: string, accessToken: string): Promise<{ data: T[] }> {
+  const version = await metaGraphVersion()
+  let nextUrl: URL | null = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\\/+/, '')}`)
+  nextUrl.searchParams.set('access_token', accessToken)
+  const visited = new Set<string>()
+  const data: T[] = []
+
+  while (nextUrl) {
+    if (nextUrl.protocol !== 'https:' || nextUrl.hostname !== 'graph.facebook.com') {
+      throw new Error('URL de pagination Meta non autorisée.')
+    }
+    const currentUrl = nextUrl.toString()
+    if (visited.has(currentUrl)) throw new Error('Pagination Meta répétée, arrêt de sécurité.')
+    visited.add(currentUrl)
+
+    const response = await fetch(nextUrl, { cache: 'no-store' })
+    const payload = await response.json().catch(() => ({})) as {
+      data?: T[]
+      paging?: { next?: string }
+      error?: { message?: string }
+    }
+    if (!response.ok || payload.error) {
+      throw new Error(payload.error?.message || `Meta Graph API a répondu HTTP ${response.status}.`)
+    }
+    if (!Array.isArray(payload.data)) throw new Error('Réponse de pagination Meta invalide.')
+    data.push(...payload.data)
+    nextUrl = payload.paging?.next ? new URL(payload.paging.next) : null
+  }
+
+  return { data }
+}
+
 export async function metaGraphPost<T = Record<string, unknown>>(path: string, accessToken: string, fields: Record<string, string>): Promise<T> {
   const version = await metaGraphVersion()
   const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\/+/, '')}`)
