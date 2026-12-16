@@ -115,6 +115,10 @@ export async function GET(request: NextRequest) {
         accountError = error
       }
 
+      const accountItem = accountResponse?.data?.[0]
+      const accountHasClicks = accountItem?.clicks !== undefined && accountItem.clicks !== null && accountItem.clicks !== ''
+      if (accountResponse && accountItem && accountHasClicks) return accountResponse
+
       // Some ad accounts return no account-level row while campaign-level insights are available.
       // Retry at campaign level so clicks and spend are not hidden when Meta omits the account aggregate.
       try {
