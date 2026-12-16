@@ -1347,44 +1347,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             </section>
           )}
 
-          {insights && insights.connectedAccounts > 0 && (
-
-              </section>
-
-              <section className="sm-panel sm-panel--tight" aria-label="Répartition des campagnes par statut">
-                <div className="sm-section-head">
-                  <div>
-                    <h4>Campagnes par statut</h4>
-                    <p>Vue d’ensemble des campagnes Meta</p>
-                  </div>
-                  <Megaphone size={18} style={{ opacity: .65 }} />
-                </div>
-                {campaignStatusStats.length === 0 ? <p className="sm-muted">Aucune campagne à analyser pour vos comptes.</p> : (
-                  <div style={{ display: 'grid', gap: 14 }}>
-                    {campaignStatusStats.map(([status, count]) => {
-                      const color = status === 'ACTIVE' ? '#22c55e' : status === 'PAUSED' ? '#f59e0b' : status === 'DELETED' || status === 'ARCHIVED' ? '#94a3b8' : '#a78bfa'
-                      return (
-                        <div key={status}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, marginBottom: 7 }}>
-                            <span>{status === 'ACTIVE' ? 'Actives' : status === 'PAUSED' ? 'En pause' : status === 'DELETED' ? 'Supprimées' : status === 'ARCHIVED' ? 'Archivées' : status}</span>
-                            <strong>{count}</strong>
-                          </div>
-                          <div className="sm-bar-track">
-                            <div style={{ height: '100%', width: `${(count / maxCampaignStatusCount) * 100}%`, borderRadius: 99, background: color, transition: 'width .35s ease' }} />
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--sm-border)', paddingTop: 12, marginTop: 16, fontSize: 12, color: 'var(--sm-text-muted)' }}>
-                  <span>Total des campagnes</span>
-                  <strong style={{ color: 'inherit' }}>{adCampaigns.length}</strong>
-                </div>
-              </section>
-            </div>
-          )}
-
           {insights?.syncedAt && (
             <small style={{ display: 'block', marginTop: 10, color: 'var(--sm-text-dim)' }}>
               Dernière synchronisation : {new Date(insights.syncedAt).toLocaleString('fr-FR')} · {insights.successfulAccounts ?? 0}/{insights.connectedAccounts ?? 0} compte(s) OK
