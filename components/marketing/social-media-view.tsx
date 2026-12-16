@@ -217,14 +217,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       .finally(() => { if (!controller.signal.aborted) setAdminAdPagesLoading(false) })
     return () => controller.abort()
   }, [isAdmin, adminSelectedAdAccountId])
-  const campaignStatusStats = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const campaign of adCampaigns) {
-      const status = String(campaign.status || 'UNKNOWN').toUpperCase()
-      counts.set(status, (counts.get(status) ?? 0) + 1)
-    }
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])
-  }, [adCampaigns])
   const syncMetaPublishedPosts = useCallback(async (force = false) => {
     const connectionScope = connections
       .filter(connection => ['facebook', 'instagram'].includes(connection.platform) && connection.status === 'connected')
@@ -373,13 +365,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       count: projectConnections.filter(c => c.platform === p && c.status === 'connected').length,
       color: platformMeta[p]?.color || '#64748b',
     })), [projectConnections])
-
-  const filteredCampaigns = useMemo(() => adCampaigns.filter(c => {
-    const q = campaignSearch.trim().toLocaleLowerCase('fr')
-    const mQ = !q || [c.name, c.accountName, c.objective, c.id].some(v => String(v ?? '').toLocaleLowerCase('fr').includes(q))
-    const mS = campaignStatusFilter === 'all' || String(c.status).toUpperCase() === campaignStatusFilter
-    return mQ && mS
-  }), [adCampaigns, campaignSearch, campaignStatusFilter])
 
   const formatMetaBudget = (value?: string, currency?: string | null) => {
     if (!value) return '—'
@@ -838,14 +823,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     { label: 'Échecs', value: postStats.failed, color: '#ef4444' },
   ].filter(d => d.value > 0) : []
 
-  const campaignDonut = adCampaigns.length > 0
-    ? campaignStatusStats.slice(0, 5).map(([status, count]) => ({
-        label: status === 'ACTIVE' ? 'Actives' : status === 'PAUSED' ? 'En pause' : status === 'ARCHIVED' ? 'Archivées' : status,
-        value: count,
-        color: status === 'ACTIVE' ? '#22c55e' : status === 'PAUSED' ? '#f59e0b' : status === 'ARCHIVED' ? '#94a3b8' : '#a78bfa',
-      }))
-    : []
-
   const accountsDonut = connectedPlatformStats.filter(x => x.count > 0).map(x => ({ label: x.label, value: x.count, color: x.color }))
   const activeMetaConnections = projectConnections.filter(c => ['facebook', 'instagram', 'meta_ads'].includes(c.platform) && c.status === 'connected')
 
@@ -954,20 +931,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             {adsTotalsDonut.length
               ? <Donut data={adsTotalsDonut} centerLabel="Volume Meta Ads" centerValue={fmt(insights?.totals.impressions ?? 0)} />
               : <p className="sm-muted">Aucune donnée publicitaire pour la période.</p>}
-          </div>
-
-          {/* Campagnes — donut */}
-          <div className="sm-panel">
-            <div className="sm-section-head">
-              <div>
-                <h3>Campagnes par statut</h3>
-                <p>Vue d’ensemble des campagnes Meta.</p>
-              </div>
-              <span className="sm-chart-total">{adCampaigns.length} campagnes</span>
-            </div>
-            {campaignDonut.length
-              ? <Donut data={campaignDonut} centerLabel="Campagnes" />
-              : <p className="sm-muted">Aucune campagne à analyser.</p>}
           </div>
 
           {/* Évolution quotidienne — pleine largeur */}
