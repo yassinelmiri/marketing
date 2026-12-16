@@ -1245,6 +1245,13 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 )
               })}
             </div>
+          ) : insights && insights.connectedAccounts > 0 && (insights.failedAccounts ?? 0) > 0 ? (
+            <div className="sm-empty" style={{ marginTop: 14, padding: 16 }}>
+              <h3 style={{ fontSize: 14 }}>Erreur lors de la récupération des statistiques</h3>
+              <p style={{ margin: '6px 0 0' }}>
+                Meta n’a pas répondu correctement pour {insights.failedAccounts} compte(s). Consultez le détail de l’erreur affiché plus haut, puis vérifiez les autorisations ads_read et l’accès au compte publicitaire.
+              </p>
+            </div>
           ) : insights && insights.connectedAccounts > 0 ? (
             <div className="sm-empty" style={{ marginTop: 14, padding: 16 }}>
               <h3 style={{ fontSize: 14 }}>Aucune diffusion publicitaire détectée</h3>
