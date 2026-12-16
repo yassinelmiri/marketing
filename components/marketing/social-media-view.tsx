@@ -894,7 +894,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                                       <span className="sm-account-card__status" style={{ color: conn.status === 'connected' ? 'var(--sm-green)' : 'var(--sm-amber)' }}>
                                         {conn.status === 'connected' ? 'Connecté' : 'Déconnecté'}
                                       </span>
-                                      {['facebook', 'instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && (
+                                      {['instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && (
                                         <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => void disconnectMetaConnection(conn)} disabled={disconnectingId === conn.id}>
                                           {disconnectingId === conn.id ? <RefreshCw size={13} className="sm-spin" /> : <X size={13} />}
                                           {disconnectingId === conn.id ? 'Déconnexion…' : 'Déconnecter'}
