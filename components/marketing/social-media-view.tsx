@@ -87,6 +87,10 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [pageInsights, setPageInsights] = useState<PageInsights | null>(null)
   const [pageInsightsLoading, setPageInsightsLoading] = useState(false)
   const [pageInsightsError, setPageInsightsError] = useState('')
+  const [adminSelectedAdAccountId, setAdminSelectedAdAccountId] = useState('')
+  const [adminAdAccountPages, setAdminAdAccountPages] = useState<Array<{ id: string; name: string }>>([])
+  const [adminAdPagesLoading, setAdminAdPagesLoading] = useState(false)
+  const [adminAdPagesError, setAdminAdPagesError] = useState('')
   const [unifiedAnalytics, setUnifiedAnalytics] = useState<{
     totals: { ads: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number; cpm: number; results: number; costPerResult: number | null }; organic: { views: number; reach: number; engagements: number; clicks: number; engagementRate: number | null } }
     platforms: Array<{ connectionId: number; platform: string; accountName: string; metrics: Record<string, number | null> }>
@@ -146,6 +150,34 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   }, [selectedProject, projectConnections])
 
   const adAccounts = useMemo(() => projectConnections.filter(c => c.platform === 'meta_ads' && c.status === 'connected'), [projectConnections])
+
+  useEffect(() => {
+    if (!isAdmin) return
+    setAdminSelectedAdAccountId(current => current && adAccounts.some(account => String(account.id) === current) ? current : String(adAccounts[0]?.id ?? ''))
+  }, [isAdmin, adAccounts])
+
+  useEffect(() => {
+    if (!isAdmin || !adminSelectedAdAccountId) {
+      setAdminAdAccountPages([])
+      setAdminAdPagesError('')
+      setAdminAdPagesLoading(false)
+      return
+    }
+    let active = true
+    setAdminAdAccountPages([])
+    setAdminAdPagesError('')
+    setAdminAdPagesLoading(true)
+    fetch('/api/social/meta/ad-account-pages?connectionId=' + encodeURIComponent(adminSelectedAdAccountId), { cache: 'no-store', credentials: 'same-origin' })
+      .then(async response => {
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Impossible de charger les Pages liées à ce compte.')
+        return data
+      })
+      .then(data => { if (active) setAdminAdAccountPages(Array.isArray(data.pages) ? data.pages : []) })
+      .catch(error => { if (active) setAdminAdPagesError(error instanceof Error ? error.message : 'Erreur Meta inconnue.') })
+      .finally(() => { if (active) setAdminAdPagesLoading(false) })
+    return () => { active = false }
+  }, [isAdmin, adminSelectedAdAccountId])
   const accountPerformance = useMemo(() => insights?.accounts ?? [], [insights])
   const maxAccountSpend = Math.max(1, ...accountPerformance.map(a => a.spend))
 
@@ -589,7 +621,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                       {conn.status === 'connected' ? 'Connecté' : 'Déconnecté'}
                     </span>
                   </button>
-                  {['facebook', 'instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && (isAdmin || conn.connected_by === userId) && (
+                  {['instagram', 'meta_ads'].includes(conn.platform) && conn.status === 'connected' && (isAdmin || conn.connected_by === userId) && (
                     <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => void disconnectMetaConnection(conn)} disabled={disconnectingId === conn.id} style={{ flexShrink: 0 }}>
                       {disconnectingId === conn.id ? <RefreshCw size={13} className="sm-spin" /> : <X size={13} />}
                       {disconnectingId === conn.id ? 'Déconnexion…' : 'Déconnecter'}
