@@ -61,17 +61,19 @@ export async function GET(request: NextRequest) {
   const stateResult = await db.query(
     `UPDATE social_oauth_states SET consumed_at=now()
       WHERE state_hash=$1 AND consumed_at IS NULL AND expires_at>now()
-      RETURNING user_id`,
+      RETURNING user_id, meta_app_config_user_id`,
     [hashOAuthState(state)],
   )
   const oauthState = stateResult.rows[0]
-  if (!oauthState) {
+  if (!oauthState || !oauthState.user_id || !oauthState.meta_app_config_user_id ||
+      Number(oauthState.user_id) !== Number(oauthState.meta_app_config_user_id)) {
     workspaceUrl.searchParams.set('social', 'meta-error')
     return NextResponse.redirect(workspaceUrl)
   }
 
   try {
-    const config = await getMetaOAuthConfig()
+    // The callback must use the exact member configuration recorded when OAuth started.
+    const config = await getMetaOAuthConfig(Number(oauthState.meta_app_config_user_id))
 
     const tokenUrl = new URL(`https://graph.facebook.com/${config.graphApiVersion}/oauth/access_token`)
     tokenUrl.searchParams.set('client_id', config.appId)
