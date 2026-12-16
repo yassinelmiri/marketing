@@ -46,6 +46,7 @@ export async function GET(request:NextRequest){
   const metrics:Record<string,number|null>={impressions:null,reach:null,engagements:null,clicks:null}
   const errors:string[]=[]
   const daily=new Map<string,{date:string;impressions:number;reach:number;engagements:number;clicks:number}>()
+  const clicksDiagnostics={postsFound:0,postsQueried:0,metricsFound:0,metricsMissing:0,clicksTotal:0 as number|null}
 
   await Promise.all(METRICS.map(async metric=>{
     try{
@@ -82,6 +83,7 @@ export async function GET(request:NextRequest){
       token,
     )
     const posts = feed.data.filter((post): post is {id:string;created_time:string} => Boolean(post.id && post.created_time))
+    clicksDiagnostics.postsFound=posts.length
     let clickTotal = 0
     let successfulPostInsights = 0
     for (let index = 0; index < posts.length; index += 5) {
@@ -89,16 +91,23 @@ export async function GET(request:NextRequest){
       const results = await Promise.all(batch.map(async post => {
         try {
           const response = await metaGraphGet<MetricResult>(post.id + '/insights?metric=post_clicks&period=lifetime', token)
-          const metric = response.data?.find(item => item.name === 'post_clicks') ?? response.data?.[0]
-          const value = Number(metric?.values?.[0]?.value ?? 0)
-          return {post, value: Number.isFinite(value) ? value : 0, ok: true}
+          const metric = response.data?.find(item => item.name === 'post_clicks')
+          const rawValue = metric?.values?.[0]?.value
+          if (!metric || rawValue === undefined || rawValue === null) {
+            return {post, value: 0, ok: false, missing: true}
+          }
+          const value = Number(rawValue)
+          return {post, value: Number.isFinite(value) ? value : 0, ok: Number.isFinite(value), missing: false}
         } catch (error) {
           errors.push('post_clicks (' + post.id + '): ' + (error instanceof Error ? error.message : 'Donnée indisponible'))
-          return {post, value: 0, ok: false}
+          return {post, value: 0, ok: false, missing: false}
         }
       }))
       for (const result of results) {
-        if (result.ok) successfulPostInsights += 1
+        clicksDiagnostics.postsQueried += 1
+        if (result.ok) { successfulPostInsights += 1; clicksDiagnostics.metricsFound += 1 }
+        else { clicksDiagnostics.metricsMissing += 1 }
+
         clickTotal += result.value
         const date = result.post.created_time.slice(0, 10)
         const row = daily.get(date) ?? {date, impressions:0, reach:0, engagements:0, clicks:0}
@@ -106,8 +115,10 @@ export async function GET(request:NextRequest){
         daily.set(date, row)
       }
     }
-    metrics.clicks = posts.length === 0 || successfulPostInsights > 0 ? clickTotal : null
-    if (posts.length > 0 && successfulPostInsights === 0) errors.push('post_clicks: Meta n’a retourné aucune statistique exploitable pour les publications de cette période.')
+    metrics.clicks = posts.length === 0 ? 0 : successfulPostInsights > 0 ? clickTotal : null
+    clicksDiagnostics.clicksTotal=metrics.clicks
+    if (posts.length > 0 && successfulPostInsights === 0) errors.push('post_clicks: Meta n’a retourné aucune valeur pour les ' + posts.length + ' publications trouvées. Vérifiez read_insights, pages_read_engagement et la tâche ANALYZE.')
+    else if (posts.length > 0 && clicksDiagnostics.metricsMissing > 0) errors.push('post_clicks: ' + clicksDiagnostics.metricsMissing + ' publication(s) sans métrique de clics renvoyée par Meta.')
   } catch (error) {
     errors.push('post_clicks: ' + (error instanceof Error ? error.message : 'Lecture des clics des publications impossible.'))
     metrics.clicks = null
@@ -117,7 +128,7 @@ export async function GET(request:NextRequest){
   return NextResponse.json({
     page:{id:String(page.provider_account_id),name:String(page.account_name)},
     range,since,until,metrics,daily:Array.from(daily.values()).sort((a,b)=>a.date.localeCompare(b.date)),
-    errors,source:'meta_page_insights',syncedAt:new Date().toISOString(),
+    errors,clicksDiagnostics,source:'meta_page_insights',syncedAt:new Date().toISOString(),
     advertising:{spend:null,ctr:null,cpc:null,note:'Les dépenses, le CTR et le CPC sont des indicateurs publicitaires. Ils doivent être lus depuis un compte publicitaire et ne sont pas fournis par les statistiques organiques de la Page.'},
   },{headers:{'Cache-Control':'private, no-store'}})
 }
