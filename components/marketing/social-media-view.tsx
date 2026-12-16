@@ -1441,34 +1441,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       {/* PUBLICATIONS */}
       {activeTab === 'publications' && (
         <section id="social-publishing" className="sm-panel sm-publishing">
-          <div className="sm-status-grid" style={{ marginBottom: 20 }}>
-            {[
-              { label: 'Total', value: postStats.total, color: '#f97316' },
-              { label: 'Publiées', value: postStats.published, color: '#22c55e' },
-              { label: 'Programmées', value: postStats.scheduled, color: '#a78bfa' },
-              { label: 'Brouillons', value: postStats.drafts, color: '#f59e0b' },
-              { label: 'Échecs', value: postStats.failed, color: '#ef4444' },
-            ].map(item => (
-              <div key={item.label}>
-                <strong>{item.value}</strong>
-                <span>{item.label}</span>
-                <i style={{ background: item.color, width: (postStats.total ? item.value / postStats.total * 100 : 0) + '%' }} />
-              </div>
-            ))}
-          </div>
-
-          <div className="sm-panel sm-panel--tight" style={{ marginBottom: 20 }}>
-            <div className="sm-section-head">
-              <div>
-                <h3>Répartition éditoriale</h3>
-                <p>Publications par réseau, basé sur votre calendrier.</p>
-              </div>
-            </div>
-            {postStats.total > 0
-              ? <Donut data={postStats.byPlatform.filter(p => p.count > 0).map(p => ({ label: p.label, value: p.count, color: p.color }))} centerLabel="Publications" />
-              : <p className="sm-muted">Aucune publication pour le moment.</p>}
-          </div>
-
           <div className="sm-section-head">
             <div>
               <span className="sm-eyebrow">Calendrier éditorial</span>
