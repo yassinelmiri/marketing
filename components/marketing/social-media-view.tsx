@@ -1520,7 +1520,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 <CalendarDays size={19} />
                 <div>
                   <h4>Calendrier éditorial</h4>
-                  <small style={{ color: 'var(--sm-text-muted)' }}>{calendarPosts.length} publication(s) datée(s) · selon les filtres actifs</small>
+                  <small style={{ color: 'var(--sm-text-muted)' }}>{calendarPosts} publication(s) datée(s) · selon les filtres actifs</small>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
@@ -1581,7 +1581,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
               <span><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 8, background: 'var(--sm-green)', marginRight: 6 }} />Publiée</span>
               <span><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 8, background: 'var(--sm-red)', marginRight: 6 }} />Échec</span>
             </div>
-            {calendarPosts.length === 0 && (
+            {calendarPosts === 0 && (
               <p style={{ fontSize: 12, color: 'var(--sm-text-dim)', margin: '12px 0 0' }}>
                 Aucune publication datée à afficher. Les brouillons sans date restent visibles dans la liste ci-dessous.
               </p>
