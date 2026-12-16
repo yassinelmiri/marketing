@@ -49,12 +49,20 @@ export type MetaOAuthConfig = {
   graphApiVersion: string
 }
 
-export async function getMetaOAuthConfig(userId: number): Promise<MetaOAuthConfig> {
-  if (!Number.isSafeInteger(userId) || userId <= 0) throw new Error('Utilisateur Meta invalide.')
+export async function getMetaOAuthConfig(userId: number | string): Promise<MetaOAuthConfig> {
+  // Auth helpers may expose PostgreSQL IDs as strings. Normalize strictly before querying.
+  const normalizedUserId = typeof userId === 'number'
+    ? userId
+    : typeof userId === 'string' && /^\\d+$/.test(userId)
+      ? Number(userId)
+      : Number.NaN
+  if (!Number.isSafeInteger(normalizedUserId) || normalizedUserId <= 0) {
+    throw new Error('Utilisateur Meta invalide.')
+  }
   const result = await db.query(
     `SELECT app_id, encrypted_app_secret, redirect_uri, graph_api_version
        FROM public.social_meta_member_settings WHERE user_id = $1 LIMIT 1`,
-    [userId],
+    [normalizedUserId],
   )
   const row = result.rows[0]
   if (!row) throw new Error('Vous devez renseigner votre propre Meta App ID et Meta App Secret dans Paramètres.')
