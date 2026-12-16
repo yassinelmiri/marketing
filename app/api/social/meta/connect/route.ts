@@ -18,15 +18,16 @@ export async function GET(request: NextRequest) {
 
   let config: MetaOAuthConfig
   try {
-    config = await getMetaOAuthConfig()
+    config = await getMetaOAuthConfig(user.id)
   } catch {
-    return NextResponse.json({ error: 'La configuration Meta doit être renseignée par un administrateur dans Paramètres.' }, { status: 503 })
+    return NextResponse.json({ error: 'Configurez votre Meta App ID et Meta App Secret dans vos paramètres personnels avant de connecter un compte.' }, { status: 503 })
   }
 
   const state = randomBytes(32).toString('base64url')
   await db.query('DELETE FROM social_oauth_states WHERE expires_at < now() OR consumed_at IS NOT NULL')
   await db.query(
-    "INSERT INTO social_oauth_states(state_hash,project_id,user_id,expires_at) VALUES($1,NULL,$2,now()+interval '10 minutes')",
+    `INSERT INTO social_oauth_states(state_hash,project_id,user_id,meta_app_config_user_id,expires_at)
+     VALUES($1,NULL,$2,$2,now()+interval '10 minutes')`,
     [hashOAuthState(state), user.id],
   )
 
@@ -35,7 +36,6 @@ export async function GET(request: NextRequest) {
   url.searchParams.set('redirect_uri', config.redirectUri)
   url.searchParams.set('state', state)
   url.searchParams.set('response_type', 'code')
-  // Ask Meta to show permissions previously declined by this user again.
   url.searchParams.set('auth_type', 'rerequest')
   url.searchParams.set('scope', [
     'pages_show_list','pages_read_engagement','pages_read_user_content','pages_manage_posts','read_insights',
