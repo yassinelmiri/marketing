@@ -59,9 +59,15 @@ export async function GET(request: NextRequest) {
   }
 
   const stateResult = await db.query(
-    `UPDATE social_oauth_states SET consumed_at=now()
-      WHERE state_hash=$1 AND consumed_at IS NULL AND expires_at>now()
-      RETURNING user_id, meta_app_config_user_id`,
+    `UPDATE social_oauth_states AS oauth SET consumed_at=now()
+      WHERE oauth.state_hash=$1 AND oauth.consumed_at IS NULL AND oauth.expires_at>now()
+        AND oauth.meta_app_config_updated_at IS NOT NULL
+        AND EXISTS (
+          SELECT 1 FROM public.social_meta_member_settings AS settings
+           WHERE settings.user_id=oauth.meta_app_config_user_id
+             AND settings.updated_at=oauth.meta_app_config_updated_at
+        )
+      RETURNING oauth.user_id, oauth.meta_app_config_user_id`,
     [hashOAuthState(state)],
   )
   const oauthState = stateResult.rows[0]
