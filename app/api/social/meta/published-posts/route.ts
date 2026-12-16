@@ -70,7 +70,7 @@ export async function GET() {
       try {
         const token = decryptMetaToken(connection.encrypted_access_token)
         const path = connection.platform === 'facebook'
-          ? `${connection.provider_account_id}/feed?fields=id,message,created_time,permalink_url,full_picture,is_published,attachments{media,type,url,subattachments{media,type,url}}&limit=50`
+          ? `${connection.provider_account_id}/feed?fields=id,message,created_time,permalink_url,full_picture,is_published,attachments{media,type,url,subattachments.limit(18){media,type,url}}&limit=50`
           : `${connection.provider_account_id}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=25`
         const response = await metaGraphGetAll<MetaPost>(path, token)
         for (const item of response.data) {
