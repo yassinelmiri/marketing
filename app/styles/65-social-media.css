@@ -1544,3 +1544,51 @@
   .sm-meta-post-card > a:first-child img,
   .sm-meta-post-card > a:first-child video { height: 190px; }
 }
+
+
+/* Editorial calendar filters */
+.sm-calendar-filters {
+  display: grid;
+  grid-template-columns: minmax(190px, 240px) minmax(230px, 1fr) minmax(150px, auto);
+  gap: 12px;
+  align-items: end;
+  margin: 0 0 14px;
+  padding: 13px;
+  border: 1px solid var(--sm-border);
+  border-radius: 12px;
+  background: var(--sm-bg-2);
+}
+.sm-calendar-filter {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--sm-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.sm-calendar-filter .sm-input {
+  width: 100%;
+  min-width: 0;
+}
+.sm-calendar-current-title {
+  align-self: center;
+  justify-self: end;
+  padding: 0 4px 8px;
+  color: var(--sm-text);
+  font-size: 15px;
+  text-transform: capitalize;
+}
+@media (max-width: 760px) {
+  .sm-calendar-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sm-calendar-current-title {
+    grid-column: 1 / -1;
+    justify-self: center;
+    padding: 4px 0 0;
+  }
+}
+@media (max-width: 480px) {
+  .sm-calendar-filters { grid-template-columns: minmax(0, 1fr); }
+  .sm-calendar-current-title { grid-column: auto; }
+}
