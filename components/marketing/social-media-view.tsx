@@ -1466,7 +1466,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                   {editingPostId && <button type="button" className="sm-btn sm-btn--secondary" onClick={cancelEditingSocialPost} disabled={postSaving}>Annuler</button>}
                   <span style={{ fontSize: 12, color: 'var(--sm-text-muted)' }}>La programmation est enregistrée dans le calendrier. L’envoi automatique nécessite toujours un worker de publication actif.</span>
                 </div>
-                </div>
               </div>}
 
           {/* Calendrier */}
