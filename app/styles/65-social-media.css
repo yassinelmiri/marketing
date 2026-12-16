@@ -1140,3 +1140,79 @@
 .social-meta-settings__updated { margin:12px 0 0; text-align:right; }
 .social-meta-settings__error { padding:12px 14px; border:1px solid rgba(220,38,38,.2); border-radius:9px; color:#b91c1c; background:rgba(220,38,38,.06); font-size:12px; }
 @media(max-width:700px) { .social-meta-settings { padding:17px; } .social-meta-settings__fields { grid-template-columns:1fr; } .social-meta-settings__field--wide { grid-column:auto; } .social-meta-settings__footer { align-items:stretch; flex-direction:column; } .social-meta-settings__footer .workspace-primary { width:100%; } }
+
+
+/* ---------- Account connection empty state ---------- */
+.sm-accounts-panel {
+  min-width: 0;
+  overflow: hidden;
+}
+.sm-accounts-panel .sm-section-head {
+  align-items: center;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--sm-border);
+}
+.sm-accounts-panel .sm-section-head > div:last-child {
+  max-width: 100%;
+}
+.sm-accounts-panel .sm-section-head .sm-btn--primary {
+  min-height: 42px;
+  padding-inline: 16px;
+  white-space: nowrap;
+}
+.sm-accounts-empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid rgba(249, 115, 22, .34);
+  border-radius: var(--sm-radius);
+  background: linear-gradient(135deg, rgba(249, 115, 22, .12), rgba(249, 115, 22, .035));
+}
+.sm-accounts-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+  color: var(--sm-orange-400);
+  background: rgba(249, 115, 22, .14);
+}
+.sm-accounts-empty > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.sm-accounts-empty strong {
+  display: block;
+  color: var(--sm-text);
+  font-size: 14px;
+  font-weight: 750;
+}
+.sm-accounts-empty p {
+  margin: 5px 0 0;
+  color: var(--sm-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.sm-accounts-empty .sm-btn {
+  flex: 0 0 auto;
+}
+@media (max-width: 640px) {
+  .sm-accounts-panel .sm-section-head {
+    align-items: stretch;
+  }
+  .sm-accounts-panel .sm-section-head > div:last-child {
+    width: 100%;
+    justify-content: flex-start !important;
+  }
+  .sm-accounts-panel .sm-section-head > div:last-child .sm-muted {
+    text-align: left !important;
+  }
+  .sm-accounts-empty .sm-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
