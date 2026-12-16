@@ -103,7 +103,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [analyticsConnectionId, setAnalyticsConnectionId] = useState('all')
 
   const [posts, setPosts] = useState<SocialPost[]>([])
-  const [metaPublishedPosts, setMetaPublishedPosts] = useState<Array<{ id: string; connection_id: number; platform: 'facebook' | 'instagram'; account_name: string; caption: string; published_at: string | null; permalink: string | null; media_url: string | null; media_type: string | null; thumbnail_url: string | null }>>([])
+  const [metaPublishedPosts, setMetaPublishedPosts] = useState<Array<{ id: string; connection_id: number; platform: 'facebook' | 'instagram'; account_name: string; caption: string; published_at: string | null; permalink: string | null; media_url: string | null; media_type: string | null; thumbnail_url: string | null; media_items?: Array<{ url: string; thumbnail_url: string | null; media_type: string | null }> }>>([])
   const [metaPostsErrors, setMetaPostsErrors] = useState<Array<{ connectionId: number; platform: string; accountName: string; error: string }>>([])
   const [metaPostsLoading, setMetaPostsLoading] = useState(false)
   const [metaPostsSyncedAt, setMetaPostsSyncedAt] = useState('')
@@ -1840,6 +1840,16 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                           </a>
                         )}
                         {!post.thumbnail_url && !post.media_url && <div className="sm-meta-post-no-media"><span>Aucun aperçu média disponible</span></div>}
+                        {(post.media_items?.length ?? 0) > 1 && (
+                          <div className="sm-meta-post-extra-media" aria-label="Autres médias de cette publication">
+                            {post.media_items?.slice(1, 5).map((media, mediaIndex) => (
+                              <a key={post.id + '-media-' + mediaIndex} href={post.permalink || media.url} target="_blank" rel="noreferrer" title="Ouvrir la publication">
+                                <img src={media.thumbnail_url || media.url} alt={`Média ${mediaIndex + 2} de la publication`} loading="lazy" />
+                              </a>
+                            ))}
+                            {(post.media_items?.length ?? 0) > 5 && <span>+{(post.media_items?.length ?? 0) - 5}</span>}
+                          </div>
+                        )}
                         <div className="sm-post-item__body">
                           <strong>{platformMeta[post.platform]?.label} · {post.account_name}</strong>
                           <p style={{ whiteSpace: 'pre-wrap' }}>{post.caption || 'Publication sans texte'}</p>
