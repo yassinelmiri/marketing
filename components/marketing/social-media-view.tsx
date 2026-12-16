@@ -544,6 +544,14 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  function getPostActionPreviewUrl() {
+    const value = postActionValue.trim()
+    if (postActionType === 'whatsapp') return 'https://wa.me/' + value.replace(/\D/g, '')
+    if (postActionType === 'messenger') return /^https:\/\//i.test(value) ? value : 'https://m.me/' + value.replace(/^@/, '')
+    if (postActionType === 'call') return 'tel:' + value.replace(/[^+\d]/g, '')
+    return value
+  }
+
   function buildPostCaption() {
     const baseCaption = postCaption.trim()
     if (!baseCaption) throw new Error('Le texte de la publication est obligatoire.')
@@ -1582,7 +1590,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                       <span style={{ fontSize: 10, fontWeight: 700, padding: '5px 8px', borderRadius: 20, background: 'rgba(249,115,22,.12)', color: 'var(--sm-orange-400)' }}>APERÇU</span>
                     </div>
                     <div className="sm-post-preview__body">
-                      <p style={{ whiteSpace: 'pre-wrap' }}>{postCaption || 'Le texte de votre publication apparaîtra ici…'}{postActionType !== 'none' && postActionValue.trim() ? '\n\n↗ ' + ({ whatsapp: 'WhatsApp', messenger: 'Messenger', link: 'Lien', call: 'Appel' } as const)[postActionType] + ' : ' + (postActionType === 'whatsapp' ? 'https://wa.me/' + postActionValue.replace(/\D/g, '') : postActionType === 'messenger' ? (/^https:\/\//i.test(postActionValue) ? postActionValue : 'https://m.me/' + postActionValue.replace(/^@/, '')) : postActionType === 'call' ? 'tel:' + postActionValue.replace(/[^+\d]/g, '') : postActionValue)}</p>
+                      <p style={{ whiteSpace: 'pre-wrap' }}>{postCaption || 'Le texte de votre publication apparaîtra ici…'}{postActionType !== 'none' && postActionValue.trim() ? '\n\n↗ ' + ({ whatsapp: 'WhatsApp', messenger: 'Messenger', link: 'Lien', call: 'Appel' } as const)[postActionType] + ' : ' + getPostActionPreviewUrl() : ''}</p>
                       {(postMediaFiles.length > 0 || postMediaUrls.split(/\n|,/).map(v => v.trim()).filter(Boolean).length > 0) && (
                         <div className="sm-post-preview__media">
                           {postMediaFiles.map((file, index) => (
