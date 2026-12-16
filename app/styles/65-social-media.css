@@ -1592,3 +1592,60 @@
   .sm-calendar-filters { grid-template-columns: minmax(0, 1fr); }
   .sm-calendar-current-title { grid-column: auto; }
 }
+
+
+/* Top 3 Pages in publication status card */
+.sm-top-pages {
+  display: grid;
+  gap: 9px;
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid var(--sm-border);
+}
+.sm-top-pages__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sm-top-pages__heading strong { color: var(--sm-text); font-size: 13px; }
+.sm-top-pages__heading span { color: var(--sm-text-dim); font-size: 10px; }
+.sm-top-page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--sm-border);
+  border-radius: 11px;
+  background: var(--sm-bg-2);
+}
+.sm-top-page--1 { border-color: rgba(251,191,36,.55); background: linear-gradient(100deg,rgba(251,191,36,.12),var(--sm-bg-2) 65%); }
+.sm-top-page--2 { border-color: rgba(148,163,184,.45); }
+.sm-top-page--3 { border-color: rgba(180,112,72,.45); }
+.sm-top-page__rank {
+  display: grid;
+  place-items: center;
+  flex: 0 0 29px;
+  width: 29px;
+  height: 29px;
+  border-radius: 9px;
+  background: var(--sm-bg-3);
+  color: var(--sm-orange-300);
+  font-size: 13px;
+  font-weight: 850;
+}
+.sm-top-page--1 .sm-top-page__rank { background: rgba(251,191,36,.18); color: #fbbf24; }
+.sm-top-page__info { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.sm-top-page__info strong { color: var(--sm-text); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-top-page__info small { color: var(--sm-text-muted); font-size: 10px; }
+.sm-top-page__reach { color: var(--sm-text-dim); font-size: 10px; white-space: nowrap; }
+.sm-post-preview__media > div { background: var(--sm-bg-1); }
+.sm-post-preview__media img {
+  width: 100%;
+  height: auto !important;
+  max-height: 520px;
+  object-fit: contain !important;
+  object-position: center;
+}
