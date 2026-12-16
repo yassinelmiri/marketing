@@ -767,15 +767,8 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       {/* ACCOUNTS */}
       {activeTab === 'accounts' && (
         <>
-          {loading ? <div className="sm-panel">Chargement des comptes…</div>
-            : projects.length === 0 ? (
-              <div className="sm-empty">
-                <Activity size={30} style={{ margin: '0 auto 12px', opacity: .6 }} />
-                <h3>Aucun compte Social Media</h3>
-                <p style={{ margin: '6px 0 0' }}>Utilisez « Connecter Meta Business » pour commencer.</p>
-              </div>
-            ) : (
-              <div className="sm-panel">
+          {loading ? <div className="sm-panel">Chargement des comptes…</div> : (
+              <div className="sm-panel sm-accounts-panel">
                 <div className="sm-section-head">
                   <div style={{ minWidth: 0 }}>
                     <span className="sm-eyebrow">Connexion centralisée</span>
@@ -787,16 +780,29 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
                     <button type="button" className="sm-btn sm-btn--primary" onClick={connectMeta}>
-                      <Globe size={16} /> Connecter Meta Business <ArrowUpRight size={15} />
+                      <Globe size={16} /> Ajouter un compte Meta <ArrowUpRight size={15} />
                     </button>
                     <span className="sm-muted" style={{ flexBasis: '100%', textAlign: 'right', fontSize: 11 }}>
-                      Pour connecter un autre profil Facebook, déconnectez-vous d’abord de Facebook dans ce navigateur ou utilisez une fenêtre privée. Chaque collaborateur autorise son propre compte.
+                      Chaque collaborateur connecte son propre compte Facebook depuis cette page. Pour changer de profil, utilisez une fenêtre privée ou déconnectez-vous d’abord de Facebook dans ce navigateur.
                     </span>
                     <span className="sm-muted" style={{ fontSize: 11 }}>
                       Déconnexion disponible individuellement sur chaque compte.
                     </span>
                   </div>
                 </div>
+
+                {activeMetaConnections.length === 0 && (
+                  <div className="sm-accounts-empty">
+                    <span className="sm-accounts-empty__icon"><Globe size={22} /></span>
+                    <div>
+                      <strong>Aucun compte Meta connecté pour le moment</strong>
+                      <p>Ajoutez votre compte Facebook pour importer automatiquement les Pages, les comptes Instagram professionnels et les comptes publicitaires autorisés.</p>
+                    </div>
+                    <button type="button" className="sm-btn sm-btn--primary" onClick={connectMeta}>
+                      <Plus size={16} /> Ajouter mon compte
+                    </button>
+                  </div>
+                )}
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, marginTop: 22 }}>
                   {['facebook', 'instagram', 'meta_ads', 'linkedin', 'tiktok'].map(platform => {
