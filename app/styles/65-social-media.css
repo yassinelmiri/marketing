@@ -1,5 +1,5 @@
 /* =========================================================
-   SOCIAL MEDIA & ADS MANAGER — Light Orange Theme
+   SOCIAL MEDIA & ADS MANAGER — Dark Orange Theme
    Responsive · Donuts · Cards · Calendar
    ========================================================= */
 
@@ -14,20 +14,20 @@
   --sm-orange-700: #9a3412;
   --sm-orange-800: #7c2d12;
   --sm-orange-900: #431407;
-  --sm-bg-0: #f5f7fa;
-  --sm-bg-1: #ffffff;
-  --sm-bg-2: #ffffff;
-  --sm-bg-3: #f1f5f9;
-  --sm-border: #e2e8f0;
-  --sm-border-strong: #cbd5e1;
-  --sm-text: #172033;
-  --sm-text-muted: #64748b;
-  --sm-text-dim: #94a3b8;
-  --sm-green: #15803d;
-  --sm-red: #dc2626;
-  --sm-amber: #b45309;
-  --sm-blue: #2563eb;
-  --sm-purple: #7c3aed;
+  --sm-bg-0: #0b0f14;
+  --sm-bg-1: #151b23;
+  --sm-bg-2: #1b2430;
+  --sm-bg-3: #202b38;
+  --sm-border: #303b49;
+  --sm-border-strong: #465365;
+  --sm-text: #f1f5f9;
+  --sm-text-muted: #a7b3c2;
+  --sm-text-dim: #8291a3;
+  --sm-green: #4ade80;
+  --sm-red: #f87171;
+  --sm-amber: #fbbf24;
+  --sm-blue: #60a5fa;
+  --sm-purple: #a78bfa;
   --sm-radius-sm: 8px;
   --sm-radius: 12px;
   --sm-radius-lg: 16px;
@@ -39,7 +39,7 @@
 
 /* ---------- Conteneur principal ---------- */
 .sm-shell {
-  color-scheme: light;
+  color-scheme: dark;
   width: 100%;
   max-width: 1540px;
   margin-inline: auto;
@@ -1103,7 +1103,7 @@
 }
 
 /* Secure Meta OAuth settings */
-.social-meta-settings { margin-top:22px; padding:24px; border:1px solid var(--sm-border); border-radius:16px; background:var(--sm-bg-1); color:var(--sm-text); color-scheme:light; }
+.social-meta-settings { margin-top:22px; padding:24px; border:1px solid var(--sm-border); border-radius:16px; background:var(--sm-bg-1); color:var(--sm-text); color-scheme:dark; }
 .social-meta-settings__header { display:flex; align-items:flex-start; gap:14px; margin-bottom:22px; }
 .social-meta-settings__icon { width:42px; height:42px; flex:0 0 42px; display:grid; place-items:center; border-radius:12px; color:#ea580c; background:rgba(249,115,22,.11); }
 .social-meta-settings__icon svg { width:20px; height:20px; }
@@ -1369,25 +1369,25 @@
 
 
 
-/* ---------- Light workspace theme ---------- */
-.sm-shell { color-scheme: light; background: transparent; color: var(--sm-text); }
-.sm-panel, .sm-modal, .sm-post-preview__card { background: #fff; }
-.sm-header { background: linear-gradient(135deg, #fff 0%, #fff7ed 100%); }
+/* ---------- Dark workspace theme ---------- */
+.sm-shell { color-scheme: dark; background: transparent; color: var(--sm-text); }
+.sm-panel, .sm-modal, .sm-post-preview__card { background: var(--sm-bg-1); }
+.sm-header { background: linear-gradient(135deg, var(--sm-bg-1) 0%, #20202a 100%); color: var(--sm-text); }
 .sm-kpi, .sm-account-card, .sm-calendar-day, .sm-post-item, .sm-campaign,
-.sm-detail-cell, .sm-post-preview, .sm-table th { background: #fff; }
+.sm-detail-cell, .sm-post-preview, .sm-table th { background: var(--sm-bg-2); color: var(--sm-text); }
 .sm-field input, .sm-field select, .sm-field textarea, .sm-input {
   background: #fff;
-  color: #172033;
+  color: var(--sm-text);
 }
-.sm-field select option { background: #fff; color: #172033; }
-.sm-alert--error { color: #991b1b; background: #fef2f2; }
-.sm-alert--ok { color: #166534; background: #f0fdf4; }
-.sm-alert--warn { color: #92400e; background: #fffbeb; }
-.sm-status-pill--active { color: #166534; }
-.sm-status-pill--paused { color: #92400e; }
-.sm-status-pill--failed { color: #991b1b; }
-.sm-modal-backdrop { background: rgba(15,23,42,.32); }
-.sm-admin-ad-pages { margin-top: 18px; background: #fff; }
+.sm-field select option { background: var(--sm-bg-2); color: var(--sm-text); }
+.sm-alert--error { color: #fca5a5; background: rgba(239,68,68,.12); }
+.sm-alert--ok { color: #86efac; background: rgba(34,197,94,.12); }
+.sm-alert--warn { color: #fcd34d; background: rgba(245,158,11,.12); }
+.sm-status-pill--active { color: #86efac; }
+.sm-status-pill--paused { color: #fcd34d; }
+.sm-status-pill--failed { color: #fca5a5; }
+.sm-modal-backdrop { background: rgba(0,0,0,.68); }
+.sm-admin-ad-pages { margin-top: 18px; background: var(--sm-bg-1); color: var(--sm-text); }
 .sm-admin-ad-pages__select { min-width: min(100%, 300px); }
 .sm-admin-ad-pages__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
 .sm-admin-ad-pages__list .sm-account-card { cursor: default; }
