@@ -819,7 +819,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                       Chaque collaborateur connecte son propre compte Facebook depuis cette page. Pour changer de profil, utilisez une fenêtre privée ou déconnectez-vous d’abord de Facebook dans ce navigateur.
                     </span>
                     <span className="sm-muted" style={{ fontSize: 11 }}>
-                      Déconnexion disponible individuellement sur chaque compte.
+                      Les Pages Facebook restent consultables sans bouton de déconnexion dans cette interface.
                     </span>
                   </div>
                 </div>
