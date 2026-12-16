@@ -41,10 +41,11 @@ export async function GET(request: NextRequest) {
       `act_${accountId}/promote_pages?fields=id,name`,
       token,
     )
-    const pages = Array.from(new Map(response.data
-      .filter(page => page?.id && page?.name)
-      .map(page => [String(page.id), { id: String(page.id), name: String(page.name) }])).values())
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+    const pagesById = new Map<string, PromotedPage>()
+    for (const page of response.data) {
+      if (page?.id && page?.name) pagesById.set(String(page.id), { id: String(page.id), name: String(page.name) })
+    }
+    const pages = Array.from(pagesById.values()).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
     return NextResponse.json(
       { accountId, pages, total: pages.length },
       { headers: { 'Cache-Control': 'private, no-store' } },
