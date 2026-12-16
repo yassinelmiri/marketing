@@ -1665,3 +1665,146 @@
   outline-offset: 2px;
 }
 
+
+
+/* ---------- UX polish: accessibility, responsive safety and interaction states ---------- */
+.sm-shell,
+.sm-shell * {
+  box-sizing: border-box;
+}
+
+.sm-shell :where(button, a, input, select, textarea) {
+  font: inherit;
+}
+
+.sm-shell :where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--sm-orange-400);
+  outline-offset: 3px;
+}
+
+.sm-shell :where(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+
+.sm-shell :where(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sm-shell :where(p, strong, small, span, a) {
+  overflow-wrap: anywhere;
+}
+
+.sm-shell .sm-btn {
+  min-height: 38px;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.sm-shell .sm-btn:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.sm-shell .sm-panel,
+.sm-shell .sm-account-card,
+.sm-shell .sm-campaign,
+.sm-shell .sm-post-item {
+  min-width: 0;
+}
+
+.sm-shell .sm-section-head {
+  flex-wrap: wrap;
+}
+
+.sm-shell .sm-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sm-shell .sm-table {
+  min-width: 620px;
+}
+
+.sm-shell .sm-modal-backdrop {
+  overscroll-behavior: contain;
+  padding: 16px;
+}
+
+.sm-shell .sm-modal {
+  width: min(100%, 860px);
+  max-height: min(88vh, 920px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.sm-shell .sm-modal__body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sm-shell .sm-empty,
+.sm-shell .sm-chart-empty {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .sm-shell {
+    padding-inline: 12px;
+    padding-bottom: 28px;
+  }
+
+  .sm-shell .sm-panel {
+    padding: 14px;
+    border-radius: 13px;
+  }
+
+  .sm-shell .sm-section-head {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .sm-shell .sm-section-head > :last-child {
+    max-width: 100%;
+  }
+
+  .sm-shell .sm-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sm-shell .sm-modal-backdrop {
+    align-items: flex-end;
+    padding: 8px;
+  }
+
+  .sm-shell .sm-modal {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 16px 16px 10px 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .sm-shell .sm-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sm-shell .sm-btn {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-shell *,
+  .sm-shell *::before,
+  .sm-shell *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
