@@ -1357,7 +1357,8 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
 
           {projectConnections.filter(c => ['facebook', 'instagram', 'linkedin', 'tiktok'].includes(c.platform) && c.status === 'connected').length === 0
             ? <p style={{ marginTop: 16, padding: 14, borderRadius: 12, background: 'rgba(148,163,184,.08)' }}>Aucun compte de publication disponible. Connectez d’abord une plateforme compatible.</p>
-            : <div className="sm-composer-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginTop: 16, alignItems: 'end' }}>
+            : <div className="sm-composer-grid">
+                <div className="sm-composer-fields">
                 <label className="sm-field">
                   <span>Plateforme</span>
                   <select value={postPlatform} disabled={Boolean(editingPostId)} onChange={e => { setPostPlatform(e.target.value); setPostConnectionId(null) }}>
@@ -1412,6 +1413,8 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                   </label>
                 </div>
 
+                </div>
+
                 {/* Aperçu */}
                 <div className="sm-post-preview sm-composer-preview" aria-live="polite">
                   <div className="sm-section-head" style={{ marginBottom: 12 }}>
@@ -1462,6 +1465,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                   </button>
                   {editingPostId && <button type="button" className="sm-btn sm-btn--secondary" onClick={cancelEditingSocialPost} disabled={postSaving}>Annuler</button>}
                   <span style={{ fontSize: 12, color: 'var(--sm-text-muted)' }}>La programmation est enregistrée dans le calendrier. L’envoi automatique nécessite toujours un worker de publication actif.</span>
+                </div>
                 </div>
               </div>}
 
