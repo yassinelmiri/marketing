@@ -83,20 +83,22 @@ export async function GET(request:NextRequest){
     )
     const posts = feed.data.filter((post): post is {id:string;created_time:string} => Boolean(post.id && post.created_time))
     let clickTotal = 0
+    let successfulPostInsights = 0
     for (let index = 0; index < posts.length; index += 5) {
       const batch = posts.slice(index, index + 5)
       const results = await Promise.all(batch.map(async post => {
         try {
-          const response = await metaGraphGet<MetricResult>(post.id + '/insights?metric=post_clicks', token)
+          const response = await metaGraphGet<MetricResult>(post.id + '/insights?metric=post_clicks&period=lifetime', token)
           const metric = response.data?.find(item => item.name === 'post_clicks') ?? response.data?.[0]
           const value = Number(metric?.values?.[0]?.value ?? 0)
-          return {post, value: Number.isFinite(value) ? value : 0}
+          return {post, value: Number.isFinite(value) ? value : 0, ok: true}
         } catch (error) {
           errors.push('post_clicks (' + post.id + '): ' + (error instanceof Error ? error.message : 'Donnée indisponible'))
-          return {post, value: 0}
+          return {post, value: 0, ok: false}
         }
       }))
       for (const result of results) {
+        if (result.ok) successfulPostInsights += 1
         clickTotal += result.value
         const date = result.post.created_time.slice(0, 10)
         const row = daily.get(date) ?? {date, impressions:0, reach:0, engagements:0, clicks:0}
@@ -104,7 +106,8 @@ export async function GET(request:NextRequest){
         daily.set(date, row)
       }
     }
-    metrics.clicks = clickTotal
+    metrics.clicks = posts.length === 0 || successfulPostInsights > 0 ? clickTotal : null
+    if (posts.length > 0 && successfulPostInsights === 0) errors.push('post_clicks: Meta n’a retourné aucune statistique exploitable pour les publications de cette période.')
   } catch (error) {
     errors.push('post_clicks: ' + (error instanceof Error ? error.message : 'Lecture des clics des publications impossible.'))
     metrics.clicks = null
