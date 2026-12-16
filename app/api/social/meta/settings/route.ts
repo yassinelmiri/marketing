@@ -50,7 +50,7 @@ export async function PUT(request: NextRequest) {
   const redirectUri = typeof body.redirectUri === 'string' ? body.redirectUri.trim() : ''
   const graphApiVersion = typeof body.graphApiVersion === 'string' ? body.graphApiVersion.trim() : ''
 
-  if (!/^\\d{8,24}$/.test(appId)) {
+  if (!/^\d{8,24}$/.test(appId)) {
     return NextResponse.json({ error: 'Meta App ID invalide.' }, { status: 400 })
   }
   try {
@@ -61,7 +61,7 @@ export async function PUT(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'URL de callback invalide.' }, { status: 400 })
   }
-  if (!/^v\\d+\\.0$/.test(graphApiVersion)) {
+  if (!/^v\d+\.0$/.test(graphApiVersion)) {
     return NextResponse.json({ error: 'Version Graph API invalide (ex. v27.0).' }, { status: 400 })
   }
 
