@@ -61,7 +61,7 @@ export async function getMetaOAuthConfig(userId: number): Promise<MetaOAuthConfi
   if (!row.app_id || !row.encrypted_app_secret || !row.redirect_uri || !row.graph_api_version) {
     throw new Error('Votre configuration Meta est incomplète. Vérifiez vos paramètres personnels.')
   }
-  if (!/^v\\d+\\.0$/.test(row.graph_api_version)) throw new Error('Version Graph API enregistrée invalide.')
+  if (!/^v\d+\.0$/.test(row.graph_api_version)) throw new Error('Version Graph API enregistrée invalide.')
   return {
     appId: String(row.app_id),
     appSecret: decryptSecret(String(row.encrypted_app_secret)),
@@ -73,7 +73,7 @@ export async function getMetaOAuthConfig(userId: number): Promise<MetaOAuthConfi
 // Graph API version is deployment-wide; application credentials remain member-specific.
 export async function metaGraphVersion() {
   const version = process.env.META_GRAPH_API_VERSION || 'v27.0'
-  if (!/^v\\d+\\.0$/.test(version)) throw new Error('META_GRAPH_API_VERSION invalide.')
+  if (!/^v\d+\.0$/.test(version)) throw new Error('META_GRAPH_API_VERSION invalide.')
   return version
 }
 
