@@ -30,7 +30,7 @@ const LinkedinBrandIcon = ({ size = 18, color = '#0a66c2' }: BrandIconProps) => 
   </svg>
 )
 type Project = { id: number; name: string; description: string; color: string; is_active: boolean; connection_count: number }
-type Connection = { id: number; project_id: number; platform: string; provider_account_id: string; account_name: string; account_url: string; status: string; connected_by?: number | null; token_expires_at: string | null; last_checked_at: string | null; metadata: Record<string, unknown> }
+type Connection = { id: number; project_id: number; platform: string; provider_account_id: string; account_name: string; account_url: string; status: string; connected_by?: number | null; shared_by_count?: number; connected_by_user_ids?: number[]; token_expires_at: string | null; last_checked_at: string | null; metadata: Record<string, unknown> }
 type PageInsights = { page?: { id: string; name: string }; platform?: 'facebook' | 'instagram'; range?: string; since?: string; until?: string; metrics: { impressions: number | null; reach: number | null; engagements: number | null; clicks: number | null }; daily?: Array<{ date: string; impressions: number; reach: number; engagements: number; clicks: number }>; syncedAt?: string; errors?: string[] }
 type Insights = { totals: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }; comparison?: { previousRange: { since: string; until: string }; totals: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }; accounts: Array<{ accountId: string; accountName: string; impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }>; successfulAccounts: number; failedAccounts: number }; accounts?: Array<{ accountId: string; accountName: string; impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number }>; daily?: Array<{ date: string; impressions: number; clicks: number; spend: number }>; errors: string[]; range: string; connectedAccounts: number; successfulAccounts?: number; failedAccounts?: number; noDataAccounts?: number; accountsAttempted?: number; syncedAt?: string; currency?: string | null }
 type AdCampaign = { id: string; name: string; objective: string; status: string; connectionId: number; accountName: string; currency?: string | null; daily_budget?: string; lifetime_budget?: string; start_time?: string; stop_time?: string; performance?: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number; cpm?: number; results?: number; costPerResult?: number | null } | null }
@@ -583,6 +583,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                     <span className="sm-account-card__body">
                       <strong>{conn.account_name}</strong>
                       <small>{conn.provider_account_id}</small>
+                      {isAdmin && (conn.shared_by_count ?? 1) > 1 && <small className="sm-shared-note">Partagée par {conn.shared_by_count} membres</small>}
                     </span>
                     <span className="sm-account-card__status" style={{ color: conn.status === 'connected' ? 'var(--sm-green)' : 'var(--sm-amber)' }}>
                       {conn.status === 'connected' ? 'Connecté' : 'Déconnecté'}
@@ -633,8 +634,8 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       <div className="sm-header">
         <div>
           <span className="sm-eyebrow">Social Media & Ads Manager</span>
-          <h2>Tous vos réseaux, compte par compte</h2>
-          <p className="sm-muted" style={{ margin: 0 }}>Connectez les vrais comptes sociaux et publicitaires via les API officielles.</p>
+          <h2>{isAdmin ? 'Vue globale des réseaux sociaux' : 'Tous vos réseaux, compte par compte'}</h2>
+          <p className="sm-muted" style={{ margin: 0 }}>{isAdmin ? 'Toutes les pages autorisées par les membres, regroupées sans doublons.' : 'Connectez vos comptes sociaux et publicitaires via les API officielles.'}</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="sm-btn sm-btn--secondary" type="button" onClick={() => void refresh()} disabled={loading}>
@@ -772,8 +773,8 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 <div className="sm-section-head">
                   <div style={{ minWidth: 0 }}>
                     <span className="sm-eyebrow">Connexion centralisée</span>
-                    <h3 style={{ marginTop: 6 }}>Comptes Meta connectés</h3>
-                    <p>Gérez vos Pages Facebook, comptes Instagram et comptes publicitaires depuis un seul espace. Les données historiques sont conservées lors d’une déconnexion.</p>
+                    <h3 style={{ marginTop: 6 }}>{isAdmin ? 'Toutes les pages et tous les comptes Meta' : 'Comptes Meta connectés'}</h3>
+                    <p>{isAdmin ? 'Chaque Page Facebook ou compte Instagram partagé entre plusieurs membres apparaît une seule fois. Les connexions individuelles restent séparées.' : 'Gérez vos Pages Facebook, comptes Instagram et comptes publicitaires depuis un seul espace. Les données historiques sont conservées lors d’une déconnexion.'}</p>
                     <p className="sm-muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
                       {activeMetaConnections.length} compte(s) Meta actif(s)
                     </p>
@@ -853,7 +854,10 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                                   {group.map(conn => (
                                     <div key={conn.id} className="sm-account-card" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                       <button type="button" onClick={() => setSelectedDetail({ kind: 'connection', item: conn })} style={{ flex: 1, minWidth: 0, padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
-                                        <span className="sm-account-card__body"><strong style={{ fontSize: 13 }}>{conn.account_name}</strong></span>
+                                        <span className="sm-account-card__body">
+                                        <strong style={{ fontSize: 13 }}>{conn.account_name}</strong>
+                                        {isAdmin && (conn.shared_by_count ?? 1) > 1 && <small className="sm-shared-note">Partagé par {conn.shared_by_count} membres</small>}
+                                      </span>
                                       </button>
                                       <span className="sm-account-card__status" style={{ color: conn.status === 'connected' ? 'var(--sm-green)' : 'var(--sm-amber)' }}>
                                         {conn.status === 'connected' ? 'Connecté' : 'Déconnecté'}
