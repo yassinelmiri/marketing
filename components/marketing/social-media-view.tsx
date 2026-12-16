@@ -217,6 +217,14 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       .finally(() => { if (!controller.signal.aborted) setAdminAdPagesLoading(false) })
     return () => controller.abort()
   }, [isAdmin, adminSelectedAdAccountId])
+  const campaignStatusStats = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const campaign of adCampaigns) {
+      const status = String(campaign.status || 'UNKNOWN').toUpperCase()
+      counts.set(status, (counts.get(status) ?? 0) + 1)
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])
+  }, [adCampaigns])
   const syncMetaPublishedPosts = useCallback(async (force = false) => {
     const connectionScope = connections
       .filter(connection => ['facebook', 'instagram'].includes(connection.platform) && connection.status === 'connected')
