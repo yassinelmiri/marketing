@@ -28,8 +28,8 @@ function decryptSecret(value: string) {
   return Buffer.concat([decipher.update(Buffer.from(encryptedText, 'base64')), decipher.final()]).toString('utf8')
 }
 
-// Tokens and the Meta App Secret share the existing server-side encryption key.
-// Do not rotate META_TOKEN_ENCRYPTION_KEY without re-encrypting all stored Meta tokens.
+// Meta App Secrets and access tokens are encrypted with the server master key.
+// Never rotate META_TOKEN_ENCRYPTION_KEY without re-encrypting stored credentials.
 export function encryptMetaToken(token: string) {
   return encryptSecret(token)
 }
@@ -49,17 +49,19 @@ export type MetaOAuthConfig = {
   graphApiVersion: string
 }
 
-export async function getMetaOAuthConfig(): Promise<MetaOAuthConfig> {
+export async function getMetaOAuthConfig(userId: number): Promise<MetaOAuthConfig> {
+  if (!Number.isSafeInteger(userId) || userId <= 0) throw new Error('Utilisateur Meta invalide.')
   const result = await db.query(
     `SELECT app_id, encrypted_app_secret, redirect_uri, graph_api_version
-       FROM public.social_meta_settings WHERE id = 1 LIMIT 1`,
+       FROM public.social_meta_member_settings WHERE user_id = $1 LIMIT 1`,
+    [userId],
   )
   const row = result.rows[0]
-  if (!row) throw new Error('Configuration Meta absente. Un administrateur doit la renseigner dans Paramètres.')
+  if (!row) throw new Error('Vous devez renseigner votre propre Meta App ID et Meta App Secret dans Paramètres.')
   if (!row.app_id || !row.encrypted_app_secret || !row.redirect_uri || !row.graph_api_version) {
-    throw new Error('Configuration Meta incomplète. Vérifiez les paramètres administrateur.')
+    throw new Error('Votre configuration Meta est incomplète. Vérifiez vos paramètres personnels.')
   }
-  if (!/^v\d+\.0$/.test(row.graph_api_version)) throw new Error('Version Graph API enregistrée invalide.')
+  if (!/^v\\d+\\.0$/.test(row.graph_api_version)) throw new Error('Version Graph API enregistrée invalide.')
   return {
     appId: String(row.app_id),
     appSecret: decryptSecret(String(row.encrypted_app_secret)),
@@ -68,8 +70,11 @@ export async function getMetaOAuthConfig(): Promise<MetaOAuthConfig> {
   }
 }
 
+// Graph API version is deployment-wide; application credentials remain member-specific.
 export async function metaGraphVersion() {
-  return (await getMetaOAuthConfig()).graphApiVersion
+  const version = process.env.META_GRAPH_API_VERSION || 'v27.0'
+  if (!/^v\\d+\\.0$/.test(version)) throw new Error('META_GRAPH_API_VERSION invalide.')
+  return version
 }
 
 export function hashOAuthState(state: string) {
@@ -78,7 +83,7 @@ export function hashOAuthState(state: string) {
 
 export async function metaGraphGet<T = Record<string, unknown>>(path: string, accessToken: string): Promise<T> {
   const version = await metaGraphVersion()
-  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\//, '')}`)
+  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\\//, '')}`)
   url.searchParams.set('access_token', accessToken)
   const response = await fetch(url, { cache: 'no-store' })
   const data = await response.json().catch(() => ({}))
@@ -91,7 +96,7 @@ export async function metaGraphGet<T = Record<string, unknown>>(path: string, ac
 
 export async function metaGraphPost<T = Record<string, unknown>>(path: string, accessToken: string, fields: Record<string, string>): Promise<T> {
   const version = await metaGraphVersion()
-  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\//, '')}`)
+  const url = new URL(`https://graph.facebook.com/${version}/${path.replace(/^\\//, '')}`)
   const body = new URLSearchParams({ ...fields, access_token: accessToken })
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, cache: 'no-store' })
   const data = await response.json().catch(() => ({}))
