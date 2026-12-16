@@ -19,6 +19,8 @@ type MetaPost = {
   media_url?: string
   thumbnail_url?: string
   media_type?: string
+  is_published?: boolean
+  attachments?: { data?: Array<{ media?: { image?: { src?: string }; source?: string }; type?: string; url?: string }> }
 }
 
 type MetaList = { data?: MetaPost[] }
@@ -67,11 +69,11 @@ export async function GET() {
       try {
         const token = decryptMetaToken(connection.encrypted_access_token)
         const path = connection.platform === 'facebook'
-          ? `${connection.provider_account_id}/published_posts?fields=id,message,created_time,permalink_url,full_picture&limit=25`
+          ? `${connection.provider_account_id}/feed?fields=id,message,created_time,permalink_url,full_picture,is_published,attachments{media,type,url}&limit=50`
           : `${connection.provider_account_id}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=25`
         const response = await metaGraphGet<MetaList>(path, token)
         for (const item of response.data ?? []) {
-          if (!item.id) continue
+          if (!item.id || (connection.platform === 'facebook' && item.is_published === false)) continue
           posts.push({
             id: `meta:${connection.platform}:${item.id}`,
             platform: connection.platform,
@@ -79,9 +81,9 @@ export async function GET() {
             caption: item.message ?? item.caption ?? '',
             published_at: item.created_time ?? item.timestamp ?? null,
             permalink: item.permalink_url ?? item.permalink ?? null,
-            media_url: item.media_url ?? item.full_picture ?? null,
+            media_url: item.media_url ?? item.full_picture ?? item.attachments?.data?.[0]?.media?.source ?? item.attachments?.data?.[0]?.media?.image?.src ?? null,
             media_type: item.media_type ?? (item.full_picture ? 'IMAGE' : null),
-            thumbnail_url: item.thumbnail_url ?? item.full_picture ?? item.media_url ?? null,
+            thumbnail_url: item.thumbnail_url ?? item.full_picture ?? item.media_url ?? item.attachments?.data?.[0]?.media?.image?.src ?? null,
           })
         }
       } catch (error) {
