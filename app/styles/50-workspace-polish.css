@@ -5207,3 +5207,24 @@
     transition: none !important;
   }
 }
+
+
+/* Page widths — Administration and Paramètres */
+.workspace-root .workspace-section:has(.admin-users-panel) {
+  width: 100%;
+  max-width: 1540px;
+  margin-inline: auto;
+}
+
+.workspace-root .settings-page {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+}
+
+@media (max-width: 760px) {
+  .workspace-root .workspace-section:has(.admin-users-panel),
+  .workspace-root .settings-page {
+    max-width: 100%;
+  }
+}
