@@ -19,8 +19,6 @@ import {
   type Contact,
   type ListeContact,
   type User,
-  type Campagne,
-  type CampagneListe,
   type ListeContactContact,
 } from '@/lib/storage'
 import {
@@ -30,21 +28,16 @@ import {
   createContact,
   updateContact,
   setContactListes,
-  setCampagneListes,
-  setListeCampagnes,
 } from '@/lib/data/marketing-data'
 import { useToast } from '@/components/ui/toast'
 import { formatDate } from './shared'
 import { IMPORT_FIELD_OPTIONS, buildImportMapping } from '@/lib/contacts/import-mapping'
 import { parseContactImportFile } from '@/lib/contacts/file-parser'
-import { getVisibleListes, buildContactListNamesByContactId, buildCampaignIdsByListeId } from '@/lib/contacts/list-view-utils'
+import { getVisibleListes, buildContactListNamesByContactId } from '@/lib/contacts/list-view-utils'
 
 interface ListesViewProps {
   user: User
   listes: ListeContact[]
-  campagnes: Campagne[]
-  campagneListes: CampagneListe[]
-  campagneMembres: { id: number; campagne_id: number; user_id: number }[]
   teamUsers: User[]
   onRefresh: () => void
   contactCount: number
@@ -90,7 +83,7 @@ type BackgroundImportJob = {
   updated_at?: string
 }
 
-export function ListesView({ user, listes, campagnes, campagneListes, campagneMembres, contactCount, contactListCounts, teamUsers, onRefresh }: ListesViewProps) {
+export function ListesView({ user, listes, contactCount, contactListCounts, teamUsers, onRefresh }: ListesViewProps) {
   const toast = useToast()
 
   const [selectedListeId, setSelectedListeId] = useState<number | null>(listes[0]?.id ?? null)
@@ -116,7 +109,6 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const [savingListe, setSavingListe] = useState(false)
   const [editingListe, setEditingListe] = useState<ListeContact | null>(null)
   const [listeForm, setListeForm] = useState(emptyListeForm)
-  const [listeCampagneIds, setListeCampagneIds] = useState<number[]>([])
   const [listeSearch, setListeSearch] = useState('')
   const [listeDateFilter, setListeDateFilter] = useState<'all' | 'today' | '7d' | '30d'>('all')
   const [listeSort, setListeSort] = useState<'date-desc' | 'date-asc' | 'name-asc' | 'name-desc'>('date-desc')
@@ -183,16 +175,13 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
     }
   }, [selectedListeId])
 
-  const allCampagnes = campagnes
   const visibleListes = useMemo(() => getVisibleListes({
     listes,
-    campagneListes,
-    campagneMembres,
     user,
     search: listeSearch,
     dateFilter: listeDateFilter,
     sort: listeSort,
-  }), [listes, campagneListes, campagneMembres, user.id, user.role_id, listeSearch, listeDateFilter, listeSort])
+  }), [listes, user.id, user.role_id, listeSearch, listeDateFilter, listeSort])
   const paginatedListes = useMemo(
     () => visibleListes.slice((listePage - 1) * listePageSize, listePage * listePageSize),
     [visibleListes, listePage, listePageSize],
@@ -200,11 +189,8 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   const selectedListe = listes.find((l) => l.id === selectedListeId) ?? null
   const listeContacts = contacts
   const selectedContactIdSet = useMemo(() => new Set(selectedContactIds), [selectedContactIds])
-  const listeCampagneIdSet = useMemo(() => new Set(listeCampagneIds), [listeCampagneIds])
   const contactListeIdSet = useMemo(() => new Set(contactListeIds), [contactListeIds])
   const teamUsersById = useMemo(() => new Map(teamUsers.map((member) => [member.id, member])), [teamUsers])
-  const campaignIdsByListeId = useMemo(() => buildCampaignIdsByListeId(campagneListes), [campagneListes])
-  const selectedListeCampaignCount = selectedListe ? (campaignIdsByListeId.get(selectedListe.id)?.length ?? 0) : 0
   const mappedImportFieldSet = useMemo(() => new Set(Object.values(importMapping).filter(Boolean)), [importMapping])
   const contactListNamesByContactId = useMemo(
     () => buildContactListNamesByContactId(contactLinks, listes),
@@ -279,7 +265,6 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   // ── Handlers liste ───────────────────────────────────
   function openCreateListe() {
     setEditingListe(null)
-    setListeCampagneIds([])
     const me = user
     setListeForm({
       nom: '',
@@ -293,7 +278,6 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
   }
   function openEditListe(l: ListeContact) {
     setEditingListe(l)
-    setListeCampagneIds(campaignIdsByListeId.get(l.id) ?? [])
     setListeForm({
       nom: l.nom,
       description: l.description,
@@ -321,7 +305,6 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
           note: listeForm.note,
           ajoute_par_nom: listeForm.ajoute_par_nom,
         })
-        await setListeCampagnes(editingListe.id, listeCampagneIds)
       } else {
         const created = await createListe({
           nom: listeForm.nom.trim(),
@@ -331,14 +314,6 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
           ajoute_par_nom: `${user.prenom} ${user.nom}`.trim(),
           created_by: user.id,
         })
-        if (listeCampagneIds.length > 0) {
-          try {
-            await setListeCampagnes(created.id, listeCampagneIds)
-          } catch (error) {
-            await deleteListeInDb(created.id)
-            throw error
-          }
-        }
         setSelectedListeId(created.id)
       }
 
@@ -605,7 +580,6 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
           <article className="data-overview-card"><span>Listes enregistrées</span><strong>{listes.length}</strong><small>Audiences disponibles</small></article>
           <article className="data-overview-card"><span>Contacts au total</span><strong>{contactCount}</strong><small>Contacts centralisés</small></article>
           <article className="data-overview-card"><span>Contacts dans la liste</span><strong>{selectedListCount}</strong><small>{selectedListe?.nom || 'Aucune liste sélectionnée'}</small></article>
-          <article className="data-overview-card"><span>Campagnes associées</span><strong>{selectedListeCampaignCount}</strong><small>Campagnes liées à la sélection</small></article>
         </div>
       <div className="bases-layout data-split-layout">
         {/* Colonne 1 : listes */}
@@ -912,23 +886,6 @@ export function ListesView({ user, listes, campagnes, campagneListes, campagneMe
                   <span>Nom de la liste</span>
                   <input value={listeForm.nom} onChange={(e) => setListeForm({ ...listeForm, nom: e.target.value })} placeholder="Prospects Q1" />
                 </label>
-                <div className="form-grid-full liste-campaign-field">
-                  <span className="form-label">Campagnes associées (facultatif)</span>
-                  <p className="form-hint">Sélectionnez une ou plusieurs campagnes pour cette liste.</p>
-                  {allCampagnes.length === 0 ? <p className="form-hint">Aucune campagne disponible.</p> : (
-                    <div className="liste-campaign-options">
-                      {allCampagnes.map((campagne) => {
-                        const checked = listeCampagneIdSet.has(campagne.id)
-                        return (
-                          <label key={campagne.id} className={`liste-campaign-option${checked ? ' is-selected' : ''}`}>
-                            <input type="checkbox" checked={checked} onChange={() => setListeCampagneIds((current) => checked ? current.filter((id) => id !== campagne.id) : [...current, campagne.id])} />
-                            <span>{campagne.titre}</span>
-                          </label>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
                 <label className="form-grid-full">
                   <span>Cible</span>
                   <input value={listeForm.cible} onChange={(e) => setListeForm({ ...listeForm, cible: e.target.value })} placeholder="Prospects, clients VIP, secteur retail…" />
