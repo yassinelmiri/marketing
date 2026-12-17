@@ -16,13 +16,7 @@ async function authorize() {
   const canReadAll = await hasPermission(user, 'listes.read')
   let assignedListIds: number[] = []
   if (!canReadAll) {
-    const assigned = await db.query(
-      `SELECT DISTINCT cl.liste_id
-         FROM campagne_listes cl
-         JOIN campagne_membres cm ON cm.campagne_id = cl.campagne_id
-        WHERE cm.user_id = $1`,
-      [user.id],
-    )
+    const assigned = await db.query('SELECT id AS liste_id FROM listes WHERE created_by=$1', [user.id])
     assignedListIds = assigned.rows.map((row) => Number(row.liste_id))
   }
   return { user, canReadAll, assignedListIds } as const
@@ -49,13 +43,13 @@ export async function GET(request: NextRequest) {
   try {
     if (request.nextUrl.searchParams.get('counts') === '1') {
       const params = auth.canReadAll ? [] : [auth.user.id]
-      const filter = auth.canReadAll ? '' : 'WHERE EXISTS (SELECT 1 FROM liste_contacts lc JOIN campagne_listes cl ON cl.liste_id=lc.liste_id JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id WHERE lc.contact_id=c.id AND cm.user_id=$1)'
+      const filter = auth.canReadAll ? '' : 'WHERE c.created_by=$1 OR EXISTS (SELECT 1 FROM liste_contacts lc JOIN listes l ON l.id=lc.liste_id WHERE lc.contact_id=c.id AND l.created_by=$1)'
       const total = await db.query(`SELECT count(*)::int AS total FROM contacts c ${filter}`, params)
       const counts = await db.query(
         `SELECT lc.liste_id, count(DISTINCT lc.contact_id)::int AS contact_count
            FROM liste_contacts lc
-           ${auth.canReadAll ? '' : 'JOIN campagne_listes cl ON cl.liste_id=lc.liste_id JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id'}
-          ${auth.canReadAll ? '' : 'WHERE cm.user_id=$1'}
+           ${auth.canReadAll ? '' : 'JOIN listes l ON l.id=lc.liste_id'}
+          ${auth.canReadAll ? '' : 'WHERE l.created_by=$1'}
           GROUP BY lc.liste_id`,
         params,
       )
@@ -139,9 +133,8 @@ export async function POST(request: NextRequest) {
       const existing = await client.query(
         `SELECT c.id FROM contacts c
           WHERE c.id=$1 AND ($2::boolean OR c.created_by=$3 OR EXISTS (
-            SELECT 1 FROM liste_contacts lc JOIN campagne_listes cl ON cl.liste_id=lc.liste_id
-            JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
-            WHERE lc.contact_id=c.id AND cm.user_id=$3
+            SELECT 1 FROM liste_contacts lc JOIN listes l ON l.id=lc.liste_id
+            WHERE lc.contact_id=c.id AND l.created_by=$3
           ))`,
         [contactId,auth.canReadAll,auth.user.id],
       )
@@ -203,9 +196,8 @@ export async function POST(request: NextRequest) {
       const current = await client.query(
         `SELECT c.id FROM contacts c
           WHERE c.id=$1 AND ($2::boolean OR c.created_by=$3 OR EXISTS (
-            SELECT 1 FROM liste_contacts lc JOIN campagne_listes cl ON cl.liste_id=lc.liste_id
-            JOIN campagne_membres cm ON cm.campagne_id=cl.campagne_id
-            WHERE lc.contact_id=c.id AND cm.user_id=$3
+            SELECT 1 FROM liste_contacts lc JOIN listes l ON l.id=lc.liste_id
+            WHERE lc.contact_id=c.id AND l.created_by=$3
           ))`,
         [id,auth.canReadAll,auth.user.id],
       )
