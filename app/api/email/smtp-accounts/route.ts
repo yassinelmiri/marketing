@@ -1,22 +1,18 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
+import { authorizeEmailAccess } from '@/lib/api/email-auth'
 import nodemailer from 'nodemailer'
 import { encryptSmtpPassword, decryptSmtpPassword } from '@/lib/email/smtp-crypto'
-import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 async function access() {
-  const profile = await getCurrentUser()
-  if (!profile) return { response: NextResponse.json({ error: 'Authentification requise.' }, { status: 401 }) } as const
-  const isAdmin = await hasFullWorkspaceAccess(profile.role_id)
-  if (!isAdmin && !(await hasPermission(profile,'email.access'))) {
-    return { response: NextResponse.json({ error: 'Accès au module E-mail refusé.' }, { status: 403 }) } as const
-  }
-  return { profile, isAdmin } as const
+  return authorizeEmailAccess({
+    unauthenticated: 'Authentification requise.',
+    forbidden: 'Accès au module E-mail refusé.',
+  })
 }
 const bad = (message: string,status=400) => NextResponse.json({error:message},{status})
 
