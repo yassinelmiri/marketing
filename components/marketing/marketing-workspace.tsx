@@ -262,8 +262,6 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     const permissionSet = new Set(currentUser.permissions)
     return NAV_ITEMS.filter((item) => {
       if (item.adminOnly) return false
-      if (item.key === 'prospection') return true
-
       return permissionSet.has(item.key as ViewKey)
     })
   }, [currentUser, isAdmin])
