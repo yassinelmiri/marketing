@@ -29,7 +29,7 @@ export const NAV_ITEMS: NavigationItem[] = [
 export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   dashboard: { title: 'Tableau de bord', subtitle: 'Retrouvez en un coup d’œil vos campagnes, vos contacts et l’activité de votre équipe.' },
   prospection: { title: 'Prospection', subtitle: 'Recherchez des prospects, créez des listes ciblées et suivez vos actions de contact.' },
-  campagnes: { title: 'Campagnes', subtitle: 'Créez vos campagnes, associez vos listes de contacts et suivez leur avancement.' },
+  campagnes: { title: 'Suivi des envois', subtitle: 'Suivez en temps réel la progression des envois E-mail, WhatsApp et SMS.' },
   listes: { title: 'Listes & contacts', subtitle: 'Ajoutez des contacts, classez-les dans des listes et retrouvez facilement leurs informations.' },
   tasks: { title: 'Gestion des tâches', subtitle: 'Créez des tâches, attribuez un responsable et suivez chaque étape jusqu’à la réalisation.' },
   whatsapp: { title: 'Campagnes WhatsApp', subtitle: 'Importez vos contacts, préparez vos messages et suivez les envois manuels via WhatsApp Web.' },
