@@ -131,6 +131,10 @@ export function DashboardView({
 
 
   const selectedCampagne = campagnes.find((c) => c.id === selectedCampagneId) ?? null
+
+  const [selectedSendingCampaignId, setSelectedSendingCampaignId] = useState<string | null>(null)
+  const selectedSendingCampaign = sendingCampaigns.find((item) => item.id === selectedSendingCampaignId) ?? null
+  const recentSendingCampaigns = useMemo(() => [...sendingCampaigns].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)).slice(0, 5), [sendingCampaigns])
   const averageResponseMs = useMemo(
     () => speedHistory.length ? Math.round(speedHistory.reduce((sum, point) => sum + point.ms, 0) / speedHistory.length) : null,
     [speedHistory],
@@ -240,16 +244,17 @@ export function DashboardView({
           <article className="kpi-main-panel kpi-alert-panel">
             <div className="kpi-panel-title"><div><strong>Points à surveiller</strong><span>Diagnostic opérationnel</span></div><Activity/></div>
             {[
-              { label: 'Campagnes en brouillon', value: diagnostic.drafts, warning: diagnostic.drafts > 0 },
+              { label: 'Envois en échec', value: sendingCampaignStats.failed, warning: sendingCampaignStats.failed > 0 },
+              { label: 'Messages en attente', value: sendingCampaignStats.pending, warning: sendingCampaignStats.pending > 0 },
               { label: 'Tâches en retard', value: moduleStats.tasks.late, warning: moduleStats.tasks.late > 0 },
-              { label: 'Échecs e-mail', value: moduleStats.email.failed, warning: moduleStats.email.failed > 0 },
             ].map((item) => <div className="kpi-alert-row" key={item.label}><span className={item.warning ? 'warning' : 'ok'}/><span>{item.label}</span><strong><AnimatedDashboardValue value={item.value}/></strong></div>)}
-            <div className="kpi-alert-foot">{diagnostic.health >= 70 ? 'Votre organisation est globalement bien suivie.' : 'Consultez les alertes et recommandations pour améliorer le suivi.'}</div>
+            <div className="kpi-alert-foot">{!sendingCampaignsLoaded ? 'Chargement des alertes de campagne…' : sendingCampaignStats.failed > 0 ? 'Des envois ont échoué : consultez le suivi des campagnes pour identifier les causes.' : sendingCampaignStats.pending > 0 ? 'Des messages sont encore en attente de traitement.' : 'Aucun échec ou message en attente signalé dans les campagnes.'}</div>
           </article>
           <article className="kpi-main-panel kpi-recent-panel" role="button" tabIndex={0} aria-label="Ouvrir les campagnes récentes" style={{ cursor: 'pointer' }} onClick={() => onNavigate('campagnes')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNavigate('campagnes') } }}>
-            <div className="kpi-panel-title"><div><strong>Dernières campagnes</strong><span>Activité récente du CRM</span></div><Clock/></div>
-            {recent.slice(0,4).map((item) => <div className="kpi-recent-row" key={item.id}><div><strong>{item.titre}</strong><span>{formatDate(item.date_modification)}</span></div><span className={`status-pill ${STATUS_COLORS[item.status]}`}>{STATUS_LABELS[item.status]}</span></div>)}
-            {recent.length === 0 && <p className="kpi-no-data">Aucune campagne enregistrée.</p>}
+            <div className="kpi-panel-title"><div><strong>Dernières campagnes</strong><span>Dernières opérations Email, WhatsApp et SMS</span></div><Clock/></div>
+            {recentSendingCampaigns.slice(0,4).map((item) => <div className="kpi-recent-row" key={item.id}><div><strong>{item.name}</strong><span>{item.channel.toUpperCase()} · {formatDate(item.updated_at)}</span></div><span className="status-pill">{item.sent}/{item.total} envoyés</span></div>)}
+            {sendingCampaignsLoaded && recentSendingCampaigns.length === 0 && <p className="kpi-no-data">Aucune opération d’envoi enregistrée.</p>}
+            {!sendingCampaignsLoaded && <p className="kpi-no-data">Chargement des campagnes…</p>}
           </article>
         </div>
         <div className="kpi-module-grid">
@@ -278,130 +283,44 @@ export function DashboardView({
 
       <div className="workspace-panels">
         <div className="workspace-panel">
-          <div className="workspace-panel-header">
-            <h2>Campagnes récentes</h2>
-            <span>{dashboardCampaigns.length} au total</span>
-          </div>
-          {recent.length === 0 ? (
-            <div className="workspace-empty">
-              <BarChart3 aria-hidden="true" />
-              <p>Aucune campagne pour le moment.</p>
-              <span>{isAdmin ? 'Les campagnes créées par les équipes apparaîtront ici.' : 'Créez votre première campagne depuis l’onglet « Campagnes ».'}</span>
-            </div>
+          <div className="workspace-panel-header"><h2>Campagnes récentes</h2><span>{sendingCampaignStats.campaigns} opérations</span></div>
+          {!sendingCampaignsLoaded ? (
+            <div className="workspace-empty"><BarChart3 aria-hidden="true"/><p>Chargement des campagnes…</p></div>
+          ) : recentSendingCampaigns.length === 0 ? (
+            <div className="workspace-empty"><BarChart3 aria-hidden="true"/><p>Aucune campagne d’envoi pour le moment.</p><span>Les campagnes Email, WhatsApp et SMS apparaîtront ici après leur création.</span></div>
           ) : (
             <ul className="campagne-list">
-              {recent.map((c) => {
-                const typeName = typeNameById.get(c.type_campagne_id)
-                return (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      className="campagne-list-item"
-                      onClick={() => setSelectedCampagneId(c.id)}
-                    >
-                      <div>
-                        <strong>{c.titre}</strong>
-                        <span>
-                          {typeName ?? '—'}
-                          {c.note ? ` · ${c.note}` : ''}
-                        </span>
-                      </div>
-                      <span className={`status-pill ${STATUS_COLORS[c.status]}`}>
-                        {STATUS_LABELS[c.status]}
-                      </span>
-                      <span className="campagne-list-date">
-                        <CalendarDays aria-hidden="true" /> {formatDate(c.date_modification)}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
+              {recentSendingCampaigns.map((item) => (
+                <li key={item.id}>
+                  <button type="button" className="campagne-list-item" onClick={() => setSelectedSendingCampaignId(item.id)}>
+                    <div><strong>{item.name}</strong><span>{item.channel.toUpperCase()} · {item.sent} envoyé(s) · {item.failed} échec(s)</span></div>
+                    <span className="status-pill">{item.pending > 0 ? `${item.pending} en attente` : item.failed > 0 ? 'Avec erreurs' : 'Traité'}</span>
+                    <span className="campagne-list-date"><CalendarDays aria-hidden="true"/> {formatDate(item.updated_at)}</span>
+                  </button>
+                </li>
+              ))}
             </ul>
           )}
         </div>
-
         <div className="workspace-panel">
           <div className="workspace-panel-header">
-            <h2>{selectedCampagne ? 'Commentaires' : 'Détail de la campagne'}</h2>
-            {selectedCampagne && (
-              <button
-                type="button"
-                className="workspace-icon-button"
-                onClick={() => setSelectedCampagneId(null)}
-                aria-label="Fermer le détail"
-              >
-                <X aria-hidden="true" />
-              </button>
-            )}
+            <h2>Détail de la campagne</h2>
+            {selectedSendingCampaign && <button type="button" className="workspace-icon-button" onClick={() => setSelectedSendingCampaignId(null)} aria-label="Fermer le détail"><X aria-hidden="true"/></button>}
           </div>
-          {!selectedCampagne ? (
-            <div className="workspace-empty">
-              <MessageCircle aria-hidden="true" />
-              <p>Sélectionnez une campagne.</p>
-              <span>Vous pourrez consulter ses détails et y ajouter des commentaires.</span>
-            </div>
+          {!selectedSendingCampaign ? (
+            <div className="workspace-empty"><MessageCircle aria-hidden="true"/><p>Sélectionnez une campagne.</p><span>Consultez le canal, les volumes envoyés, les messages en attente et les échecs.</span></div>
           ) : (
             <div className="campagne-detail">
-              <div className="campagne-detail-head">
-                <h3>{selectedCampagne.titre}</h3>
-                <span className={`status-pill ${STATUS_COLORS[selectedCampagne.status]}`}>
-                  {STATUS_LABELS[selectedCampagne.status]}
-                </span>
-              </div>
+              <div className="campagne-detail-head"><h3>{selectedSendingCampaign.name}</h3><span className="status-pill">{selectedSendingCampaign.status}</span></div>
               <dl className="campagne-detail-grid">
-                <div>
-                  <dt>Type</dt>
-                  <dd>{typeNameById.get(selectedCampagne.type_campagne_id) ?? '—'}</dd>
-                </div>
-                <div><dt>Créée le</dt><dd>{formatDate(selectedCampagne.date_creation)}</dd></div>
-                <div><dt>Cible</dt><dd>{selectedCampagne.cible || '—'}</dd></div>
-                <div><dt>Note</dt><dd>{selectedCampagne.note || '—'}</dd></div>
+                <div><dt>Canal</dt><dd>{selectedSendingCampaign.channel.toUpperCase()}</dd></div>
+                <div><dt>Total destinataires</dt><dd>{selectedSendingCampaign.total}</dd></div>
+                <div><dt>Envoyés</dt><dd>{selectedSendingCampaign.sent}</dd></div>
+                <div><dt>En attente</dt><dd>{selectedSendingCampaign.pending}</dd></div>
+                <div><dt>Échecs</dt><dd>{selectedSendingCampaign.failed}</dd></div>
+                <div><dt>Dernière activité</dt><dd>{formatDate(selectedSendingCampaign.updated_at)}</dd></div>
               </dl>
-
-              <div className="campagne-comments">
-                <h4>Commentaires ({selectedComments.length})</h4>
-                {selectedComments.length === 0 ? (
-                  <p className="campagne-comments-empty">Aucun commentaire pour le moment.</p>
-                ) : (
-                  <ul>
-                    {selectedComments.map((cm) => {
-                      const author = teamUserById.get(cm.user_id)
-                      return (
-                        <li key={cm.id}>
-                          <div className="comment-meta">
-                            <strong>{author ? `${author.prenom} ${author.nom}` : 'Utilisateur'}</strong>
-                            <span>{formatDate(cm.date_creation)}</span>
-                          </div>
-                          <p>{cm.contenu}</p>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-                <form
-                  className="comment-form"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    if (!draft.trim()) {
-                      toast.error('Commentaire vide', 'Écrivez un message avant de publier.')
-                      return
-                    }
-                    onAddComment(selectedCampagne.id, draft.trim())
-                    toast.success('Commentaire ajouté', 'Votre message a été publié.')
-                    setDraft('')
-                  }}
-                >
-                  <textarea
-                    placeholder="Ajouter un commentaire…"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    rows={2}
-                  />
-                  <button type="submit" disabled={!draft.trim()}>
-                    <MessageCircle aria-hidden="true" /> Publier
-                  </button>
-                </form>
-              </div>
+              <div className="campagne-comments"><h4>Progression</h4><div className="kpi-bars"><div className="kpi-bar-row"><span>Traitement</span><div><i className="green" style={{width: `${selectedSendingCampaign.total ? Math.min(100, Math.round((selectedSendingCampaign.sent + selectedSendingCampaign.failed) / selectedSendingCampaign.total * 100)) : 0}%`}}/></div><strong>{selectedSendingCampaign.total ? Math.min(100, Math.round((selectedSendingCampaign.sent + selectedSendingCampaign.failed) / selectedSendingCampaign.total * 100)) : 0}%</strong></div></div></div>
             </div>
           )}
         </div>
