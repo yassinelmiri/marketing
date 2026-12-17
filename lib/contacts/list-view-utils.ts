@@ -1,9 +1,7 @@
-import type { CampagneListe, ListeContact, User } from '@/lib/storage'
+import type { ListeContact, User } from '@/lib/storage'
 
 type VisibleListesOptions = {
   listes: ListeContact[]
-  campagneListes: CampagneListe[]
-  campagneMembres: { id: number; campagne_id: number; user_id: number }[]
   user: Pick<User, 'id' | 'role_id'>
   search: string
   dateFilter: 'all' | 'today' | '7d' | '30d'
@@ -14,8 +12,6 @@ type VisibleListesOptions = {
 /** Applies workspace access, search, date and sorting rules without mutating source lists. */
 export function getVisibleListes({
   listes,
-  campagneListes,
-  campagneMembres,
   user,
   search,
   dateFilter,
@@ -23,17 +19,9 @@ export function getVisibleListes({
   now = new Date(),
 }: VisibleListesOptions): ListeContact[] {
   const query = search.trim().toLocaleLowerCase('fr')
-  const assignedCampaignIds = new Set<number>()
-  for (const assignment of campagneMembres) {
-    if (assignment.user_id === user.id) assignedCampaignIds.add(assignment.campagne_id)
-  }
-  const assignedListeIds = new Set<number>()
-  for (const link of campagneListes) {
-    if (assignedCampaignIds.has(link.campagne_id)) assignedListeIds.add(link.liste_id)
-  }
   const availableLists = Number(user.role_id) === 1
     ? listes
-    : listes.filter((liste) => liste.created_by === user.id || assignedListeIds.has(liste.id))
+    : listes.filter((liste) => Number(liste.created_by) === Number(user.id))
   const dateStart = new Date(now)
   if (dateFilter === 'today') dateStart.setHours(0, 0, 0, 0)
   if (dateFilter === '7d') dateStart.setDate(dateStart.getDate() - 7)
@@ -71,16 +59,3 @@ export function buildContactListNamesByContactId(
   return namesByContactId
 }
 
-
-/** Indexes campaign associations by list to avoid rescanning every link per list. */
-export function buildCampaignIdsByListeId(
-  campagneListes: { liste_id: number; campagne_id: number }[],
-): Map<number, number[]> {
-  const campaignIdsByListeId = new Map<number, number[]>()
-  for (const link of campagneListes) {
-    const campaignIds = campaignIdsByListeId.get(link.liste_id) ?? []
-    campaignIds.push(link.campagne_id)
-    campaignIdsByListeId.set(link.liste_id, campaignIds)
-  }
-  return campaignIdsByListeId
-}
