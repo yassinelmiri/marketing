@@ -1,35 +1,40 @@
-# See https://help.github.com/articles/ignoring-files/ for details.
+# Dependencies
+/node_modules/
 
-# dependencies
-/node_modules
-
-# next.js
+# Next.js build output
 /.next/
 /out/
+/build/
 
-# production
-/build
+# Python virtual environments and bytecode
+/venv/
+/.venv/
+/env/
+**/__pycache__/
+*.py[cod]
+*.pyo
 
-# debug
+# Runtime and generated data
+/scraping-agent/data/
+/.wwebjs_auth/
+/.wwebjs_cache/
+/.wwebjs_remote/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Deployment
+.vercel/
+
+# Logs and debug output
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+*.log
 
-# env files
-.env*
-
-# vercel
-.vercel
-
-# typescript
+# TypeScript generated files
 *.tsbuildinfo
 next-env.d.ts
-
-# Local scraping database and runtime files
-/scraping-agent/data/
-
-# WhatsApp Web runtime authentication/session data (never commit)
-/.wwebjs_auth/
-/.wwebjs_cache/
-\n.wwebjs_auth/\n\n.wwebjs_remote/\n
