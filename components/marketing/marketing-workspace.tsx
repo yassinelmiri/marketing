@@ -29,12 +29,6 @@ import {
 } from '@/lib/storage'
 import {
   loadMarketingData,
-  createCampagne,
-  updateCampagne,
-  deleteCampagne,
-  setCampagneListes,
-  setCampagneMembres,
-  addCampagneComment,
 } from '@/lib/data/marketing-data'
 
 import { type ViewKey } from '@/lib/permissions'
@@ -321,79 +315,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     }
   }
 
-  // ============================================================
-  // CAMPAGNES
-  // ============================================================
-
-  async function handleCreateCampagne(
-    data: Omit<Campagne, 'id' | 'user_id' | 'date_creation' | 'date_modification'>,
-  ): Promise<Campagne | null> {
-    if (!currentUser) return null
-    try {
-      const created = await createCampagne({ ...data, user_id: currentUser.id })
-      await logWorkspaceActivity('campaign_created', `Campagne créée : ${data.titre}`, 'campagne', created.id)
-      await refresh()
-      return created
-    } catch (error) {
-      toast.error('Création impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
-      return null
-    }
-  }
-
-  async function handleUpdateCampagne(
-    id: number,
-    patch: Partial<Pick<Campagne, 'type_campagne_id' | 'titre' | 'cible' | 'note' | 'status'>>,
-  ) {
-    try {
-      await updateCampagne(id, patch)
-      await logWorkspaceActivity('campaign_updated', `Campagne #${id} modifiée`, 'campagne', id)
-      await refresh()
-    } catch (error) {
-      toast.error('Modification impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
-    }
-  }
-
-  async function handleDeleteCampagne(id: number) {
-    try {
-      await deleteCampagne(id)
-      await logWorkspaceActivity('campaign_deleted', `Campagne #${id} supprimée`, 'campagne', id)
-      await refresh()
-    } catch (error) {
-      toast.error('Suppression impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
-    }
-  }
-
-  async function handleSetCampagneMembres(campagneId: number, userIds: number[]) {
-    try {
-      await setCampagneMembres(campagneId, userIds)
-      await logWorkspaceActivity('campaign_members_updated', `Affectation des membres modifiée pour la campagne #${campagneId}`, 'campagne', campagneId)
-      await refresh()
-    } catch (error) {
-      toast.error('Affectation des membres impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
-    }
-  }
-
-  async function handleSetCampagneListes(campagneId: number, listeIds: number[]) {
-    try {
-      await setCampagneListes(campagneId, listeIds)
-      await logWorkspaceActivity('campaign_lists_updated', `Listes associées modifiées pour la campagne #${campagneId}`, 'campagne', campagneId)
-      await refresh()
-    } catch (error) {
-      toast.error('Affectation impossible', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
-      throw error
-    }
-  }
-
-  async function handleAddComment(campagneId: number, contenu: string) {
-    if (!currentUser) return
-    try {
-      await addCampagneComment(campagneId, currentUser.id, contenu)
-      await logWorkspaceActivity('campaign_comment_added', `Commentaire ajouté à la campagne #${campagneId}`, 'campagne', campagneId)
-      await refresh()
-    } catch (error) {
-      toast.error('Commentaire non publié', error instanceof Error ? error.message : 'Erreur PostgreSQL.')
-    }
-  }
+  // Les commentaires des anciennes campagnes ne sont plus utilisés dans le suivi d’envoi.
 
   // ============================================================
   // DÉCONNEXION LOCALE
@@ -619,7 +541,6 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
               campagnes={campagnes}
               campagneMembres={campagneMembres}
               commentaires={commentaires}
-              onAddComment={handleAddComment}
               onNavigate={(view) => {
                 setActiveView(view)
                 setVisitedViews((current) => current.includes(view) ? current : [...current, view])
