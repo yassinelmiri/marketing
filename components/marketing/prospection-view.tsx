@@ -32,6 +32,7 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
   const [filterMode, setFilterMode] = useState('query')
   const [tablePage, setTablePage] = useState(1)
   const [tablePageSize, setTablePageSize] = useState(10)
+  const [selectedContactRows, setSelectedContactRows] = useState<Set<number>>(new Set())
   const tableScrollRef = useRef<HTMLDivElement>(null)
 
   const loadFields = useCallback(async () => {
@@ -167,6 +168,46 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
   const tablePageCount = Math.max(1, Math.ceil((result?.records.length ?? 0) / tablePageSize))
   const safeTablePage = Math.min(tablePage, tablePageCount)
   const tableRows = result?.records.slice((safeTablePage - 1) * tablePageSize, safeTablePage * tablePageSize) ?? []
+  const pageRowIndexes = tableRows.map((_, index) => (safeTablePage - 1) * tablePageSize + index)
+  const selectedContactCount = selectedContactRows.size
+  const allResultsSelected = Boolean(result?.records.length) && selectedContactCount === result!.records.length
+  const pageResultsSelected = pageRowIndexes.length > 0 && pageRowIndexes.every(index => selectedContactRows.has(index))
+
+  function toggleContactRow(index: number) {
+    setSelectedContactRows(current => {
+      const next = new Set(current)
+      if (next.has(index)) next.delete(index)
+      else next.add(index)
+      return next
+    })
+  }
+
+  function toggleAllResultRows() {
+    if (!result) return
+    setSelectedContactRows(allResultsSelected ? new Set() : new Set(result.records.map((_, index) => index)))
+  }
+
+  function toggleCurrentPageRows() {
+    setSelectedContactRows(current => {
+      const next = new Set(current)
+      if (pageResultsSelected) pageRowIndexes.forEach(index => next.delete(index))
+      else pageRowIndexes.forEach(index => next.add(index))
+      return next
+    })
+  }
+
+  function deleteSelectedResults() {
+    if (!result || !selectedContactRows.size) return
+    const removed = selectedContactRows.size
+    setResult(current => current ? {
+      ...current,
+      records: current.records.filter((_, index) => !selectedContactRows.has(index)),
+      total: Math.max(0, current.records.length - removed),
+    } : current)
+    setSelectedContactRows(new Set())
+    setTablePage(1)
+    setNotice(`${removed.toLocaleString('fr-FR')} contact(s) supprimé(s) des résultats de recherche. Aucun contact déjà enregistré dans vos listes n’a été modifié.`)
+  }
   return <section className="workspace-section prospection-page">
     <div className="prospection-panel" style={panel}>
       <header className="prospection-header" style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:14, flexWrap:'wrap', marginBottom:24 }}>
@@ -229,6 +270,18 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
             <div style={mappingGrid}>{PROSPECTION_CANONICAL_FIELDS.map(item=><label key={item.key} style={fieldLabelStyle}>{item.label}<select style={control} value={mapping[item.key] ?? ''} onChange={event=>setMapping(current=>({...current,[item.key]:event.target.value}))}><option value="">Non disponible / ignorer</option>{result.fields.map(field=><option key={field} value={field}>{field}</option>)}</select></label>)}</div>
           </div>
         )}
+        {!autoSave && <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',padding:'12px 14px',marginTop:14,border:'1px solid #e4e7ec',borderRadius:12,background:'#fbfcfe'}}>
+          <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+            <label style={{display:'inline-flex',alignItems:'center',gap:8,fontSize:13,fontWeight:600,color:'#344054',cursor:'pointer'}}>
+              <input type="checkbox" checked={allResultsSelected} onChange={toggleAllResultRows} />
+              Sélectionner tous les contacts ({result.records.length.toLocaleString('fr-FR')})
+            </label>
+            <span style={{fontSize:12,color:'#667085'}}>{selectedContactCount.toLocaleString('fr-FR')} sélectionné(s)</span>
+          </div>
+          <button type="button" onClick={deleteSelectedResults} disabled={!selectedContactCount} style={{...secondary,display:'inline-flex',alignItems:'center',gap:8,color:selectedContactCount?'#b42318':'#98a2b3',borderColor:selectedContactCount?'#fecdca':'#e4e7ec'}}>
+            <Trash2 size={15}/> Supprimer la sélection
+          </button>
+        </div>}
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',marginTop:16,marginBottom:10}}>
           <p style={{fontSize:12,color:'#667085',margin:0}}>Affichage de {result.records.length ? ((safeTablePage - 1) * tablePageSize + 1).toLocaleString('fr-FR') : 0} à {Math.min(safeTablePage * tablePageSize,result.records.length).toLocaleString('fr-FR')} sur {result.records.length.toLocaleString('fr-FR')} contacts · {result.fields.length} colonnes</p>
           <label style={{display:'flex',alignItems:'center',gap:8,fontSize:12,color:'#536075'}}>Lignes par page
@@ -246,8 +299,8 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
         </div>
         <div ref={tableScrollRef} className="prospection-preview-table" tabIndex={0} aria-label="Tableau des résultats, défilement horizontal possible" style={{display:'block',width:'100%',maxWidth:'100%',minWidth:0,overflowX:'auto',overflowY:'auto',overscrollBehaviorX:'contain',WebkitOverflowScrolling:'touch',border:'1px solid #e7eaf0',borderRadius:12,scrollbarWidth:'auto'}}>
           <table style={{width:'max-content',minWidth:'100%',borderCollapse:'collapse'}}>
-            <thead><tr style={{background:'#f8f9fc',textAlign:'left'}}>{result.fields.map(field=><th key={field} style={{...th,whiteSpace:'nowrap',minWidth:150}} title={field}>{getProspectionFieldLabel(field)}</th>)}</tr></thead>
-            <tbody>{tableRows.map((record,index)=><tr key={String(record.id??record.email??record.phone??(safeTablePage+'-'+index))} style={{borderTop:'1px solid #edf0f5'}}>{result.fields.map(field=>{const value=readProspectionField(record,field);return <td key={field} style={{...td,minWidth:150}} title={value == null ? '' : String(value)}>{value == null || value === '' ? '—' : String(value)}</td>})}</tr>)}</tbody>
+            <thead><tr style={{background:'#f8f9fc',textAlign:'left'}}>{!autoSave && <th style={{...th,minWidth:54}}><input aria-label="Sélectionner les contacts de cette page" type="checkbox" checked={pageResultsSelected} onChange={toggleCurrentPageRows}/></th>}{result.fields.map(field=><th key={field} style={{...th,whiteSpace:'nowrap',minWidth:150}} title={field}>{getProspectionFieldLabel(field)}</th>)}</tr></thead>
+            <tbody>{tableRows.map((record,index)=>{const rowIndex=pageRowIndexes[index];return <tr key={String(record.id??record.email??record.phone??rowIndex)} style={{borderTop:'1px solid #edf0f5',background:selectedContactRows.has(rowIndex)?'#fff7ed':undefined}}>{!autoSave && <td style={td}><input aria-label={`Sélectionner le contact ${rowIndex+1}`} type="checkbox" checked={selectedContactRows.has(rowIndex)} onChange={()=>toggleContactRow(rowIndex)}/></td>}{result.fields.map(field=>{const value=readProspectionField(record,field);return <td key={field} style={{...td,minWidth:150}} title={value == null ? '' : String(value)}>{value == null || value === '' ? '—' : String(value)}</td>})}</tr>})}</tbody>
           </table>
         </div>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginTop:12}}>
