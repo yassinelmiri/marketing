@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight, CheckCircle2, Filter, Loader2, Plus, Search, Trash2 } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, CheckCircle2, Eye, EyeOff, Filter, Loader2, Plus, Search, Trash2 } from 'lucide-react'
 import { buildProspectionFieldMapping, getProspectionFieldLabel, PROSPECTION_CANONICAL_FIELDS, readProspectionField } from '@/lib/prospection/view-utils'
 import { fetchJsonWithRetry } from './prospection/client'
 import { PROSPECTION_FILTER_OPERATORS, type FieldFilter, type SearchResult } from './prospection/types'
@@ -27,6 +27,7 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
   const [listName, setListName] = useState('')
   const [listDescription, setListDescription] = useState('')
   const [mapping, setMapping] = useState<Record<string, string>>({})
+  const [showMapping, setShowMapping] = useState(false)
   const [paginationMode, setPaginationMode] = useState('page')
   const [filterMode, setFilterMode] = useState('query')
   const [tablePage, setTablePage] = useState(1)
@@ -206,9 +207,23 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
       {result && <>
         <div style={divider}/>
         <div style={stepHeading}><span style={stepNumber}>2</span><div><h3 style={stepTitle}>Résultats de la requête</h3><p style={sub}>Aperçu des données récupérées depuis l’API avant leur enregistrement.</p></div></div>
-        <div className="prospection-result-stats" style={resultStats}><div><strong>{result.records.length.toLocaleString('fr-FR')}</strong><span>Contacts récupérés</span></div><div><strong>{result.fields.length}</strong><span>Champs disponibles</span></div><div><strong>{activeFilters.length}</strong><span>Critères appliqués</span></div></div>
+        <div className="prospection-result-stats" style={{...resultStats,display:'flex',alignItems:'center',flexWrap:'wrap',gap:'8px 14px',padding:'12px 16px'}}>
+          <span><strong>{result.records.length.toLocaleString('fr-FR')}</strong> : Contacts récupérés</span>
+          <span aria-hidden="true" style={{color:'#98a2b3'}}>|</span>
+          <span><strong>{result.fields.length.toLocaleString('fr-FR')}</strong> : Champs disponibles</span>
+          <span aria-hidden="true" style={{color:'#98a2b3'}}>|</span>
+          <span><strong>{activeFilters.length.toLocaleString('fr-FR')}</strong> : Critères appliqués</span>
+        </div>
         {!autoSave && (
-          <div className="prospection-mapping-panel" style={mappingPanel}>
+          <div style={{display:'flex',justifyContent:'flex-end',marginTop:12}}>
+            <button type="button" onClick={()=>setShowMapping(current=>!current)} aria-expanded={showMapping} aria-controls="prospection-contact-mapping" style={{...secondary,display:'inline-flex',alignItems:'center',gap:8}}>
+              {showMapping ? <EyeOff size={16}/> : <Eye size={16}/>}
+              {showMapping ? 'Masquer la correspondance' : 'Afficher la correspondance des champs'}
+            </button>
+          </div>
+        )}
+        {!autoSave && showMapping && (
+          <div id="prospection-contact-mapping" className="prospection-mapping-panel" style={mappingPanel}>
             <strong style={{fontSize:13,color:'#344054'}}>Correspondance des champs de contacts</strong>
             <p style={sub}>Associez les champs de l’API aux champs de votre base. Les correspondances automatiques peuvent être modifiées.</p>
             <div style={mappingGrid}>{PROSPECTION_CANONICAL_FIELDS.map(item=><label key={item.key} style={fieldLabelStyle}>{item.label}<select style={control} value={mapping[item.key] ?? ''} onChange={event=>setMapping(current=>({...current,[item.key]:event.target.value}))}><option value="">Non disponible / ignorer</option>{result.fields.map(field=><option key={field} value={field}>{field}</option>)}</select></label>)}</div>
