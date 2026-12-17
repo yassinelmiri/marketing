@@ -22,11 +22,31 @@ type ConnectionState = {
 
 const formatNumber = (v: number) => new Intl.NumberFormat('fr-FR').format(v)
 
+function normalizeSmsPhone(value: string) {
+  const raw = value.trim()
+  if (!raw) return { normalized: '', error: 'Saisissez un numéro de téléphone.' }
+  // Autoriser uniquement les séparateurs téléphoniques habituels, pas les lettres.
+  if (!/^[+\d\s().-]+$/.test(raw)) {
+    return { normalized: '', error: 'Le numéro contient des lettres ou des caractères non autorisés.' }
+  }
+  let digits = raw.replace(/[\s().-]/g, '')
+  if (digits.startsWith('00')) digits = '+' + digits.slice(2)
+  if (digits.startsWith('0') && !digits.startsWith('00')) digits = '+212' + digits.slice(1)
+  else if (/^212\d+$/.test(digits)) digits = '+' + digits
+  if (!digits.startsWith('+')) digits = '+' + digits
+  const internationalDigits = digits.slice(1)
+  if (!/^\d{8,15}$/.test(internationalDigits)) {
+    return { normalized: digits, error: 'Format invalide. Utilisez un numéro international, par exemple +2126XXXXXXXX.' }
+  }
+  return { normalized: digits, error: '' }
+}
+
 export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps) {
   const toast = useToast()
   const [connection, setConnection] = useState<ConnectionState | null>(null)
   const [checking, setChecking] = useState(false)
   const [individualPhone, setIndividualPhone] = useState('')
+  const phoneCheck = normalizeSmsPhone(individualPhone)
   const [individualMessage, setIndividualMessage] = useState('')
   const [listId, setListId] = useState('')
   const [listMessage, setListMessage] = useState('')
@@ -79,12 +99,16 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
       toast.error('Formulaire incomplet', 'Renseigne le numéro et le message.')
       return
     }
+    if (phoneCheck.error) {
+      toast.error('Numéro invalide', phoneCheck.error)
+      return
+    }
     setSending(true)
     try {
       const r = await fetch('/api/sms/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: individualPhone.trim(), body: individualMessage.trim() }),
+        body: JSON.stringify({ to: phoneCheck.normalized, body: individualMessage.trim() }),
       })
       const data = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(data.error || 'Envoi impossible.')
@@ -184,7 +208,14 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
         <div className="form-grid">
           <label>
             <span>Numéro du destinataire</span>
-            <input value={individualPhone} onChange={e => setIndividualPhone(e.target.value)} placeholder="+2126XXXXXXXX" autoComplete="tel" inputMode="tel" />
+            <input value={individualPhone} onChange={e => setIndividualPhone(e.target.value)} onBlur={() => { if (phoneCheck.normalized && !phoneCheck.error) setIndividualPhone(phoneCheck.normalized) }} placeholder="+2126XXXXXXXX" autoComplete="tel" inputMode="tel" aria-invalid={Boolean(individualPhone && phoneCheck.error)} />
+            {individualPhone.trim() ? (
+              <small className={phoneCheck.error ? 'sms-phone-error' : 'sms-phone-valid'}>
+                {phoneCheck.error || 'Numéro reconnu : ' + phoneCheck.normalized}
+              </small>
+            ) : (
+              <small>Les espaces, tirets et parenthèses sont supprimés automatiquement. Exemple : 06 12 34 56 78 → +212612345678.</small>
+            )}
           </label>
           <label>
             <span>Nombre de caractères</span>
