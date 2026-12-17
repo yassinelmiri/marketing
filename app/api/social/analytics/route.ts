@@ -124,7 +124,7 @@ export async function GET(request: NextRequest) {
 
   const totals = {
     ads: { impressions: 0, reach: 0, clicks: 0, spend: 0, ctr: 0, cpc: 0, cpm: 0, results: 0, costPerResult: null as number | null },
-    organic: { views: 0, reach: 0, engagements: 0, clicks: 0, engagementRate: null as number | null },
+    organic: { views: 0, reach: 0, engagements: 0, clicks: 0, postClicks: 0, engagementRate: null as number | null },
   }
   const platforms: Array<Record<string, unknown>> = []
   const errors: string[] = []
@@ -179,17 +179,20 @@ export async function GET(request: NextRequest) {
           }
         }
         const metrics = Object.fromEntries(entries)
+        const postClicks = !isInstagram ? metrics.clicks as number | null : null
         const organic = {
           views: metrics.views as number | null,
           reach: metrics.reach as number | null,
           engagements: metrics.engagements as number | null,
           clicks: metrics.clicks as number | null,
+          postClicks,
           engagementRate: metrics.reach && metrics.engagements !== null ? Number((metrics.engagements / metrics.reach * 100).toFixed(2)) : null,
         }
         if (organic.views !== null) totals.organic.views += organic.views
         if (organic.reach !== null) totals.organic.reach += organic.reach
         if (organic.engagements !== null) totals.organic.engagements += organic.engagements
         if (organic.clicks !== null) totals.organic.clicks += organic.clicks
+        if (postClicks !== null) totals.organic.postClicks += postClicks
         platforms.push({ connectionId: Number(account.id), platform: account.platform, accountName: String(account.account_name), metrics: organic })
         organicAccountsOk++
       }
