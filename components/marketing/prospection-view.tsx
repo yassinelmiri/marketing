@@ -270,15 +270,15 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
             <div style={mappingGrid}>{PROSPECTION_CANONICAL_FIELDS.map(item=><label key={item.key} style={fieldLabelStyle}>{item.label}<select style={control} value={mapping[item.key] ?? ''} onChange={event=>setMapping(current=>({...current,[item.key]:event.target.value}))}><option value="">Non disponible / ignorer</option>{result.fields.map(field=><option key={field} value={field}>{field}</option>)}</select></label>)}</div>
           </div>
         )}
-        {!autoSave && <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',padding:'12px 14px',marginTop:14,border:'1px solid #e4e7ec',borderRadius:12,background:'#fbfcfe'}}>
+        {!autoSave && <div className="prospection-selection-toolbar" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',padding:'12px 14px',marginTop:14,border:'1px solid #454950',borderRadius:12,background:'#30343a',color:'#f1f5f9'}}>
           <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-            <label style={{display:'inline-flex',alignItems:'center',gap:8,fontSize:13,fontWeight:600,color:'#344054',cursor:'pointer'}}>
-              <input type="checkbox" checked={allResultsSelected} onChange={toggleAllResultRows} />
+            <label style={{display:'inline-flex',alignItems:'center',gap:8,fontSize:13,fontWeight:650,color:'#f1f5f9',cursor:'pointer'}}>
+              <input className="prospection-selection-checkbox" type="checkbox" checked={allResultsSelected} onChange={toggleAllResultRows} />
               Sélectionner tous les contacts ({result.records.length.toLocaleString('fr-FR')})
             </label>
-            <span style={{fontSize:12,color:'#667085'}}>{selectedContactCount.toLocaleString('fr-FR')} sélectionné(s)</span>
+            <span className="prospection-selection-count" style={{fontSize:12,color:'#cbd5e1'}}>{selectedContactCount.toLocaleString('fr-FR')} sélectionné(s)</span>
           </div>
-          <button type="button" onClick={deleteSelectedResults} disabled={!selectedContactCount} style={{...secondary,display:'inline-flex',alignItems:'center',gap:8,color:selectedContactCount?'#b42318':'#98a2b3',borderColor:selectedContactCount?'#fecdca':'#e4e7ec'}}>
+          <button className="prospection-selection-delete" type="button" onClick={deleteSelectedResults} disabled={!selectedContactCount} style={{...secondary,display:'inline-flex',alignItems:'center',gap:8,color:selectedContactCount?'#fecaca':'#cbd5e1',borderColor:selectedContactCount?'#9f4545':'#59616b',background:selectedContactCount?'#512b30':'#41464e',opacity:1}}>
             <Trash2 size={15}/> Supprimer la sélection
           </button>
         </div>}
