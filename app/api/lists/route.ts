@@ -67,14 +67,51 @@ export async function POST(request:NextRequest){
     }
     if(action==='delete'){
       if(!id)return bad('Identifiant de liste invalide.')
-      const result=await db.query('DELETE FROM listes WHERE id=$1 AND ($2::boolean OR created_by=$3) RETURNING id',[id,auth.canReadAll,auth.user.id])
-      if(!result.rowCount)return bad('Liste introuvable.',404)
-      return NextResponse.json({success:true})
+      const client=await db.connect()
+      try{
+        await client.query('BEGIN')
+        const owned=await client.query(
+          'SELECT id FROM listes WHERE id=$1 AND ($2::boolean OR created_by=$3) FOR UPDATE',
+          [id,auth.canReadAll,auth.user.id],
+        )
+        if(!owned.rowCount){
+          await client.query('ROLLBACK')
+          return bad('Liste introuvable ou accès refusé.',404)
+        }
+
+        // Delete contacts that belong only to this list. Contacts also linked
+        // to another list are preserved and merely unlinked from this list.
+        const deletedContacts=await client.query(
+          `DELETE FROM contacts c
+            USING liste_contacts current_link
+           WHERE current_link.contact_id=c.id
+             AND current_link.liste_id=$1
+             AND NOT EXISTS (
+               SELECT 1 FROM liste_contacts other_link
+                WHERE other_link.contact_id=c.id
+                  AND other_link.liste_id<>$1
+             )`,
+          [id],
+        )
+        await client.query('DELETE FROM liste_contacts WHERE liste_id=$1',[id])
+        await client.query('DELETE FROM campagne_listes WHERE liste_id=$1',[id])
+        await client.query('DELETE FROM listes WHERE id=$1',[id])
+        await client.query('COMMIT')
+        return NextResponse.json(
+          {success:true,deletedContacts:deletedContacts.rowCount??0},
+          {headers:{'Cache-Control':'private, no-store, max-age=0'}},
+        )
+      }catch(error){
+        await client.query('ROLLBACK')
+        throw error
+      }finally{
+        client.release()
+      }
     }
     return bad('Action inconnue.')
   }catch(error){
     const pgError=error as {code?:string}
-    if(pgError.code==='23503')return bad('Cette liste est encore utilisée par des données associées.',409)
+    if(pgError.code==='23503')return bad('Impossible de supprimer cette liste car elle est encore liée à d’autres données.',409)
     console.error('[lists] PostgreSQL operation failed:',error)
     return bad('Opération sur la liste impossible.',500)
   }
