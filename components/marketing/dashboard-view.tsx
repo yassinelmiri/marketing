@@ -78,7 +78,8 @@ export function DashboardView({
   onlineUserIds,
   onNavigate,
 }: DashboardViewProps) {
-  const isAdmin = Number(user.role_id) === 1
+  const currentRoleName = teamRoles.find((role) => role.id === user.role_id)?.nom?.trim().toLocaleLowerCase('fr-FR') ?? ''
+  const isAdmin = Number(user.role_id) === 1 || ['admin', 'administrateur', 'manager', 'gestionnaire'].includes(currentRoleName.normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''))
   const { moduleStats, moduleError, lastUpdated } = useDashboardModuleStats(isAdmin, user.id)
   const { systemHealth, healthLoading, speedHistory } = useDashboardHealth(isAdmin, user.id)
 
