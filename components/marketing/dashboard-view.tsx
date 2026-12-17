@@ -89,6 +89,9 @@ export function DashboardView({
   type TopSocialPage = { connectionId: number; pageName: string; engagements: number | null; engagementRate: number | null; reach: number | null }
   const [topSocialPages, setTopSocialPages] = useState<TopSocialPage[]>([])
   const [topSocialPagesLoaded, setTopSocialPagesLoaded] = useState(false)
+  type MemberTask = { id: number; status: string; due_date: string | null }
+  const [memberTasks, setMemberTasks] = useState<MemberTask[]>([])
+  const [memberTasksLoaded, setMemberTasksLoaded] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -132,6 +135,63 @@ export function DashboardView({
     const timer = window.setInterval(() => void loadTopSocialPages(), 5 * 60_000)
     return () => { active = false; window.clearInterval(timer) }
   }, [isAdmin, user.id])
+
+  useEffect(() => {
+    if (isAdmin) return
+    let active = true
+    const loadMemberTasks = async () => {
+      try {
+        const response = await fetch('/api/tasks', { cache: 'no-store', credentials: 'same-origin' })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) {
+          if (response.status === 403) {
+            if (active) { setMemberTasks([]); setMemberTasksLoaded(true) }
+            return
+          }
+          throw new Error(data.error || 'Statistiques des tâches indisponibles.')
+        }
+        if (active) {
+          setMemberTasks(Array.isArray(data.tasks) ? data.tasks : [])
+          setMemberTasksLoaded(true)
+        }
+      } catch (error) {
+        console.warn('[Dashboard] Member tasks unavailable:', error)
+        if (active) setMemberTasksLoaded(true)
+      }
+    }
+    void loadMemberTasks()
+    const timer = window.setInterval(() => void loadMemberTasks(), 60_000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [isAdmin, user.id])
+
+  const memberTaskStats = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10)
+    return memberTasks.reduce((totals, task) => {
+      totals.total++
+      if (task.status === 'done') totals.done++
+      else {
+        totals.open++
+        if (task.due_date && String(task.due_date).slice(0, 10) < today) totals.late++
+      }
+      return totals
+    }, { total: 0, done: 0, open: 0, late: 0 })
+  }, [memberTasks])
+
+  const campaignActivityByDay = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date()
+      date.setHours(0, 0, 0, 0)
+      date.setDate(date.getDate() - (6 - index))
+      const key = date.toISOString().slice(0, 10)
+      return { key, label: date.toLocaleDateString('fr-FR', { weekday: 'short' }), count: 0 }
+    })
+    const byDate = new Map(days.map(day => [day.key, day]))
+    for (const campaign of sendingCampaigns) {
+      const day = byDate.get(String(campaign.created_at || '').slice(0, 10))
+      if (day) day.count++
+    }
+    return days
+  }, [sendingCampaigns])
 
   const sendingCampaignStats = useMemo(() => {
     const totals = { campaigns: sendingCampaigns.length, sent: 0, pending: 0, failed: 0, email: 0, whatsapp: 0, sms: 0, active: 0 }
@@ -284,6 +344,40 @@ export function DashboardView({
                 <div className="dashboard-social-metric"><strong>{page.engagementRate === null ? '—' : page.engagementRate.toLocaleString('fr-FR')+'%'}</strong><small>Taux d’engagement</small></div>
               </li>)}
             </ol>}
+        </section>
+        <section className="dashboard-member-overview dashboard-member-activity">
+          <div className="dashboard-member-card"><span>Mes contacts</span><strong><AnimatedDashboardValue value={stats.contacts}/></strong><small>{stats.listes} liste(s) personnelle(s)</small></div>
+          <div className="dashboard-member-card"><span>Tâches terminées</span><strong><AnimatedDashboardValue value={memberTaskStats.done}/></strong><small>{memberTasksLoaded ? 'Tâches qui me sont affectées' : 'Chargement…'}</small></div>
+          <div className="dashboard-member-card"><span>Tâches ouvertes</span><strong><AnimatedDashboardValue value={memberTaskStats.open}/></strong><small>{memberTaskStats.late} en retard</small></div>
+          <div className="dashboard-member-card"><span>Progression des tâches</span><strong>{memberTasksLoaded && memberTaskStats.total ? Math.round(memberTaskStats.done / memberTaskStats.total * 100) : 0}%</strong><small>{memberTaskStats.done} / {memberTaskStats.total} terminées</small></div>
+        </section>
+        <section className="workspace-panel dashboard-member-activity-panel">
+          <div className="workspace-panel-header"><h2><Activity size={18}/> Activité de mes campagnes</h2><span>7 derniers jours · opérations créées</span></div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(7,minmax(0,1fr))',gap:12,alignItems:'end',minHeight:150,padding:'12px 4px'}}>
+            {campaignActivityByDay.map(day => {
+              const maximum = Math.max(1, ...campaignActivityByDay.map(item => item.count))
+              return <div key={day.key} style={{display:'grid',gridTemplateRows:'110px auto auto',gap:6,textAlign:'center',minWidth:0}}>
+                <div style={{height:110,display:'flex',alignItems:'end',justifyContent:'center',background:'rgba(148,163,184,.08)',borderRadius:8,overflow:'hidden'}}>
+                  <div title={day.count + ' opération(s)'} style={{width:'62%',height:Math.max(day.count ? 8 : 2, day.count / maximum * 100) + '%',background:'linear-gradient(180deg,#fb923c,#ea580c)',borderRadius:'6px 6px 0 0'}}/>
+                </div>
+                <strong style={{fontSize:13}}>{day.count}</strong><small style={{color:'var(--muted-foreground,#94a3b8)',textTransform:'capitalize'}}>{day.label}</small>
+              </div>
+            })}
+          </div>
+        </section>
+        <section className="workspace-panel dashboard-member-shortcuts">
+          <div className="workspace-panel-header"><h2>Accès rapides</h2><span>Mes outils marketing</span></div>
+          <div style={{display:'flex',flexWrap:'wrap',gap:10}}>
+            {[
+              {label:'Ajouter des contacts',view:'listes'},
+              {label:'Préparer un fichier',view:'prospection'},
+              {label:'Créer un envoi Email',view:'email'},
+              {label:'Envoyer WhatsApp',view:'whatsapp'},
+              {label:'Envoyer SMS',view:'sms'},
+              {label:'Réseaux sociaux',view:'social-media'},
+              {label:'Mes tâches',view:'tasks'},
+            ].map(item => <button key={item.view} type="button" onClick={() => onNavigate(item.view)} style={{border:'1px solid rgba(234,88,12,.35)',background:'rgba(234,88,12,.08)',color:'inherit',borderRadius:10,padding:'10px 14px',fontWeight:600,cursor:'pointer'}}>{item.label}</button>)}
+          </div>
         </section>
       </>}
 
