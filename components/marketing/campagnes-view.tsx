@@ -54,9 +54,9 @@ export function CampagnesView({ user }: { user: User }) {
   const visible=items.filter(item=>filter==='all'||item.channel===filter)
   const active=items.filter(item=>['pending','scheduled','sending','queued','in_progress','paused','draft'].includes(item.status))
   const totals=items.reduce((acc,item)=>{acc.sent+=item.sent;acc.failed+=item.failed;acc.pending+=item.pending;acc.total+=item.total;return acc},{sent:0,failed:0,pending:0,total:0})
-  return <section className="workspace-section" style={{display:'grid',gap:18}}>
+  return <section className="workspace-section" className="campaign-tracking-page" style={{display:'grid',gap:18}}>
     <header style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-      <div><span className="settings-eyebrow">CENTRE DE SUIVI MULTICANAL</span><h1 style={{margin:'5px 0'}}>Suivi des envois</h1><p style={{margin:0,color:'var(--muted-foreground,#667085)'}}>Suivez en direct les opérations d’envoi E-mail, WhatsApp et SMS.</p></div>
+      <div><span className="settings-eyebrow">CENTRE DE SUIVI MULTICANAL</span><h1 style={{margin:'5px 0'}}>Campagnes</h1><p style={{margin:0,color:'var(--muted-foreground,#667085)'}}>Suivez en temps réel toutes vos opérations d’envoi E-mail, WhatsApp et SMS.</p></div>
       <button type="button" className="workspace-secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/> Actualiser</button>
     </header>
     <div className="data-overview-grid">
@@ -70,13 +70,13 @@ export function CampagnesView({ user }: { user: User }) {
     </nav>
     {error&&<div role="alert" style={{padding:12,borderRadius:10,background:'#fff1f2',color:'#9f1239'}}><AlertCircle size={16}/> {error}</div>}
     {loading&&items.length===0?<p>Chargement du suivi…</p>:visible.length===0?<div className="workspace-empty"><Activity/><p>Aucun envoi enregistré.</p><span>Les opérations apparaîtront ici dès leur lancement depuis E-mail, WhatsApp ou SMS.</span></div>:
-      <div style={{display:'grid',gap:12}}>
+      <div className="campaign-tracking-list" style={{display:'grid',gap:14}}>
         {visible.map(item=>{
           const meta=channelMeta[item.channel]
           const Icon=meta.Icon
           const completed=['sent','completed'].includes(item.status)
           const progress=completed?100:Math.max(0,Math.min(100,item.progress))
-          return <article key={item.channel+':'+item.id} style={{display:'grid',gap:12,padding:16,border:'1px solid var(--border,#e5e7eb)',borderRadius:14,background:'var(--card,#fff)'}}>
+          return <article key={item.channel+':'+item.id} className="campaign-tracking-card" style={{display:'grid',gap:14,padding:20,border:'1px solid var(--border,#e5e7eb)',borderRadius:16}}>
             <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'flex-start',flexWrap:'wrap'}}>
               <div style={{display:'flex',gap:10,alignItems:'center'}}><span style={{width:38,height:38,borderRadius:10,display:'grid',placeItems:'center',background:'var(--muted,#f3f4f6)'}}><Icon size={19}/></span><div><strong>{item.name}</strong><div style={{fontSize:12,color:'var(--muted-foreground,#667085)',marginTop:3}}>{meta.label} · {new Date(item.created_at).toLocaleString('fr-FR')}</div></div></div>
               <span style={{fontSize:12,fontWeight:700,color:item.failed?'#b42318':completed?'#16834a':'#9a6700'}}>{statusLabel[item.status]||item.status}</span>
