@@ -193,7 +193,11 @@ export async function GET(request: NextRequest) {
   })
   const pages = Array.from(pageResults.reduce((map, page) => {
     const current = map.get(page.pageId)
-    if (!current || page.availableMetrics > current.availableMetrics) map.set(page.pageId, page)
+    const pageScore = page.availableMetrics * 1_000_000 + (page.clicks ?? -1)
+    const currentScore = current ? current.availableMetrics * 1_000_000 + (current.clicks ?? -1) : Number.NEGATIVE_INFINITY
+    // A Page may be connected more than once by different members. Prefer the
+    // connection with the richest metrics, then the one returning real post clicks.
+    if (!current || pageScore > currentScore) map.set(page.pageId, page)
     return map
   }, new Map<string, typeof pageResults[number]>()).values())
   const errors = pages.filter(page => page.errors.length > 0).map(page => `${page.pageName}: ${page.errors.join(' / ')}`)
