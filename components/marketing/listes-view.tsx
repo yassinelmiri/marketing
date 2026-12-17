@@ -34,6 +34,7 @@ import { formatDate } from './shared'
 import { IMPORT_FIELD_OPTIONS, buildImportMapping } from '@/lib/contacts/import-mapping'
 import { parseContactImportFile } from '@/lib/contacts/file-parser'
 import { getVisibleListes, buildContactListNamesByContactId } from '@/lib/contacts/list-view-utils'
+import { ProspectionView } from './prospection-view'
 
 interface ListesViewProps {
   user: User
@@ -105,6 +106,7 @@ export function ListesView({ user, listes, contactCount, contactListCounts, team
   const [viewingContact, setViewingContact] = useState<Contact | null>(null)
   const [contactsReloadKey, setContactsReloadKey] = useState(0)
 
+  const [showProspection, setShowProspection] = useState(false)
   const [showListeForm, setShowListeForm] = useState(false)
   const [savingListe, setSavingListe] = useState(false)
   const [editingListe, setEditingListe] = useState<ListeContact | null>(null)
@@ -572,9 +574,14 @@ export function ListesView({ user, listes, contactCount, contactListCounts, team
             <h1>Listes &amp; contacts</h1>
             <p>Organisez vos audiences et centralisez vos contacts dans des listes indépendantes.</p>
           </div>
-          <button type="button" className="workspace-primary" onClick={openCreateListe}>
-            <Plus aria-hidden="true" /> Nouvelle liste
-          </button>
+          <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+            <button type="button" className="workspace-secondary" onClick={() => setShowProspection(true)}>
+              <Search aria-hidden="true" /> Préparation de fichier
+            </button>
+            <button type="button" className="workspace-primary" onClick={openCreateListe}>
+              <Plus aria-hidden="true" /> Nouvelle liste
+            </button>
+          </div>
         </header>
         <div className="data-overview-grid">
           <article className="data-overview-card"><span>Listes enregistrées</span><strong>{listes.length}</strong><small>Audiences disponibles</small></article>
@@ -1091,6 +1098,35 @@ export function ListesView({ user, listes, contactCount, contactListCounts, team
           </div>
         </div>
       )}
+      {showProspection && (
+        <div className="workspace-modal-backdrop" onClick={() => setShowProspection(false)}>
+          <div
+            className="workspace-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Préparation de fichier"
+            onClick={(event) => event.stopPropagation()}
+            style={{width:'min(1180px, calc(100vw - 32px))',maxWidth:1180,maxHeight:'92vh',display:'flex',flexDirection:'column'}}
+          >
+            <header>
+              <h3>Préparation de fichier</h3>
+              <button type="button" className="workspace-icon-button" onClick={() => setShowProspection(false)} aria-label="Fermer">
+                <X aria-hidden="true" />
+              </button>
+            </header>
+            <div className="workspace-modal-body" style={{overflowY:'auto',minHeight:0}}>
+              <ProspectionView
+                autoSave
+                onSaved={async () => {
+                  await onRefresh()
+                  setContactsReloadKey((key) => key + 1)
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
     </section>
   )
 }
