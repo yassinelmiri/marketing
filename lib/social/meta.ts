@@ -84,7 +84,7 @@ export async function getMetaOAuthConfig(userId: number | string): Promise<MetaO
 export async function metaGraphVersion() {
   // Normalize CRLF/whitespace from PM2 and env files before validating the version.
   const version = (process.env.META_GRAPH_API_VERSION || 'v27.0').trim()
-  if (!/^v\\d+\\.0$/.test(version)) throw new Error('META_GRAPH_API_VERSION invalide.')
+  if (!/^v\d+\.0$/.test(version)) throw new Error('META_GRAPH_API_VERSION invalide.')
   return version
 }
 
