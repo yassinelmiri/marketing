@@ -67,10 +67,20 @@ export async function GET() {
            FROM whatsapp_campaigns c
            LEFT JOIN whatsapp_campaign_recipients r ON r.campaign_id=c.id
            LEFT JOIN LATERAL (
-             SELECT error_message FROM background_jobs j
-              WHERE j.module='whatsapp' AND j.job_type='whatsapp.campaign.send'
-                AND j.payload->>'campaign_id'=c.id::text AND j.error_message IS NOT NULL
-              ORDER BY j.created_at DESC LIMIT 1
+             SELECT string_agg(DISTINCT failures.error_message,' · ') AS error_message
+               FROM (
+                 SELECT j.error_message
+                   FROM background_jobs j
+                  WHERE j.module='whatsapp' AND j.job_type='whatsapp.campaign.send'
+                    AND j.payload->>'campaign_id'=c.id::text AND j.error_message IS NOT NULL
+                 UNION ALL
+                 SELECT al.description AS error_message
+                   FROM activity_logs al
+                  WHERE al.action='recipient_failed' AND al.entity_type='whatsapp_recipient'
+                    AND al.entity_id::text IN (
+                      SELECT r2.id::text FROM whatsapp_campaign_recipients r2 WHERE r2.campaign_id=c.id
+                    )
+               ) failures
            ) job_error ON true
           ${where}
           GROUP BY c.id,job_error.error_message ORDER BY c.created_at DESC LIMIT 100`, values)
