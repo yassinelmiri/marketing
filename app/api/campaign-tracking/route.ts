@@ -14,6 +14,7 @@ type TrackingItem = {
   total: number
   sent: number
   failed: number
+  skipped: number
   pending: number
   progress: number
   error: string | null
@@ -51,7 +52,7 @@ export async function GET() {
         const total=Number(row.total_recipients||0),sent=Number(row.sent_count||0),failed=Number(row.failed_count||0)
         const pending=Math.max(0,total-sent-failed)
         const status=String(row.status)
-        items.push({id:String(row.id),channel:'email',name:String(row.subject||row.liste_nom||'Campagne e-mail'),status,total,sent,failed,pending,progress:total?Math.min(100,Math.round((sent+failed)/total*100)):0,error:row.error?String(row.error):null,created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at||row.created_at).toISOString()})
+        items.push({id:String(row.id),channel:'email',name:String(row.subject||row.liste_nom||'Campagne e-mail'),status,total,sent,failed,skipped:0,pending,progress:total?Math.min(100,Math.round((sent+failed)/total*100)):0,error:row.error?String(row.error):null,created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at||row.created_at).toISOString()})
       }
     })())
     if (canWhatsapp) tasks.push((async () => {
@@ -88,7 +89,7 @@ export async function GET() {
         const total=Number(row.actual_total||row.total_recipients||0),sent=Number(row.sent||0),failed=Number(row.failed||0),skipped=Number(row.skipped||0)
         const pending=Math.max(0,total-sent-failed-skipped)
         const status=String(row.status)
-        items.push({id:String(row.id),channel:'whatsapp',name:String(row.name||'Campagne WhatsApp'),status,total,sent,failed,pending,progress:total?Math.min(100,Math.round((sent+failed+skipped)/total*100)):0,error:row.error?String(row.error):null,created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at||row.created_at).toISOString()})
+        items.push({id:String(row.id),channel:'whatsapp',name:String(row.name||'Campagne WhatsApp'),status,total,sent,failed,skipped,pending,progress:total?Math.min(100,Math.round((sent+failed+skipped)/total*100)):0,error:row.error?String(row.error):null,created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at||row.created_at).toISOString()})
       }
     })())
     if (canSms) tasks.push((async () => {
@@ -108,7 +109,7 @@ export async function GET() {
       for (const row of result.rows) {
         const total=Number(row.actual_total||row.total||0),sent=Number(row.actual_sent??row.sent??0),failed=Number(row.actual_failed??row.failed??0),pending=Number(row.actual_pending??Math.max(0,total-sent-failed))
         const status=String(row.status)
-        items.push({id:String(row.id),channel:'sms',name:String(row.name||'Campagne SMS'),status,total,sent,failed,pending,progress:total?Math.min(100,Math.round((sent+failed)/total*100)):0,error:row.error?String(row.error):null,created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at||row.created_at).toISOString()})
+        items.push({id:String(row.id),channel:'sms',name:String(row.name||'Campagne SMS'),status,total,sent,failed,skipped:0,pending,progress:total?Math.min(100,Math.round((sent+failed)/total*100)):0,error:row.error?String(row.error):null,created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at||row.created_at).toISOString()})
       }
     })())
     await Promise.all(tasks)
