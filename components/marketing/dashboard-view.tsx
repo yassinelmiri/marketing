@@ -14,6 +14,7 @@ import {
   ListTodo,
   AlertCircle,
   Smartphone,
+  Trophy,
 } from 'lucide-react'
 import {
   type Campagne,
@@ -85,6 +86,10 @@ export function DashboardView({
   const [sendingCampaigns, setSendingCampaigns] = useState<SendingCampaign[]>([])
   const [sendingCampaignsLoaded, setSendingCampaignsLoaded] = useState(false)
 
+  type TopSocialPage = { connectionId: number; pageName: string; engagements: number | null; engagementRate: number | null; reach: number | null }
+  const [topSocialPages, setTopSocialPages] = useState<TopSocialPage[]>([])
+  const [topSocialPagesLoaded, setTopSocialPagesLoaded] = useState(false)
+
   useEffect(() => {
     let active = true
     const loadSendingCampaigns = async () => {
@@ -104,6 +109,29 @@ export function DashboardView({
     const timer = window.setInterval(() => void loadSendingCampaigns(), 30_000)
     return () => { active = false; window.clearInterval(timer) }
   }, [])
+
+  useEffect(() => {
+    if (isAdmin) return
+    let active = true
+    const loadTopSocialPages = async () => {
+      try {
+        const response = await fetch('/api/social/meta/pages-performance?range=last_30d', { cache: 'no-store', credentials: 'same-origin' })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.error || 'Classement social indisponible.')
+        const pages = Array.isArray(data.pages) ? data.pages as TopSocialPage[] : []
+        if (active) {
+          setTopSocialPages(pages.filter(page => page.engagements !== null || page.engagementRate !== null).slice(0, 3))
+          setTopSocialPagesLoaded(true)
+        }
+      } catch (error) {
+        console.warn('[Dashboard] Top social pages unavailable:', error)
+        if (active) setTopSocialPagesLoaded(true)
+      }
+    }
+    void loadTopSocialPages()
+    const timer = window.setInterval(() => void loadTopSocialPages(), 5 * 60_000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [isAdmin, user.id])
 
   const sendingCampaignStats = useMemo(() => {
     const totals = { campaigns: sendingCampaigns.length, sent: 0, pending: 0, failed: 0, email: 0, whatsapp: 0, sms: 0, active: 0 }
@@ -237,12 +265,27 @@ export function DashboardView({
           <div className="workspace-panel-header"><h2>Performance des membres et des équipes</h2><span>{teamUsers.length} membre(s)</span></div>
           {teamUsers.length === 0 ? <p className="kpi-no-data">Aucun membre disponible.</p> : <div className="dashboard-team-table-wrap"><table className="dashboard-team-table"><thead><tr><th>Membre</th><th>Présence</th><th>Équipe / rôle</th><th>Campagnes créées</th><th>Campagnes affectées</th><th>En cours</th><th>Terminées</th></tr></thead><tbody>{teamUsers.map((member) => { const performance = teamPerformance.get(member.id); return <tr key={member.id}><td><strong>{`${member.prenom} ${member.nom}`.trim() || member.email}</strong></td><td><span className={`dashboard-presence ${onlineUserIds.includes(member.id) ? 'is-online' : 'is-offline'}`}><i aria-hidden="true" />{onlineUserIds.includes(member.id) ? 'En ligne' : 'Hors ligne'}</span></td><td>{teamRoleNameById.get(member.role_id) ?? '—'}</td><td>{performance?.owned ?? 0}</td><td>{performance?.assigned ?? 0}</td><td>{performance?.inProgress ?? 0}</td><td>{performance?.completed ?? 0}</td></tr> })}</tbody></table></div>}
         </section>
-      </section> : <section className="dashboard-member-overview">
-        <div className="dashboard-member-card"><span>Mes campagnes</span><strong><AnimatedDashboardValue value={dashboardCampaigns.length}/></strong><small>Créées ou affectées à votre compte</small></div>
-        <div className="dashboard-member-card"><span>En cours</span><strong><AnimatedDashboardValue value={dashboardStatusCounts.inProgress}/></strong><small>Campagnes actives</small></div>
-        <div className="dashboard-member-card"><span>Terminées</span><strong><AnimatedDashboardValue value={dashboardStatusCounts.completed}/></strong><small>Campagnes finalisées</small></div>
-        <div className="dashboard-member-card"><span>À préparer</span><strong><AnimatedDashboardValue value={dashboardStatusCounts.drafts}/></strong><small>Brouillons à lancer</small></div>
-      </section>}
+      </section> : <>
+        <section className="dashboard-member-overview">
+          <div className="dashboard-member-card"><span>Mes opérations d’envoi</span><strong><AnimatedDashboardValue value={sendingCampaignStats.campaigns}/></strong><small>Email, WhatsApp et SMS</small></div>
+          <div className="dashboard-member-card"><span>Messages envoyés</span><strong><AnimatedDashboardValue value={sendingCampaignStats.sent}/></strong><small>Statuts réels enregistrés</small></div>
+          <div className="dashboard-member-card"><span>En attente</span><strong><AnimatedDashboardValue value={sendingCampaignStats.pending}/></strong><small>Messages à traiter</small></div>
+          <div className="dashboard-member-card"><span>Échecs</span><strong><AnimatedDashboardValue value={sendingCampaignStats.failed}/></strong><small>Messages non envoyés</small></div>
+        </section>
+        <section className="workspace-panel dashboard-member-social-top">
+          <div className="workspace-panel-header"><h2><Trophy size={18}/> Top 3 de mes Pages Facebook</h2><span>Engagement · 30 derniers jours</span></div>
+          {!topSocialPagesLoaded ? <div className="workspace-empty"><Trophy aria-hidden="true"/><p>Chargement des performances Meta…</p></div> :
+            topSocialPages.length === 0 ? <div className="workspace-empty"><Trophy aria-hidden="true"/><p>Aucune statistique de Page disponible.</p><span>Connectez une Page Facebook et vérifiez que Meta retourne ses statistiques.</span></div> :
+            <ol className="dashboard-social-ranking">
+              {topSocialPages.map((page,index) => <li key={page.connectionId}>
+                <span className="dashboard-social-rank">{index+1}</span>
+                <div className="dashboard-social-page"><strong>{page.pageName}</strong><small>{page.reach === null ? 'Portée indisponible' : new Intl.NumberFormat('fr-FR').format(page.reach)+' personnes touchées'}</small></div>
+                <div className="dashboard-social-metric"><strong>{page.engagements === null ? '—' : new Intl.NumberFormat('fr-FR').format(page.engagements)}</strong><small>Interactions</small></div>
+                <div className="dashboard-social-metric"><strong>{page.engagementRate === null ? '—' : page.engagementRate.toLocaleString('fr-FR')+'%'}</strong><small>Taux d’engagement</small></div>
+              </li>)}
+            </ol>}
+        </section>
+      </>}
 
       <div className="workspace-panels">
         <div className="workspace-panel">
