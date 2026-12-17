@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { useToast } from '@/components/ui/toast'
 import {
   BarChart3,
   CalendarDays,
@@ -29,7 +28,6 @@ import {
   type TypeCampagne,
 } from '@/lib/storage'
 import { formatDate, STATUS_COLORS, STATUS_LABELS } from './shared'
-import { buildCampaignDiagnostic } from '@/lib/dashboard/view-utils'
 import { useDashboardHealth } from '@/hooks/use-dashboard-health'
 import { useDashboardModuleStats } from '@/hooks/use-dashboard-module-stats'
 
@@ -86,10 +84,7 @@ export function DashboardView({
   onAddComment,
   onNavigate,
 }: DashboardViewProps) {
-  const toast = useToast()
   const isAdmin = Number(user.role_id) === 1
-  const [selectedCampagneId, setSelectedCampagneId] = useState<number | null>(null)
-  const [draft, setDraft] = useState('')
   const { moduleStats, moduleError, lastUpdated } = useDashboardModuleStats(isAdmin, user.id)
   const { systemHealth, healthLoading, speedHistory } = useDashboardHealth(isAdmin, user.id)
 
@@ -130,7 +125,6 @@ export function DashboardView({
   }, [sendingCampaigns])
 
 
-  const selectedCampagne = campagnes.find((c) => c.id === selectedCampagneId) ?? null
 
   const [selectedSendingCampaignId, setSelectedSendingCampaignId] = useState<string | null>(null)
   const selectedSendingCampaign = sendingCampaigns.find((item) => item.id === selectedSendingCampaignId) ?? null
@@ -146,9 +140,7 @@ export function DashboardView({
     }
     return ids
   }, [campagneMembres, user.id])
-  const typeNameById = useMemo(() => new Map(typesCampagnes.map((type) => [type.id, type.nom])), [typesCampagnes])
   const teamRoleNameById = useMemo(() => new Map(teamRoles.map((role) => [role.id, role.nom])), [teamRoles])
-  const teamUserById = useMemo(() => new Map(teamUsers.map((member) => [member.id, member])), [teamUsers])
   const campaignStatusCounts = useMemo(() => campagnes.reduce((counts, campaign) => {
     if (campaign.status === 'en_cours') counts.inProgress++
     else if (campaign.status === 'terminee') counts.completed++
@@ -176,11 +168,6 @@ export function DashboardView({
     () => campagnes.filter((campaign) => assignedCampaignIds.has(campaign.id)),
     [campagnes, assignedCampaignIds],
   )
-  const diagnostic = useMemo(
-    () => buildCampaignDiagnostic(campagnes, commentaires.length, stats.contacts, stats.listes),
-    [campagnes, commentaires.length, stats.contacts, stats.listes],
-  )
-
   const dashboardCampaigns = useMemo(
     () => isAdmin ? campagnes : campagnes.filter((campaign) => campaign.user_id === user.id || assignedCampaignIds.has(campaign.id)),
     [campagnes, isAdmin, user.id, assignedCampaignIds],
@@ -191,19 +178,6 @@ export function DashboardView({
     else if (campaign.status === 'brouillon') counts.drafts++
     return counts
   }, { inProgress: 0, completed: 0, drafts: 0 }), [dashboardCampaigns])
-
-  const selectedComments = useMemo(
-    () => commentaires.filter((comment) => comment.campagne_id === selectedCampagneId),
-    [commentaires, selectedCampagneId],
-  )
-
-  const recent = useMemo(
-    () =>
-      [...dashboardCampaigns]
-        .sort((a, b) => (a.date_modification < b.date_modification ? 1 : -1))
-        .slice(0, 5),
-    [dashboardCampaigns],
-  )
 
   return (
     <section className="workspace-section dashboard-page">
