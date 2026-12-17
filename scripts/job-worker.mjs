@@ -25,9 +25,9 @@ const localAppUrl = Number.isInteger(configuredPort) && configuredPort > 0 && co
 // WORKER_APP_URL can explicitly override this when the worker runs elsewhere.
 const appUrl = (
   process.env.WORKER_APP_URL ||
+  localAppUrl ||
   process.env.APP_URL ||
   process.env.NEXT_PUBLIC_APP_URL ||
-  localAppUrl ||
   ''
 ).replace(/\/+$/, '')
 const cronSecret = process.env.CRON_SECRET
@@ -218,11 +218,21 @@ async function runProspectionSearch(job) {
       filterMode,
       filters: JSON.stringify(filters),
     })
-    const response = await fetch(appUrl + '/api/prospection?' + params.toString(), {
-      headers: { 'x-cron-secret': cronSecret, Accept: 'application/json' },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(65000),
-    })
+    let response
+    try {
+      response = await fetch(appUrl + '/api/prospection?' + params.toString(), {
+        headers: { 'x-cron-secret': cronSecret, Accept: 'application/json' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(65000),
+      })
+    } catch (error) {
+      const cause = error instanceof Error && error.cause instanceof Error ? error.cause : null
+      const code = cause && 'code' in cause ? String(cause.code) : ''
+      const detail = [code, cause?.message || (error instanceof Error ? error.message : String(error))]
+        .filter(Boolean)
+        .join(': ')
+      throw new Error('Connexion à l’API Prospection impossible (' + appUrl + '): ' + detail)
+    }
     const data = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(data.error || 'Recherche Prospection impossible.')
     return {
@@ -479,7 +489,14 @@ async function workerLoop(slot) {
 }
 
 async function main() {
-  console.log('[job-worker] PostgreSQL worker started', { workerId, concurrency, pollMs })
+  console.log('[job-worker] PostgreSQL worker started', {
+    workerId,
+    concurrency,
+    pollMs,
+    appUrl,
+    port: process.env.PORT || null,
+    workerAppUrlConfigured: Boolean(process.env.WORKER_APP_URL),
+  })
   await Promise.all([
     ...Array.from({ length: concurrency }, (_, index) => workerLoop(index + 1)),
     socialSchedulerLoop(),
