@@ -33,6 +33,7 @@ export function resolveWorkspacePermissions(
       const granted = overrides.has(id) ? overrides.get(id) : inheritedIds.has(id)
       const page = PERMISSION_TO_PAGE[permission.code]
       if (granted && page) pagePermissions.add(page)
+      if (granted && ['email.access', 'whatsapp.access', 'sms.access'].includes(permission.code)) pagePermissions.add('campagnes')
     }
   }
   pagePermissions.add('dashboard')
