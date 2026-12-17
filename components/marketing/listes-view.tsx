@@ -570,7 +570,7 @@ export function ListesView({ user, listes, contactCount, contactListCounts, team
           <div>
             <span className="data-eyebrow">BASE DE DONNÉES</span>
             <h1>Listes &amp; contacts</h1>
-            <p>Organisez vos audiences, centralisez vos contacts et préparez vos campagnes.</p>
+            <p>Organisez vos audiences et centralisez vos contacts dans des listes indépendantes.</p>
           </div>
           <button type="button" className="workspace-primary" onClick={openCreateListe}>
             <Plus aria-hidden="true" /> Nouvelle liste
