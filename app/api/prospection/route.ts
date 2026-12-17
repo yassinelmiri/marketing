@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { createHash } from 'node:crypto'
 import { searchConfiguredSql } from '@/lib/prospection/sql-search'
 import { flattenProspectionRecord, isProspectionFilter } from '@/lib/prospection/records'
@@ -13,6 +13,9 @@ export const dynamic = 'force-dynamic'
 async function authorize() {
   const profile = await getCurrentUser()
   if (!profile) return { response: NextResponse.json({ error: 'Authentification requise.' }, { status: 401 }) }
+  if (!(await hasPermission(profile, 'prospection.access'))) {
+    return { response: NextResponse.json({ error: 'Accès à la Prospection refusé.' }, { status: 403 }) }
+  }
   return { profile } as const
 }
 
