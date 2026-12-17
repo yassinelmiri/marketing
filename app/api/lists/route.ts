@@ -60,7 +60,7 @@ export async function POST(request:NextRequest){
       const entries=allowed.filter((field)=>field in body).map((field)=>[field,clean(body[field],field==='nom'?200:2000)] as const)
       if(!entries.length)return NextResponse.json({success:true})
       if(entries.some(([field,value])=>field==='nom'&&!value))return bad('Le nom de la liste est obligatoire.')
-      const assignments=entries.map(([field],index)=>field+'=
+      const assignments=entries.map(([field],index)=>field+'='+String.fromCharCode(36)+(index+4)).join(',')
       const result=await db.query(`UPDATE listes SET ${assignments},date_modification=now() WHERE id=$1 AND ($2::boolean OR created_by=$3) RETURNING id`,[id,auth.canReadAll,auth.user.id,...entries.map((entry)=>entry[1]||null)])
       if(!result.rowCount)return bad('Liste introuvable.',404)
       return NextResponse.json({success:true})
