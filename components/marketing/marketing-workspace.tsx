@@ -173,6 +173,11 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     if (useInitialData) initialDataHydrated.current = true
 
     const marketingPromise = useInitialData ? Promise.resolve(null) : loadMarketingData()
+    const listsPromise = fetch('/api/lists', { cache: 'no-store' }).then(async (response) => {
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error ?? 'Impossible de charger les listes.')
+      return Array.isArray(data.listes) ? data.listes as ListeContact[] : []
+    })
     const contactsCacheKey = `${currentUser.id}:dashboard:contact-counts`
     const cachedContactCounts = readSessionCache<{ total?: number; listCounts?: Record<number, number> }>(contactsCacheKey)
     const contactsCountPromise = cachedContactCounts
@@ -191,20 +196,22 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
           })
 
     try {
-      const [marketingData, countData, teamData] = await Promise.all([
+      const [marketingData, countData, teamData, scopedLists] = await Promise.all([
         marketingPromise,
         contactsCountPromise,
         loadWorkspaceTeamData(currentUser),
+        listsPromise,
       ])
 
       if (marketingData) {
         setCampagnes(Array.isArray(marketingData.campagnes) ? marketingData.campagnes : [])
         setCommentaires(Array.isArray(marketingData.commentaires) ? marketingData.commentaires : [])
-        setListes(Array.isArray(marketingData.listes) ? marketingData.listes : [])
         setTypesCampagnes(Array.isArray(marketingData.typesCampagnes) ? marketingData.typesCampagnes : [])
         setCampagneListesState(Array.isArray(marketingData.campagneListes) ? marketingData.campagneListes : [])
         setCampagneMembresState(Array.isArray(marketingData.campagneMembres) ? marketingData.campagneMembres : [])
       }
+
+      setListes(scopedLists)
 
       if (countData) {
         setContactsCount(Number(countData.total ?? 0))
