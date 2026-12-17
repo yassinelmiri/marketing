@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
-import { decryptMetaToken, metaGraphGet } from '@/lib/social/meta'
+import { decryptMetaToken, metaGraphGet, metaGraphGetAll } from '@/lib/social/meta'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -26,11 +26,11 @@ async function mapWithConcurrency<T, R>(items: T[], limit: number, mapper: (item
 
 type MetricPoint = { value?: number | string; end_time?: string; date_start?: string }
 type MetricResponse = { data?: Array<{ name?: string; values?: MetricPoint[] }> }
+type PostsResponse = { data?: Array<{ id?: string; created_time?: string }> }
 const METRICS = [
   { key: 'impressions', name: 'page_media_view' },
   { key: 'reach', name: 'page_total_media_view_unique' },
   { key: 'engagements', name: 'page_post_engagements' },
-  { key: 'clicks', name: 'page_total_actions' },
 ] as const
 
 function toNumber(value: unknown): number | null {
@@ -129,6 +129,46 @@ export async function GET(request: NextRequest) {
         }
       }))
       for (const [key, value] of values) metrics[key] = value
+
+      // Match the per-Page detail metric: sum post_clicks for posts published in the selected period.
+      try {
+        const feed = await metaGraphGetAll<{ id?: string; created_time?: string }>(
+          page.provider_account_id + '/posts?fields=id,created_time&since=' + since + '&until=' + until + '&limit=100',
+          token,
+        )
+        const posts = feed.data.filter((post): post is { id: string; created_time: string } => Boolean(post.id && post.created_time))
+        let clickTotal = 0
+        let successful = 0
+        for (let index = 0; index < posts.length; index += 5) {
+          const batch = posts.slice(index, index + 5)
+          const clickResults = await Promise.all(batch.map(async post => {
+            try {
+              const response = await metaGraphGet<MetricResponse>(post.id + '/insights?metric=post_clicks&period=lifetime', token)
+              const metric = response.data?.find(item => item.name === 'post_clicks')
+              const raw = metric?.values?.[0]?.value
+              if (raw === undefined || raw === null) return { value: 0, ok: false, post }
+              const value = Number(raw)
+              return { value: Number.isFinite(value) ? value : 0, ok: Number.isFinite(value), post }
+            } catch (error) {
+              pageErrors.push('post_clicks (' + post.id + '): ' + (error instanceof Error ? error.message : 'Donnée indisponible'))
+              return { value: 0, ok: false, post }
+            }
+          }))
+          for (const result of clickResults) {
+            if (result.ok) successful += 1
+            clickTotal += result.value
+            const date = result.post.created_time.slice(0, 10)
+            const row = dailyMap.get(date) ?? { date, impressions: 0, reach: 0, engagements: 0, clicks: 0 }
+            row.clicks += result.value
+            dailyMap.set(date, row)
+          }
+        }
+        metrics.clicks = posts.length === 0 ? 0 : successful > 0 ? clickTotal : null
+        if (posts.length > 0 && successful === 0) pageErrors.push('post_clicks: Meta n’a retourné aucune métrique de clics pour les publications de cette période.')
+      } catch (error) {
+        metrics.clicks = null
+        pageErrors.push('post_clicks: ' + (error instanceof Error ? error.message : 'Lecture des clics impossible.'))
+      }
       await db.query('UPDATE social_connections SET last_checked_at=now() WHERE id=$1', [page.id])
     } catch (error) {
       pageErrors.push(error instanceof Error ? error.message : 'Erreur Meta inconnue')
