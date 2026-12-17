@@ -93,6 +93,42 @@ export function DashboardView({
   const { moduleStats, moduleError, lastUpdated } = useDashboardModuleStats(isAdmin, user.id)
   const { systemHealth, healthLoading, speedHistory } = useDashboardHealth(isAdmin, user.id)
 
+  type SendingCampaign = { id: string; channel: 'email' | 'whatsapp' | 'sms'; name: string; status: string; total: number; sent: number; failed: number; pending: number; created_at: string; updated_at: string }
+  const [sendingCampaigns, setSendingCampaigns] = useState<SendingCampaign[]>([])
+  const [sendingCampaignsLoaded, setSendingCampaignsLoaded] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const loadSendingCampaigns = async () => {
+      try {
+        const response = await fetch('/api/campaign-tracking', { cache: 'no-store', credentials: 'same-origin' })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.error || 'Statistiques des campagnes indisponibles.')
+        if (active) {
+          setSendingCampaigns(Array.isArray(data.items) ? data.items : [])
+          setSendingCampaignsLoaded(true)
+        }
+      } catch (error) {
+        console.warn('[Dashboard] Campaign tracking unavailable:', error)
+      }
+    }
+    void loadSendingCampaigns()
+    const timer = window.setInterval(() => void loadSendingCampaigns(), 30_000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [])
+
+  const sendingCampaignStats = useMemo(() => {
+    const totals = { campaigns: sendingCampaigns.length, sent: 0, pending: 0, failed: 0, email: 0, whatsapp: 0, sms: 0, active: 0 }
+    for (const item of sendingCampaigns) {
+      totals.sent += Number(item.sent || 0)
+      totals.pending += Number(item.pending || 0)
+      totals.failed += Number(item.failed || 0)
+      totals[item.channel] += 1
+      if (['pending', 'scheduled', 'sending', 'queued', 'in_progress', 'paused'].includes(item.status)) totals.active += 1
+    }
+    return totals
+  }, [sendingCampaigns])
+
 
   const selectedCampagne = campagnes.find((c) => c.id === selectedCampagneId) ?? null
   const averageResponseMs = useMemo(
@@ -184,15 +220,21 @@ export function DashboardView({
         {moduleError && <div className="kpi-module-notice"><AlertCircle size={15}/>{moduleError}</div>}
         <div className="kpi-main-grid">
           <article className="kpi-main-panel kpi-campaign-activity" role="button" tabIndex={0} aria-label="Ouvrir les campagnes" style={{ cursor: 'pointer' }} onClick={() => onNavigate('campagnes')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNavigate('campagnes') } }}>
-            <div className="kpi-panel-title"><div><strong>Campagnes Marketing</strong><span>Répartition par statut</span></div><BarChart3/></div>
-            <div className="kpi-chart-total"><strong><AnimatedDashboardValue value={campagnes.length}/></strong><span>campagnes CRM</span></div>
+            <div className="kpi-panel-title"><div><strong>Campagnes Marketing</strong><span>Suivi réel des envois depuis PostgreSQL</span></div><BarChart3/></div>
+            <div className="kpi-chart-total"><strong><AnimatedDashboardValue value={sendingCampaignStats.campaigns}/></strong><span>opérations d’envoi enregistrées</span></div>
             <div className="kpi-bars">
               {[
-                { label: 'En cours', value: campaignStatusCounts.inProgress, color: 'cyan' },
-                { label: 'Terminées', value: campaignStatusCounts.completed, color: 'green' },
-                { label: 'Brouillons', value: campaignStatusCounts.drafts, color: 'violet' },
-                { label: 'Archivées', value: campaignStatusCounts.archived, color: 'slate' },
-              ].map((item) => <div className="kpi-bar-row" key={item.label}><span>{item.label}</span><div><i className={item.color} style={{width: `${campagnes.length ? Math.max(3, item.value / campagnes.length * 100) : 0}%`}}/></div><strong><AnimatedDashboardValue value={item.value}/></strong></div>)}
+                { label: 'Messages envoyés', value: sendingCampaignStats.sent, color: 'green' },
+                { label: 'En attente', value: sendingCampaignStats.pending, color: 'cyan' },
+                { label: 'Échecs', value: sendingCampaignStats.failed, color: 'violet' },
+                { label: 'Opérations actives', value: sendingCampaignStats.active, color: 'slate' },
+              ].map((item) => <div className="kpi-bar-row" key={item.label}><span>{item.label}</span><div><i className={item.color} style={{width: `${Math.max(sendingCampaignStats.sent, sendingCampaignStats.pending, sendingCampaignStats.failed, sendingCampaignStats.active, 1) ? Math.max(3, item.value / Math.max(sendingCampaignStats.sent, sendingCampaignStats.pending, sendingCampaignStats.failed, sendingCampaignStats.active, 1) * 100) : 0}%`}}/></div><strong><AnimatedDashboardValue value={item.value}/></strong></div>)}
+            </div>
+            <div className="kpi-module-pairs">
+              <div><b><AnimatedDashboardValue value={sendingCampaignStats.email}/></b><span>E-mail</span></div>
+              <div><b><AnimatedDashboardValue value={sendingCampaignStats.whatsapp}/></b><span>WhatsApp</span></div>
+              <div><b><AnimatedDashboardValue value={sendingCampaignStats.sms}/></b><span>SMS</span></div>
+              <div><b>{sendingCampaignsLoaded ? 'Live' : '…'}</b><span>Base de données</span></div>
             </div>
           </article>
           <article className="kpi-main-panel kpi-alert-panel">
