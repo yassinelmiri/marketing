@@ -26,6 +26,7 @@ const globalForWhatsApp = globalThis as typeof globalThis & {
 // Keep browser profiles and encrypted backups outside the Next.js project tree.
 // Turbopack must never treat live Chromium profile files as build-time assets.
 const WHATSAPP_DATA_ROOT = path.resolve(
+  /*turbopackIgnore: true*/
   process.env.WHATSAPP_DATA_DIR || path.join(os.homedir(), '.local', 'share', 'marketflow', 'whatsapp'),
 )
 const SESSION_DATA_PATH = path.join(WHATSAPP_DATA_ROOT, 'auth')
