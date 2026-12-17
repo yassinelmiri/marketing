@@ -4,17 +4,12 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
   BarChart3,
   CalendarDays,
-  CheckCircle2,
   Clock,
   MessageCircle,
-  Pencil,
   X,
   UsersRound,
-  ListChecks,
   Activity,
   TrendingUp,
-  Target,
-  Sparkles,
   Mail,
   ListTodo,
   AlertCircle,
@@ -76,12 +71,9 @@ export function DashboardView({
   stats,
   campagnes,
   campagneMembres,
-  commentaires,
-  typesCampagnes,
   teamUsers,
   teamRoles,
   onlineUserIds,
-  onAddComment,
   onNavigate,
 }: DashboardViewProps) {
   const isAdmin = Number(user.role_id) === 1
@@ -164,10 +156,6 @@ export function DashboardView({
     }
     return performance
   }, [teamUsers, campagnes, campagneMembres])
-  const associatedCampaigns = useMemo(
-    () => campagnes.filter((campaign) => assignedCampaignIds.has(campaign.id)),
-    [campagnes, assignedCampaignIds],
-  )
   const dashboardCampaigns = useMemo(
     () => isAdmin ? campagnes : campagnes.filter((campaign) => campaign.user_id === user.id || assignedCampaignIds.has(campaign.id)),
     [campagnes, isAdmin, user.id, assignedCampaignIds],
