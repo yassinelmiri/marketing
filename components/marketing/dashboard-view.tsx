@@ -349,20 +349,6 @@ export function DashboardView({
               </li>)}
             </ol>}
         </section>
-        <section className="workspace-panel dashboard-member-shortcuts">
-          <div className="workspace-panel-header"><h2>Accès rapides</h2><span>Mes outils marketing</span></div>
-          <div style={{display:'flex',flexWrap:'wrap',gap:10}}>
-            {[
-              {label:'Contacts',view:'listes'},
-              {label:'Prospection',view:'prospection'},
-              {label:'Email',view:'email'},
-              {label:'WhatsApp',view:'whatsapp'},
-              {label:'SMS',view:'sms'},
-              {label:'Réseaux sociaux',view:'social-media'},
-              {label:'Mes tâches',view:'tasks'},
-            ].map(item => <button key={item.view} type="button" onClick={() => onNavigate(item.view)} style={{border:'1px solid rgba(234,88,12,.35)',background:'rgba(234,88,12,.08)',color:'inherit',borderRadius:10,padding:'9px 13px',fontWeight:600,cursor:'pointer'}}>{item.label}</button>)}
-          </div>
-        </section>
       </>}
 
       <div className="workspace-panels">
