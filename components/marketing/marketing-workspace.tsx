@@ -635,23 +635,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
 
           {visitedViews.includes('campagnes') && (
             <div hidden={activeView !== 'campagnes'}>
-            <CampagnesView
-              user={currentUser}
-              campagnes={campagnes}
-              listes={listes}
-              typesCampagnes={typesCampagnes}
-              campagneListes={campagneListes}
-              teamUsers={teamUsers}
-              campagneMembres={campagneMembres}
-              onSetMembres={handleSetCampagneMembres}
-              onCreate={handleCreateCampagne}
-              onUpdate={handleUpdateCampagne}
-              onDelete={handleDeleteCampagne}
-              onOpenListes={() => {
-                setActiveView('listes')
-                setVisitedViews((current) => current.includes('listes') ? current : [...current, 'listes'])
-              }}
-            />
+            <CampagnesView user={currentUser} />
             </div>
           )}
 
