@@ -6,7 +6,7 @@ const { Pool } = pg
 // Normalize values once so pg receives clean credentials and socket paths.
 const envValue = (key) => {
   const value = process.env[key]
-  return typeof value === 'string' ? value.replace(/\\r/g, '').trim() : ''
+  return typeof value === 'string' ? value.replace(/\r/g, '').trim() : ''
 }
 const concurrency = Math.min(4, Math.max(1, Number(process.env.JOB_WORKER_CONCURRENCY) || 3))
 const databaseUrl = envValue('DATABASE_URL')
