@@ -43,19 +43,7 @@ export async function POST(request: NextRequest) {
   const canReadAll = await hasPermission(user, 'listes.read')
   if (!canReadAll) {
     const access = await db.query<{ allowed: boolean }>(
-      `SELECT EXISTS (
-         SELECT 1
-           FROM campagne_listes cl
-           JOIN campagnes c ON c.id = cl.campagne_id
-          WHERE cl.liste_id = $1
-            AND (
-              c.user_id = $2
-              OR EXISTS (
-                SELECT 1 FROM campagne_membres cm
-                 WHERE cm.campagne_id = c.id AND cm.user_id = $2
-              )
-            )
-       ) AS allowed`,
+      'SELECT EXISTS (SELECT 1 FROM listes WHERE id=$1 AND created_by=$2) AS allowed',
       [listId, user.id],
     )
     if (!access.rows[0]?.allowed) return bad('Accès à cette liste refusé.', 403)
