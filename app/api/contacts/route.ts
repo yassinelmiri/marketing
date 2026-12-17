@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
   try {
     if (request.nextUrl.searchParams.get('counts') === '1') {
       const params = auth.canReadAll ? [] : [auth.user.id]
-      const filter = auth.canReadAll ? '' : 'WHERE c.created_by=$1 OR EXISTS (SELECT 1 FROM liste_contacts lc JOIN listes l ON l.id=lc.liste_id WHERE lc.contact_id=c.id AND l.created_by=$1)'
+      const filter = auth.canReadAll ? '' : 'WHERE EXISTS (SELECT 1 FROM liste_contacts lc JOIN listes l ON l.id=lc.liste_id WHERE lc.contact_id=c.id AND l.created_by=$1)'
       const total = await db.query(`SELECT count(*)::int AS total FROM contacts c ${filter}`, params)
       const counts = await db.query(
         `SELECT lc.liste_id, count(DISTINCT lc.contact_id)::int AS contact_count
