@@ -78,13 +78,17 @@ async function claimJob() {
   }
 }
 
-async function updateProgress(job, processed, total, logs = null) {
+async function updateProgress(job, processed, total, logs = null, progressOverride = null) {
   await pool.query(
     `UPDATE background_jobs SET processed_items=$2::integer,total_items=COALESCE($3::integer,total_items),
-     progress=CASE WHEN COALESCE($3::integer,total_items)>0 THEN LEAST(99,FLOOR(($2::integer)::numeric/COALESCE($3::integer,total_items)*100))::int ELSE progress END,
+     progress=CASE
+       WHEN $5::integer IS NOT NULL THEN GREATEST(progress, LEAST(99,$5::integer))
+       WHEN COALESCE($3::integer,total_items)>0 THEN LEAST(99,FLOOR(($2::integer)::numeric/COALESCE($3::integer,total_items)*100))::int
+       ELSE progress
+     END,
      logs=CASE WHEN $4::jsonb IS NULL THEN logs ELSE logs || $4::jsonb END,locked_at=now(),updated_at=now()
      WHERE id=$1 AND status='processing'`,
-    [job.id, processed, total, logs ? JSON.stringify(logs) : null],
+    [job.id, processed, total, logs ? JSON.stringify(logs) : null, progressOverride],
   )
 }
 
@@ -276,7 +280,14 @@ async function runProspectionSearch(job) {
     }
 
     nextPage += pages.length
-    await updateProgress(job, records.length, total || maxRecords)
+    // When the upstream API omits its total count, a fixed 50,000-record
+    // denominator makes early progress round down to 0% for a long time.
+    // Estimate progress from pages processed instead, while keeping it below
+    // 100% until the worker has completed and persisted the final result.
+    const estimatedProgress = total !== null
+      ? Math.floor((records.length / Math.max(1, total)) * 100)
+      : Math.min(95, Math.max(1, Math.round(100 * (1 - Math.exp(-nextPage / 80)))))
+    await updateProgress(job, records.length, total || maxRecords, null, estimatedProgress)
     if (stopAfterBatch || (totalPages !== null && nextPage > totalPages)) break
   }
 
