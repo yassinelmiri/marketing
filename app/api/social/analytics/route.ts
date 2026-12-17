@@ -26,7 +26,7 @@ function totalValues(values?: MetricPoint[]) {
   }, 0)
 }
 async function organicMetric(token: string, accountId: string, metric: string, since: string, until: string, instagram = false) {
-  const totalValueMetric = instagram && ['views', 'total_interactions', 'profile_views'].includes(metric)
+  const totalValueMetric = instagram && ['views', 'total_interactions', 'profile_views', 'follows_and_unfollows'].includes(metric)
   const query = totalValueMetric
     ? `metric=${metric}&period=day&metric_type=total_value&since=${since}&until=${until}`
     : `metric=${metric}&period=day&since=${since}&until=${until}`
