@@ -95,7 +95,7 @@ async function publishMetaPost(post: ClaimedPost, token: string, media: string[]
 }
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.CRON_SECRET
+  const secret = process.env.CRON_SECRET?.replace(/\r/g, '').trim()
   if (!secret || request.headers.get('authorization') !== 'Bearer ' + secret) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
