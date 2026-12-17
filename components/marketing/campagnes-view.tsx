@@ -13,6 +13,7 @@ type Item = {
   total: number
   sent: number
   failed: number
+  skipped: number
   pending: number
   progress: number
   error: string | null
@@ -85,11 +86,11 @@ export function CampagnesView({ user }: { user: User }) {
               <div style={{height:9,borderRadius:99,overflow:'hidden',background:'var(--muted,#e9edf4)'}}><div style={{height:'100%',width:progress+'%',background:item.failed?'#dc4658':'#d97706',transition:'width .3s ease'}}/></div>
             </div>
             <div style={{display:'flex',gap:18,flexWrap:'wrap',fontSize:13}}>
-              <span><strong>{item.sent.toLocaleString('fr-FR')}</strong> envoyés</span><span><strong>{item.pending.toLocaleString('fr-FR')}</strong> restants</span><span style={{color:item.failed?'#b42318':undefined}}><strong>{item.failed.toLocaleString('fr-FR')}</strong> erreurs</span><span><strong>{item.total.toLocaleString('fr-FR')}</strong> destinataires</span>
+              <span><strong>{item.sent.toLocaleString('fr-FR')}</strong> envoyés</span><span><strong>{item.pending.toLocaleString('fr-FR')}</strong> restants</span><span style={{color:item.failed?'#b42318':undefined}}><strong>{item.failed.toLocaleString('fr-FR')}</strong> erreurs</span>{item.skipped>0&&<span><strong>{item.skipped.toLocaleString('fr-FR')}</strong> ignorés</span>}<span><strong>{item.total.toLocaleString('fr-FR')}</strong> destinataires</span>
             </div>
             {item.error&&<div role="alert" style={{padding:10,borderRadius:8,background:'#fff1f2',color:'#9f1239',fontSize:13}}><AlertCircle size={14}/> {item.error}</div>}
-            {completed&&item.failed===0&&<div style={{display:'flex',alignItems:'center',gap:7,color:'#16834a',fontSize:13,fontWeight:700}}><CheckCircle2 size={16}/> Envoi terminé avec succès à 100 %.</div>}
-            {item.status==='partial'&&<div style={{color:'#9a6700',fontSize:13}}>Traitement terminé, mais certains destinataires n’ont pas pu être servis.</div>}
+            {completed&&item.failed===0&&item.skipped===0&&item.sent===item.total&&<div style={{display:'flex',alignItems:'center',gap:7,color:'#16834a',fontSize:13,fontWeight:700}}><CheckCircle2 size={16}/> Envoi terminé avec succès à 100 %.</div>}
+            {(item.status==='partial'||(completed&&item.skipped>0))&&<div style={{color:'#9a6700',fontSize:13}}>Traitement terminé : certains destinataires ont échoué ou ont été ignorés.</div>}
           </article>
         })}
       </div>}
