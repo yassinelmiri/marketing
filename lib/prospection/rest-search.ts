@@ -35,7 +35,20 @@ async function fetchWithRetry(input: URL | string, init: RequestInit, attempts =
       await new Promise(resolve => setTimeout(resolve, waitMs))
     } catch (error) {
       lastError = error
-      if (attempt === attempts - 1) throw error
+      if (attempt === attempts - 1) {
+        const cause = error instanceof Error && error.cause instanceof Error ? error.cause : null
+        const code = cause && 'code' in cause ? String(cause.code) : ''
+        let host = 'hôte inconnu'
+        try {
+          host = input instanceof URL ? input.hostname : new URL(String(input)).hostname
+        } catch {
+          // Do not expose a malformed or credential-bearing URL in diagnostics.
+        }
+        const reason = [code, cause?.message || (error instanceof Error ? error.message : String(error))]
+          .filter(Boolean)
+          .join(': ')
+        throw new Error('Connexion à l’API Prospection externe impossible (' + host + '): ' + reason)
+      }
       await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)))
     }
   }
