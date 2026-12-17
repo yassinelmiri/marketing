@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
         await writeFile(filePath, buffer, { flag: 'wx' })
         createdPaths.push(filePath)
         uploaded.push({
-          url: new URL(`/uploads/social/user-${user.id}/${filename}`, request.nextUrl.origin).toString(),
+          url: new URL(`/uploads/social/user-${user.id}/${filename}`, process.env.APP_URL || `${request.headers.get('x-forwarded-proto') || 'https'}://${request.headers.get('x-forwarded-host') || request.headers.get('host') || request.nextUrl.host}`).toString(),
           name: file.name,
           type: file.type,
           size: file.size,
