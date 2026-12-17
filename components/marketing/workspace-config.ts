@@ -1,6 +1,6 @@
 import {
   BarChart3, LayoutDashboard, Mail, MessageCircle, Settings, ShieldCheck, Smartphone, Share2,
-  Users, Globe, ListTodo, Search,
+  Users, ListTodo, Search,
 } from 'lucide-react'
 import type { ViewKey } from '@/lib/permissions'
 
@@ -18,7 +18,6 @@ export const NAV_ITEMS: NavigationItem[] = [
   { key: 'prospection', label: 'Prospection', icon: Search, section: 'Général' },
   { key: 'campagnes', label: 'Campagnes', icon: BarChart3, section: 'Campagnes' },
   { key: 'listes', label: 'Listes & contacts', icon: Users, section: 'Campagnes' },
-  { key: 'scraping', label: 'Scraping', icon: Globe, section: 'Campagnes' },
   { key: 'email', label: 'E-mail', icon: Mail, section: 'Communication' },
   { key: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, section: 'Communication' },
   { key: 'sms', label: 'SMS', icon: Smartphone, section: 'Communication' },
@@ -32,7 +31,6 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
   prospection: { title: 'Prospection', subtitle: 'Recherchez des prospects, créez des listes ciblées et suivez vos actions de contact.' },
   campagnes: { title: 'Campagnes', subtitle: 'Créez vos campagnes, associez vos listes de contacts et suivez leur avancement.' },
   listes: { title: 'Listes & contacts', subtitle: 'Ajoutez des contacts, classez-les dans des listes et retrouvez facilement leurs informations.' },
-  scraping: { title: 'Scraping', subtitle: 'Collectez, suivez et exportez des données publiques avec un traitement local asynchrone.' },
   tasks: { title: 'Gestion des tâches', subtitle: 'Créez des tâches, attribuez un responsable et suivez chaque étape jusqu’à la réalisation.' },
   whatsapp: { title: 'Campagnes WhatsApp', subtitle: 'Importez vos contacts, préparez vos messages et suivez les envois manuels via WhatsApp Web.' },
   email: { title: 'Envoi e-mail', subtitle: 'Configurez vos expéditeurs, choisissez une liste et consultez l’historique des envois.' },
