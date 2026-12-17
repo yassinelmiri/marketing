@@ -93,8 +93,13 @@ export async function POST(request:NextRequest){
     return NextResponse.json({processed:true,sent:true,recipient_id:recipient.id})
   }catch(error){
     console.error('[whatsapp/job-send]',error)
+    const reason=error instanceof Error?error.message:'Erreur inconnue lors de l’envoi WhatsApp.'
     await client.query("UPDATE whatsapp_campaign_recipients SET status='failed',updated_at=now() WHERE id=$1 AND status='processing'",[recipient.id])
-    return NextResponse.json({processed:true,sent:false,recipient_id:recipient.id,error:'Send failed'})
+    await client.query(
+      "INSERT INTO activity_logs (user_id,action,description,entity_type,entity_id) VALUES ($1,'recipient_failed',$2,'whatsapp_recipient',$3)",
+      [campaign.user_id,reason,String(recipient.id)],
+    ).catch((logError)=>console.warn('[whatsapp/job-send] failure reason could not be logged:',logError))
+    return NextResponse.json({processed:true,sent:false,recipient_id:recipient.id,error:reason})
   }finally{
     if(advisoryLocked&&advisoryLockKey){
       try{await client.query('SELECT pg_advisory_unlock(hashtextextended($1,0))',[advisoryLockKey])}catch{}
