@@ -89,7 +89,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [adminAdPagesLoading, setAdminAdPagesLoading] = useState(false)
   const [adminAdPagesError, setAdminAdPagesError] = useState('')
   const [unifiedAnalytics, setUnifiedAnalytics] = useState<{
-    totals: { ads: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number; cpm: number; results: number; costPerResult: number | null }; organic: { views: number; reach: number; engagements: number; clicks: number; engagementRate: number | null; visits?: number | null; followersGained?: number | null; videoReels?: number | null } }
+    totals: { ads: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number; cpm: number; results: number; costPerResult: number | null }; organic: { views: number; reach: number; engagements: number; clicks: number; postClicks?: number; engagementRate: number | null; visits?: number | null; followersGained?: number | null; videoReels?: number | null } }
     platforms: Array<{ connectionId: number; platform: string; accountName: string; metrics: Record<string, number | null> }>
     errors: string[]
     summary: { connectedAccounts: number; adsAccountsOk: number; organicAccountsOk: number }
@@ -1748,7 +1748,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                     <small style={{ color: 'var(--sm-text-muted)' }}>{fmt(unifiedAnalytics.totals.organic.views)} vues · {fmt(unifiedAnalytics.totals.organic.reach)} couverture</small>
                     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, marginTop: 10 }}>
                       <span>Engagement {unifiedAnalytics.totals.organic.engagementRate === null ? 'N/D' : fmt(unifiedAnalytics.totals.organic.engagementRate) + '%'}</span>
-                      <span>{fmt(unifiedAnalytics.totals.organic.clicks)} clics / vues profil</span>
+                      <span>{fmt(unifiedAnalytics.totals.organic.postClicks ?? 0)} clics sur les publications Facebook</span>
                     </div>
                   </div>
                 </div>
@@ -1846,7 +1846,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             {[
               { label: 'Impressions', value: fmt(insights?.totals.impressions ?? 0) },
               { label: 'Couverture', value: fmt(insights?.totals.reach ?? 0) },
-              { label: 'Clics', value: fmt(insights?.totals.clicks ?? 0) },
+              { label: 'Clics sur les publications', value: fmt(unifiedAnalytics?.totals.organic.postClicks ?? 0) },
               { label: 'CTR', value: (insights?.totals.ctr ?? 0).toFixed(2) + '%' },
               { label: 'Publications', value: String(postStats.total) },
               { label: 'Campagnes', value: String(adCampaigns.length) },
