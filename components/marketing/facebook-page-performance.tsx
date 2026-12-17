@@ -354,7 +354,7 @@ export function FacebookPagePerformance({
               { label: "Vues de contenu", value: visiblePages.some(page => page.impressions !== null) ? visibleTotals.impressions : null, icon: Eye, color: "#f97316" },
               { label: "Spectateurs uniques", value: visiblePages.some(page => page.reach !== null) ? visibleTotals.reach : null, icon: Users, color: "#a78bfa" },
               { label: "Interactions", value: visiblePages.some(page => page.engagements !== null) ? visibleTotals.engagements : null, icon: Activity, color: "#22c55e" },
-              { label: "Clics CTA", value: visiblePages.some(page => page.clicks !== null) ? visibleTotals.clicks : null, icon: MousePointerClick, color: "#3b82f6" },
+              { label: "Clics sur les publications", value: visiblePages.some(page => page.clicks !== null) ? visibleTotals.clicks : null, icon: MousePointerClick, color: "#3b82f6" },
             ].map((kpi) => {
               const Icon = kpi.icon
               return (
