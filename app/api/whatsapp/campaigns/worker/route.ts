@@ -6,7 +6,7 @@ export const runtime='nodejs'
 export const dynamic='force-dynamic'
 
 export async function POST(request:NextRequest){
-  const secret=process.env.CRON_SECRET
+  const secret=(process.env.CRON_SECRET||'').replace(/\r/g,'').trim()
   if(!secret||request.headers.get('authorization')!=='Bearer '+secret)return NextResponse.json({error:'Unauthorized'},{status:401})
   let body:{campaign_id?:number}
   try{body=await request.json()}catch{return NextResponse.json({error:'Invalid JSON'},{status:400})}
