@@ -77,28 +77,40 @@ function socialCalendarDateKey(date: Date) {
 const fmt = (v: number) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number.isFinite(v) ? v : 0)
 
 export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: boolean }) {
-  const [projects, setProjects] = useState<Project[]>([])
-  const [connections, setConnections] = useState<Connection[]>([])
-  const [loading, setLoading] = useState(true)
+  const pageCacheKey = `social-page-snapshot:${userId}:${isAdmin ? 'admin' : 'member'}`
+  const cachedPage = readSessionCache<{
+    projects: Project[]; connections: Connection[]; selectedProject: number | null;
+    insights: Insights | null; insightsError: string; topPublishedPages: Array<{ connectionId: number; pageName: string; engagements: number | null; engagementRate: number | null; reach: number | null }>;
+    period: 'last_7d' | 'last_30d' | 'last_90d'; adCampaigns: AdCampaign[];
+    unifiedAnalytics: NonNullable<typeof cachedPage> extends never ? never : any;
+    analyticsConnectionId: string; posts: SocialPost[];
+    metaPublishedPosts: Array<{ id: string; connection_id: number; platform: 'facebook' | 'instagram'; account_name: string; caption: string; published_at: string | null; permalink: string | null; media_url: string | null; media_type: string | null; thumbnail_url: string | null; media_items?: Array<{ url: string; thumbnail_url: string | null; media_type: string | null }> }>;
+    metaPostsErrors: Array<{ connectionId: number; platform: string; accountName: string; error: string }>; metaPostsSyncedAt: string;
+    adminSelectedAdAccountId: string; adminAdAccountPages: Array<{ id: string; name: string }>;
+    activeTab: 'dashboard' | 'accounts' | 'performance' | 'publications' | 'reports';
+  }>(pageCacheKey)
+  const [projects, setProjects] = useState<Project[]>(cachedPage?.projects ?? [])
+  const [connections, setConnections] = useState<Connection[]>(cachedPage?.connections ?? [])
+  const [loading, setLoading] = useState(!(cachedPage?.projects?.length || cachedPage?.connections?.length))
   const [saving, setSaving] = useState(false)
   const [disconnectingId, setDisconnectingId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [selectedProject, setSelectedProject] = useState<number | null>(null)
-  const [insights, setInsights] = useState<Insights | null>(null)
-  const [insightsError, setInsightsError] = useState('')
-  const [topPublishedPages, setTopPublishedPages] = useState<Array<{ connectionId: number; pageName: string; engagements: number | null; engagementRate: number | null; reach: number | null }>>([])
+  const [selectedProject, setSelectedProject] = useState<number | null>(cachedPage?.selectedProject ?? null)
+  const [insights, setInsights] = useState<Insights | null>(cachedPage?.insights ?? null)
+  const [insightsError, setInsightsError] = useState(cachedPage?.insightsError ?? '')
+  const [topPublishedPages, setTopPublishedPages] = useState<Array<{ connectionId: number; pageName: string; engagements: number | null; engagementRate: number | null; reach: number | null }>>(cachedPage?.topPublishedPages ?? [])
   const [topPublishedPagesLoading, setTopPublishedPagesLoading] = useState(false)
   const [performanceRefreshKey, setPerformanceRefreshKey] = useState(0)
-  const [period, setPeriod] = useState<'last_7d' | 'last_30d' | 'last_90d'>('last_30d')
-  const [adCampaigns, setAdCampaigns] = useState<AdCampaign[]>([])
+  const [period, setPeriod] = useState<'last_7d' | 'last_30d' | 'last_90d'>(cachedPage?.period ?? 'last_30d')
+  const [adCampaigns, setAdCampaigns] = useState<AdCampaign[]>(cachedPage?.adCampaigns ?? [])
   const [adLoading, setAdLoading] = useState(false)
   const [selectedDetail, setSelectedDetail] = useState<{ kind: 'connection'; item: Connection } | { kind: 'campaign'; item: AdCampaign } | null>(null)
   const [pageInsights, setPageInsights] = useState<PageInsights | null>(null)
   const [pageInsightsLoading, setPageInsightsLoading] = useState(false)
   const [pageInsightsError, setPageInsightsError] = useState('')
-  const [adminSelectedAdAccountId, setAdminSelectedAdAccountId] = useState('')
-  const [adminAdAccountPages, setAdminAdAccountPages] = useState<Array<{ id: string; name: string }>>([])
+  const [adminSelectedAdAccountId, setAdminSelectedAdAccountId] = useState(cachedPage?.adminSelectedAdAccountId ?? '')
+  const [adminAdAccountPages, setAdminAdAccountPages] = useState<Array<{ id: string; name: string }>>(cachedPage?.adminAdAccountPages ?? [])
   const [adminAdPagesLoading, setAdminAdPagesLoading] = useState(false)
   const [adminAdPagesError, setAdminAdPagesError] = useState('')
   const [unifiedAnalytics, setUnifiedAnalytics] = useState<{
@@ -108,13 +120,13 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     summary: { connectedAccounts: number; adsAccountsOk: number; organicAccountsOk: number }
   } | null>(null)
   const [analyticsLoading, setAnalyticsLoading] = useState(false)
-  const [analyticsConnectionId, setAnalyticsConnectionId] = useState('all')
+  const [analyticsConnectionId, setAnalyticsConnectionId] = useState(cachedPage?.analyticsConnectionId ?? 'all')
 
-  const [posts, setPosts] = useState<SocialPost[]>([])
-  const [metaPublishedPosts, setMetaPublishedPosts] = useState<Array<{ id: string; connection_id: number; platform: 'facebook' | 'instagram'; account_name: string; caption: string; published_at: string | null; permalink: string | null; media_url: string | null; media_type: string | null; thumbnail_url: string | null; media_items?: Array<{ url: string; thumbnail_url: string | null; media_type: string | null }> }>>([])
-  const [metaPostsErrors, setMetaPostsErrors] = useState<Array<{ connectionId: number; platform: string; accountName: string; error: string }>>([])
+  const [posts, setPosts] = useState<SocialPost[]>(cachedPage?.posts ?? [])
+  const [metaPublishedPosts, setMetaPublishedPosts] = useState<Array<{ id: string; connection_id: number; platform: 'facebook' | 'instagram'; account_name: string; caption: string; published_at: string | null; permalink: string | null; media_url: string | null; media_type: string | null; thumbnail_url: string | null; media_items?: Array<{ url: string; thumbnail_url: string | null; media_type: string | null }> }>>(cachedPage?.metaPublishedPosts ?? [])
+  const [metaPostsErrors, setMetaPostsErrors] = useState<Array<{ connectionId: number; platform: string; accountName: string; error: string }>>(cachedPage?.metaPostsErrors ?? [])
   const [metaPostsLoading, setMetaPostsLoading] = useState(false)
-  const [metaPostsSyncedAt, setMetaPostsSyncedAt] = useState('')
+  const [metaPostsSyncedAt, setMetaPostsSyncedAt] = useState(cachedPage?.metaPostsSyncedAt ?? '')
   const [metaPostSearch, setMetaPostSearch] = useState('')
   const [postSearch, setPostSearch] = useState('')
   const [postStatusFilter, setPostStatusFilter] = useState('all')
@@ -134,7 +146,21 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [selectedCalendarDay, setSelectedCalendarDay] = useState<string | null>(null)
   const [calendarPlatformFilter, setCalendarPlatformFilter] = useState<'all' | 'facebook' | 'instagram'>('all')
   const [calendarConnectionFilter, setCalendarConnectionFilter] = useState('all')
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'accounts' | 'performance' | 'publications' | 'reports'>('dashboard')
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'accounts' | 'performance' | 'publications' | 'reports'>(cachedPage?.activeTab ?? 'dashboard')
+
+  useEffect(() => {
+    writeSessionCache(pageCacheKey, {
+      projects, connections, selectedProject, insights, insightsError, topPublishedPages,
+      period, adCampaigns, unifiedAnalytics, analyticsConnectionId, posts,
+      metaPublishedPosts, metaPostsErrors, metaPostsSyncedAt, adminSelectedAdAccountId,
+      adminAdAccountPages, activeTab,
+    }, 12 * 60 * 60 * 1000)
+  }, [
+    pageCacheKey, projects, connections, selectedProject, insights, insightsError,
+    topPublishedPages, period, adCampaigns, unifiedAnalytics, analyticsConnectionId,
+    posts, metaPublishedPosts, metaPostsErrors, metaPostsSyncedAt,
+    adminSelectedAdAccountId, adminAdAccountPages, activeTab,
+  ])
 
   const refresh = useCallback(async () => {
     setLoading(true); setError('')
@@ -420,7 +446,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       if (!active) return
       if (insRes.ok) {
         setInsights(insRes.data)
-        writeSessionCache(cacheKey + ':insights', insRes.data as Insights, 90_000)
+        writeSessionCache(cacheKey + ':insights', insRes.data as Insights, 12 * 60 * 60 * 1000)
         const apiErrors = Array.isArray(insRes.data?.errors) ? insRes.data.errors : []
         setInsightsError(apiErrors.join(' · '))
       } else if (!cachedInsights) {
@@ -433,7 +459,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       if (!active) return
       if (campRes.ok && Array.isArray(campRes.data?.campaigns)) {
         setAdCampaigns(campRes.data.campaigns)
-        writeSessionCache(cacheKey + ':campaigns', campRes.data.campaigns as AdCampaign[], 90_000)
+        writeSessionCache(cacheKey + ':campaigns', campRes.data.campaigns as AdCampaign[], 12 * 60 * 60 * 1000)
       } else if (!cachedCampaigns) setAdCampaigns([])
     })
     Promise.allSettled([insightsRequest, campaignsRequest]).finally(() => { if (active) setAdLoading(false) })
@@ -517,7 +543,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       .then(d => {
         if (controller.signal.aborted) return
         setPageInsights(d)
-        writeSessionCache(cacheKey, d as PageInsights, 90_000)
+        writeSessionCache(cacheKey, d as PageInsights, 12 * 60 * 60 * 1000)
         setPageInsightsError(Array.isArray(d.errors) ? d.errors.join(' · ') : '')
       })
       .catch(e => {
@@ -543,7 +569,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       .then(d => {
         if (controller.signal.aborted) return
         setUnifiedAnalytics(d)
-        writeSessionCache(cacheKey, d as NonNullable<typeof unifiedAnalytics>, 90_000)
+        writeSessionCache(cacheKey, d as NonNullable<typeof unifiedAnalytics>, 12 * 60 * 60 * 1000)
       })
       .catch(() => { if (!controller.signal.aborted && !cached) setUnifiedAnalytics(null) })
       .finally(() => { if (!controller.signal.aborted) setAnalyticsLoading(false) })
