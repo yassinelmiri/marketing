@@ -207,11 +207,13 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
         <div style={divider}/>
         <div style={stepHeading}><span style={stepNumber}>2</span><div><h3 style={stepTitle}>Résultats de la requête</h3><p style={sub}>Aperçu des données récupérées depuis l’API avant leur enregistrement.</p></div></div>
         <div className="prospection-result-stats" style={resultStats}><div><strong>{result.records.length.toLocaleString('fr-FR')}</strong><span>Contacts récupérés</span></div><div><strong>{result.fields.length}</strong><span>Champs disponibles</span></div><div><strong>{activeFilters.length}</strong><span>Critères appliqués</span></div></div>
-        <div className="prospection-mapping-panel" style={mappingPanel}>
-          <strong style={{fontSize:13,color:'#344054'}}>Correspondance des champs de contacts</strong>
-          <p style={sub}>Associez les champs de l’API aux champs de votre base. Les correspondances automatiques peuvent être modifiées.</p>
-          <div style={mappingGrid}>{PROSPECTION_CANONICAL_FIELDS.map(item=><label key={item.key} style={fieldLabelStyle}>{item.label}<select style={control} value={mapping[item.key] ?? ''} onChange={event=>setMapping(current=>({...current,[item.key]:event.target.value}))}><option value="">Non disponible / ignorer</option>{result.fields.map(field=><option key={field} value={field}>{field}</option>)}</select></label>)}</div>
-        </div>
+        {!autoSave && (
+          <div className="prospection-mapping-panel" style={mappingPanel}>
+            <strong style={{fontSize:13,color:'#344054'}}>Correspondance des champs de contacts</strong>
+            <p style={sub}>Associez les champs de l’API aux champs de votre base. Les correspondances automatiques peuvent être modifiées.</p>
+            <div style={mappingGrid}>{PROSPECTION_CANONICAL_FIELDS.map(item=><label key={item.key} style={fieldLabelStyle}>{item.label}<select style={control} value={mapping[item.key] ?? ''} onChange={event=>setMapping(current=>({...current,[item.key]:event.target.value}))}><option value="">Non disponible / ignorer</option>{result.fields.map(field=><option key={field} value={field}>{field}</option>)}</select></label>)}</div>
+          </div>
+        )}
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',marginTop:16,marginBottom:10}}>
           <p style={{fontSize:12,color:'#667085',margin:0}}>Affichage de {result.records.length ? ((safeTablePage - 1) * tablePageSize + 1).toLocaleString('fr-FR') : 0} à {Math.min(safeTablePage * tablePageSize,result.records.length).toLocaleString('fr-FR')} sur {result.records.length.toLocaleString('fr-FR')} contacts · {result.fields.length} colonnes</p>
           <label style={{display:'flex',alignItems:'center',gap:8,fontSize:12,color:'#536075'}}>Lignes par page
