@@ -54,7 +54,7 @@ export function CampagnesView({ user }: { user: User }) {
   const visible=items.filter(item=>filter==='all'||item.channel===filter)
   const active=items.filter(item=>['pending','scheduled','sending','queued','in_progress','paused','draft'].includes(item.status))
   const totals=items.reduce((acc,item)=>{acc.sent+=item.sent;acc.failed+=item.failed;acc.pending+=item.pending;acc.total+=item.total;return acc},{sent:0,failed:0,pending:0,total:0})
-  return <section className="workspace-section" className="campaign-tracking-page" style={{display:'grid',gap:18}}>
+  return <section className="workspace-section campaign-tracking-page" style={{display:'grid',gap:18}}>
     <header style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
       <div><span className="settings-eyebrow">CENTRE DE SUIVI MULTICANAL</span><h1 style={{margin:'5px 0'}}>Campagnes</h1><p style={{margin:0,color:'var(--muted-foreground,#667085)'}}>Suivez en temps réel toutes vos opérations d’envoi E-mail, WhatsApp et SMS.</p></div>
       <button type="button" className="workspace-secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/> Actualiser</button>
