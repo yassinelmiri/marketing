@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { sameOriginError } from '@/lib/api/request-security'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 import { getNextRecurringDueDate } from '@/lib/tasks/recurrence'
@@ -19,7 +19,9 @@ const validRecurrence = (v: unknown): v is RecurrenceFrequency => ['none','daily
 async function currentAccess() {
   const user = await getCurrentUser()
   if (!user) return null
-  return { user, admin: await hasFullWorkspaceAccess(user.role_id) }
+  const admin = await hasFullWorkspaceAccess(user.role_id)
+  const canAccessTasks = admin || await hasPermission(user, 'tasks.access')
+  return { user, admin, canAccessTasks }
 }
 function bad(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status })
@@ -59,6 +61,7 @@ async function createNextOccurrence(client: import('pg').PoolClient, task: Recor
 export async function GET() {
   const access = await currentAccess()
   if (!access) return bad('Connexion requise.', 401)
+  if (!access.canAccessTasks) return bad('Accès à la gestion des tâches refusé.', 403)
   try {
     const tasks = access.admin
       ? await db.query(`SELECT * FROM tasks ORDER BY due_date ASC NULLS LAST,created_at DESC,id ASC`)
@@ -112,6 +115,7 @@ export async function POST(request: NextRequest) {
   if (origin) return origin
   const access = await currentAccess()
   if (!access) return bad('Connexion requise.',401)
+  if (!access.canAccessTasks) return bad('Accès à la gestion des tâches refusé.',403)
   if (!access.admin) return bad('Seul un administrateur peut créer et affecter des tâches.',403)
 
   let body: Record<string,unknown>
@@ -168,6 +172,7 @@ export async function PATCH(request: NextRequest) {
   if (origin) return origin
   const access = await currentAccess()
   if (!access) return bad('Connexion requise.',401)
+  if (!access.canAccessTasks) return bad('Accès à la gestion des tâches refusé.',403)
   let body: Record<string,unknown>
   try { body = await request.json() } catch { return bad('Requête invalide.') }
   const id = Number(body.id)
@@ -245,6 +250,7 @@ export async function DELETE(request: NextRequest) {
   if (origin) return origin
   const access = await currentAccess()
   if (!access) return bad('Connexion requise.',401)
+  if (!access.canAccessTasks) return bad('Accès à la gestion des tâches refusé.',403)
   if (!access.admin) return bad('Accès administrateur requis.',403)
   let body: {id?:number}
   try { body = await request.json() } catch { return bad('Requête invalide.') }
