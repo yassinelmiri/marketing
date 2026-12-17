@@ -72,8 +72,10 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
   }, [])
 
 
+  const filterableFields = fields.filter(field => field.trim().toLowerCase() !== 'id')
+
   const addFilter = () => {
-    const available = fields.filter(field => !filters.some(filter => filter.field === field))
+    const available = filterableFields.filter(field => !filters.some(filter => filter.field === field))
     if (!available.length) return
     setFilters(current => [...current, { id: nextId, field: available[0], operator: 'contains', value: '' }])
     setNextId(current => current + 1)
@@ -220,7 +222,7 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', margin:'18px 0 10px', gap:10 }}><strong style={{fontSize:14,color:'#344054'}}>Filtres de recherche</strong><button type="button" style={secondary} disabled={!fields.length || filters.length>=15} onClick={addFilter}><Plus size={15}/> Ajouter un critère</button></div>
       {filters.length === 0 ? <div style={emptyFilter}>Aucun critère ajouté. Vous pouvez lancer une recherche sans filtre ou ajouter des caractéristiques.</div> : <div style={{display:'grid',gap:10}}>
         {filters.map(filter=><div key={filter.id} style={filterRow}>
-          <select aria-label="Champ" style={control} value={filter.field} onChange={event=>updateFilter(filter.id,{field:event.target.value})}>{fields.map(field=><option key={field} value={field}>{getProspectionFieldLabel(field)} — {field}</option>)}</select>
+          <select aria-label="Champ" style={control} value={filter.field} onChange={event=>updateFilter(filter.id,{field:event.target.value})}>{filterableFields.map(field=><option key={field} value={field}>{getProspectionFieldLabel(field)} — {field}</option>)}</select>
           <select aria-label="Opérateur" style={control} value={filter.operator} onChange={event=>updateFilter(filter.id,{operator:event.target.value})}>{PROSPECTION_FILTER_OPERATORS.map(op=><option key={op.value} value={op.value}>{op.label}</option>)}</select>
           <input aria-label="Valeur" style={control} value={filter.value} placeholder="Valeur recherchée" onChange={event=>updateFilter(filter.id,{value:event.target.value})}/>
           <button type="button" style={iconButton} onClick={()=>removeFilter(filter.id)} aria-label="Supprimer le critère"><Trash2 size={16}/></button>
