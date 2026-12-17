@@ -327,16 +327,15 @@ export function DashboardView({
           {teamUsers.length === 0 ? <p className="kpi-no-data">Aucun membre disponible.</p> : <div className="dashboard-team-table-wrap"><table className="dashboard-team-table"><thead><tr><th>Membre</th><th>Présence</th><th>Équipe / rôle</th><th>Campagnes créées</th><th>Campagnes affectées</th><th>En cours</th><th>Terminées</th></tr></thead><tbody>{teamUsers.map((member) => { const performance = teamPerformance.get(member.id); return <tr key={member.id}><td><strong>{`${member.prenom} ${member.nom}`.trim() || member.email}</strong></td><td><span className={`dashboard-presence ${onlineUserIds.includes(member.id) ? 'is-online' : 'is-offline'}`}><i aria-hidden="true" />{onlineUserIds.includes(member.id) ? 'En ligne' : 'Hors ligne'}</span></td><td>{teamRoleNameById.get(member.role_id) ?? '—'}</td><td>{performance?.owned ?? 0}</td><td>{performance?.assigned ?? 0}</td><td>{performance?.inProgress ?? 0}</td><td>{performance?.completed ?? 0}</td></tr> })}</tbody></table></div>}
         </section>
       </section> : <>
-        <section className="dashboard-member-overview">
-          <div className="dashboard-member-card"><span>Mes opérations d’envoi</span><strong><AnimatedDashboardValue value={sendingCampaignStats.campaigns}/></strong><small>Email, WhatsApp et SMS</small></div>
-          <div className="dashboard-member-card"><span>Messages envoyés</span><strong><AnimatedDashboardValue value={sendingCampaignStats.sent}/></strong><small>Statuts réels enregistrés</small></div>
-          <div className="dashboard-member-card"><span>En attente</span><strong><AnimatedDashboardValue value={sendingCampaignStats.pending}/></strong><small>Messages à traiter</small></div>
-          <div className="dashboard-member-card"><span>Échecs</span><strong><AnimatedDashboardValue value={sendingCampaignStats.failed}/></strong><small>Messages non envoyés</small></div>
+        <section className="dashboard-member-overview dashboard-member-compact-kpis">
+          <div className="dashboard-member-card"><span>Opérations d’envoi</span><strong><AnimatedDashboardValue value={sendingCampaignStats.campaigns}/></strong><small>Email · WhatsApp · SMS</small></div>
+          <div className="dashboard-member-card"><span>Messages envoyés</span><strong><AnimatedDashboardValue value={sendingCampaignStats.sent}/></strong><small>{sendingCampaignStats.pending} en attente · {sendingCampaignStats.failed} échec(s)</small></div>
+          <div className="dashboard-member-card"><span>Tâches à terminer</span><strong><AnimatedDashboardValue value={memberTaskStats.open}/></strong><small>{memberTaskStats.done} terminée(s) · {memberTaskStats.late} en retard</small></div>
         </section>
         <section className="workspace-panel dashboard-member-social-top">
           <div className="workspace-panel-header"><h2><Trophy size={18}/> Top 3 de mes Pages Facebook</h2><span>Engagement · 30 derniers jours</span></div>
           {!topSocialPagesLoaded ? <div className="workspace-empty"><Trophy aria-hidden="true"/><p>Chargement des performances Meta…</p></div> :
-            topSocialPages.length === 0 ? <div className="workspace-empty"><Trophy aria-hidden="true"/><p>Aucune statistique de Page disponible.</p><span>Connectez une Page Facebook et vérifiez que Meta retourne ses statistiques.</span></div> :
+            topSocialPages.length === 0 ? <div className="workspace-empty"><Trophy aria-hidden="true"/><p>Aucune statistique de Page disponible.</p><span>Connectez une Page Facebook et vérifiez les autorisations Meta.</span></div> :
             <ol className="dashboard-social-ranking">
               {topSocialPages.map((page,index) => <li key={page.connectionId}>
                 <span className="dashboard-social-rank">{index+1}</span>
@@ -346,72 +345,18 @@ export function DashboardView({
               </li>)}
             </ol>}
         </section>
-        <section className="dashboard-member-overview dashboard-member-activity">
-          <div className="dashboard-member-card"><span>Mes contacts</span><strong><AnimatedDashboardValue value={stats.contacts}/></strong><small>{stats.listes} liste(s) personnelle(s)</small></div>
-          <div className="dashboard-member-card"><span>Tâches terminées</span><strong><AnimatedDashboardValue value={memberTaskStats.done}/></strong><small>{memberTasksLoaded ? 'Tâches qui me sont affectées' : 'Chargement…'}</small></div>
-          <div className="dashboard-member-card"><span>Tâches ouvertes</span><strong><AnimatedDashboardValue value={memberTaskStats.open}/></strong><small>{memberTaskStats.late} en retard</small></div>
-          <div className="dashboard-member-card"><span>Progression des tâches</span><strong>{memberTasksLoaded && memberTaskStats.total ? Math.round(memberTaskStats.done / memberTaskStats.total * 100) : 0}%</strong><small>{memberTaskStats.done} / {memberTaskStats.total} terminées</small></div>
-        </section>
-        <section className="workspace-panel dashboard-member-activity-panel">
-          <div className="workspace-panel-header"><h2><Activity size={18}/> Activité de mes campagnes</h2><span>7 derniers jours · opérations créées</span></div>
-          <div style={{display:'grid',gridTemplateColumns:'repeat(7,minmax(0,1fr))',gap:12,alignItems:'end',minHeight:150,padding:'12px 4px'}}>
-            {campaignActivityByDay.map(day => {
-              const maximum = Math.max(1, ...campaignActivityByDay.map(item => item.count))
-              return <div key={day.key} style={{display:'grid',gridTemplateRows:'110px auto auto',gap:6,textAlign:'center',minWidth:0}}>
-                <div style={{height:110,display:'flex',alignItems:'end',justifyContent:'center',background:'rgba(148,163,184,.08)',borderRadius:8,overflow:'hidden'}}>
-                  <div title={day.count + ' opération(s)'} style={{width:'62%',height:Math.max(day.count ? 8 : 2, day.count / maximum * 100) + '%',background:'linear-gradient(180deg,#fb923c,#ea580c)',borderRadius:'6px 6px 0 0'}}/>
-                </div>
-                <strong style={{fontSize:13}}>{day.count}</strong><small style={{color:'var(--muted-foreground,#94a3b8)',textTransform:'capitalize'}}>{day.label}</small>
-              </div>
-            })}
-          </div>
-        </section>
-        <section className="workspace-panel dashboard-member-alerts">
-          <div className="workspace-panel-header"><h2><AlertCircle size={18}/> Points à surveiller</h2><span>État actuel de mon espace</span></div>
-          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12}}>
-            {memberTaskStats.late > 0 ? <button type="button" onClick={() => onNavigate('tasks')} style={{textAlign:'left',border:'1px solid rgba(239,68,68,.35)',background:'rgba(239,68,68,.08)',color:'inherit',borderRadius:10,padding:14,cursor:'pointer'}}>
-              <strong style={{display:'block',marginBottom:5}}>{memberTaskStats.late} tâche(s) en retard</strong><small>Consultez vos échéances et mettez à jour leur statut.</small>
-            </button> : <div style={{border:'1px solid rgba(34,197,94,.25)',background:'rgba(34,197,94,.06)',borderRadius:10,padding:14}}>
-              <strong style={{display:'block',marginBottom:5}}>Aucun retard de tâche</strong><small>Vos tâches affectées ne présentent pas de retard.</small>
-            </div>}
-            {sendingCampaignStats.failed > 0 ? <button type="button" onClick={() => onNavigate('campagnes')} style={{textAlign:'left',border:'1px solid rgba(239,68,68,.35)',background:'rgba(239,68,68,.08)',color:'inherit',borderRadius:10,padding:14,cursor:'pointer'}}>
-              <strong style={{display:'block',marginBottom:5}}>{new Intl.NumberFormat('fr-FR').format(sendingCampaignStats.failed)} message(s) en échec</strong><small>Ouvrez Campagnes pour consulter les opérations concernées.</small>
-            </button> : <div style={{border:'1px solid rgba(34,197,94,.25)',background:'rgba(34,197,94,.06)',borderRadius:10,padding:14}}>
-              <strong style={{display:'block',marginBottom:5}}>Aucun échec enregistré</strong><small>Aucun message en échec dans les opérations chargées.</small>
-            </div>}
-            {topSocialPagesLoaded && topSocialPages.length === 0 ? <button type="button" onClick={() => onNavigate('social-media')} style={{textAlign:'left',border:'1px solid rgba(234,88,12,.3)',background:'rgba(234,88,12,.07)',color:'inherit',borderRadius:10,padding:14,cursor:'pointer'}}>
-              <strong style={{display:'block',marginBottom:5}}>Statistiques Meta indisponibles</strong><small>Vérifiez vos comptes et les autorisations des Pages Facebook.</small>
-            </button> : <div style={{border:'1px solid rgba(148,163,184,.22)',background:'rgba(148,163,184,.05)',borderRadius:10,padding:14}}>
-              <strong style={{display:'block',marginBottom:5}}>Suivi Social Media</strong><small>{topSocialPagesLoaded ? 'Les statistiques des Pages sont chargées.' : 'Chargement des statistiques Meta…'}</small>
-            </div>}
-          </div>
-        </section>
-        <section className="workspace-panel dashboard-member-channel-summary">
-          <div className="workspace-panel-header"><h2>Mes campagnes par canal</h2><span>{sendingCampaignStats.campaigns} opérations</span></div>
-          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:12}}>
-            {[
-              {label:'Email',count:sendingCampaignStats.email,icon:'✉'},
-              {label:'WhatsApp',count:sendingCampaignStats.whatsapp,icon:'◉'},
-              {label:'SMS',count:sendingCampaignStats.sms,icon:'▣'},
-            ].map(channel => <div key={channel.label} style={{border:'1px solid var(--border,rgba(148,163,184,.22))',borderRadius:10,padding:14,display:'flex',alignItems:'center',justifyContent:'space-between',gap:10}}>
-              <span style={{display:'flex',alignItems:'center',gap:9}}><span aria-hidden="true">{channel.icon}</span><strong>{channel.label}</strong></span>
-              <strong style={{fontSize:22}}>{new Intl.NumberFormat('fr-FR').format(channel.count)}</strong>
-            </div>)}
-          </div>
-          <small style={{display:'block',marginTop:10,color:'var(--muted-foreground,#94a3b8)'}}>Comptage des opérations visibles pour votre compte, selon vos autorisations.</small>
-        </section>
         <section className="workspace-panel dashboard-member-shortcuts">
           <div className="workspace-panel-header"><h2>Accès rapides</h2><span>Mes outils marketing</span></div>
           <div style={{display:'flex',flexWrap:'wrap',gap:10}}>
             {[
-              {label:'Ajouter des contacts',view:'listes'},
-              {label:'Préparer un fichier',view:'prospection'},
-              {label:'Créer un envoi Email',view:'email'},
-              {label:'Envoyer WhatsApp',view:'whatsapp'},
-              {label:'Envoyer SMS',view:'sms'},
+              {label:'Contacts',view:'listes'},
+              {label:'Prospection',view:'prospection'},
+              {label:'Email',view:'email'},
+              {label:'WhatsApp',view:'whatsapp'},
+              {label:'SMS',view:'sms'},
               {label:'Réseaux sociaux',view:'social-media'},
               {label:'Mes tâches',view:'tasks'},
-            ].map(item => <button key={item.view} type="button" onClick={() => onNavigate(item.view)} style={{border:'1px solid rgba(234,88,12,.35)',background:'rgba(234,88,12,.08)',color:'inherit',borderRadius:10,padding:'10px 14px',fontWeight:600,cursor:'pointer'}}>{item.label}</button>)}
+            ].map(item => <button key={item.view} type="button" onClick={() => onNavigate(item.view)} style={{border:'1px solid rgba(234,88,12,.35)',background:'rgba(234,88,12,.08)',color:'inherit',borderRadius:10,padding:'9px 13px',fontWeight:600,cursor:'pointer'}}>{item.label}</button>)}
           </div>
         </section>
       </>}
