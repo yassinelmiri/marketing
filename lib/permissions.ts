@@ -10,6 +10,7 @@ export const GRANTABLE_PAGES: Array<{ key: ViewKey; label: string }> = [
   { key: 'dashboard', label: 'Tableau de bord' },
   { key: 'campagnes', label: 'Campagnes' },
   { key: 'prospection', label: 'Prospection' },
+  { key: 'tasks', label: 'Gestion des tâches' },
   { key: 'listes', label: 'Listes & contacts' },
   { key: 'whatsapp', label: 'Campagnes WhatsApp' },
   { key: 'email', label: 'E-mail' },
