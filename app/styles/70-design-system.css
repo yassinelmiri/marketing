@@ -883,3 +883,12 @@
   border-color: var(--border) !important;
   box-shadow: 0 7px 24px rgba(0, 0, 0, 0.08) !important;
 }
+
+/* Task management — same centered content width as the other workspace modules. */
+.workspace-root .workspace-content > .workspace-section.taskz-page,
+.workspace-root .taskz-page {
+  width: 100% !important;
+  max-width: 1540px !important;
+  margin-inline: auto !important;
+  box-sizing: border-box !important;
+}
