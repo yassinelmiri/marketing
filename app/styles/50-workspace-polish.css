@@ -5129,3 +5129,13 @@
   .sms-device-details strong { margin-bottom: 7px; text-align: left; }
   .sms-pairing-code { align-items: flex-start; flex-direction: column; }
 }
+
+/* Listes & contacts: keep the two main panels visually static. */
+.workspace-root .data-split-layout > .data-list-panel,
+.workspace-root .data-split-layout > .data-contacts-panel,
+.workspace-root .data-split-layout > .data-list-panel:hover,
+.workspace-root .data-split-layout > .data-contacts-panel:hover {
+  transform: none !important;
+  transition: none !important;
+  animation: none !important;
+}
