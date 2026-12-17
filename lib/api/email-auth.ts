@@ -9,7 +9,7 @@ export async function authorizeEmailAccess(messages: {
     unauthenticated: messages.unauthenticated ?? 'Authentification requise.',
     forbidden: messages.forbidden ?? 'Accès e-mail refusé.',
   })
-  if ('response' in access) return access
+  if (!access.ok) return { response: access.response } as const
 
   return { profile: access.user, user: access.user, isAdmin: access.isAdmin } as const
 }
