@@ -557,7 +557,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
 
           {visitedViews.includes('campagnes') && (
             <div hidden={activeView !== 'campagnes'}>
-            <CampagnesView user={currentUser} onNavigate={(view) => { setActiveView(view); setVisitedViews((current) => current.includes(view) ? current : [...current, view]) }} />
+            <CampagnesView user={currentUser} listes={listes} onNavigate={(view) => { setActiveView(view); setVisitedViews((current) => current.includes(view) ? current : [...current, view]) }} />
             </div>
           )}
 
