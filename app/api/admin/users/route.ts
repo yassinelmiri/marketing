@@ -11,6 +11,8 @@ const ADMIN_ROLE_ID = 1
 const ROOT_EMAIL = 'createyves@gmail.com'
 const MODULE_PERMISSION_CODES = [
   'campagne.read',
+  'prospection.access',
+  'tasks.access',
   'equipe.read',
   'whatsapp.access',
   'email.access',
