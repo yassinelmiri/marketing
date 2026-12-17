@@ -82,7 +82,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     projects: Project[]; connections: Connection[]; selectedProject: number | null;
     insights: Insights | null; insightsError: string; topPublishedPages: Array<{ connectionId: number; pageName: string; engagements: number | null; engagementRate: number | null; reach: number | null }>;
     period: 'last_7d' | 'last_30d' | 'last_90d'; adCampaigns: AdCampaign[];
-    unifiedAnalytics: NonNullable<typeof cachedPage> extends never ? never : any;
+    unifiedAnalytics: any; pageInsights: PageInsights | null; pageInsightsError: string;
     analyticsConnectionId: string; posts: SocialPost[];
     metaPublishedPosts: Array<{ id: string; connection_id: number; platform: 'facebook' | 'instagram'; account_name: string; caption: string; published_at: string | null; permalink: string | null; media_url: string | null; media_type: string | null; thumbnail_url: string | null; media_items?: Array<{ url: string; thumbnail_url: string | null; media_type: string | null }> }>;
     metaPostsErrors: Array<{ connectionId: number; platform: string; accountName: string; error: string }>; metaPostsSyncedAt: string;
@@ -106,9 +106,9 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [adCampaigns, setAdCampaigns] = useState<AdCampaign[]>(cachedPage?.adCampaigns ?? [])
   const [adLoading, setAdLoading] = useState(false)
   const [selectedDetail, setSelectedDetail] = useState<{ kind: 'connection'; item: Connection } | { kind: 'campaign'; item: AdCampaign } | null>(null)
-  const [pageInsights, setPageInsights] = useState<PageInsights | null>(null)
+  const [pageInsights, setPageInsights] = useState<PageInsights | null>(cachedPage?.pageInsights ?? null)
   const [pageInsightsLoading, setPageInsightsLoading] = useState(false)
-  const [pageInsightsError, setPageInsightsError] = useState('')
+  const [pageInsightsError, setPageInsightsError] = useState(cachedPage?.pageInsightsError ?? '')
   const [adminSelectedAdAccountId, setAdminSelectedAdAccountId] = useState(cachedPage?.adminSelectedAdAccountId ?? '')
   const [adminAdAccountPages, setAdminAdAccountPages] = useState<Array<{ id: string; name: string }>>(cachedPage?.adminAdAccountPages ?? [])
   const [adminAdPagesLoading, setAdminAdPagesLoading] = useState(false)
@@ -118,7 +118,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     platforms: Array<{ connectionId: number; platform: string; accountName: string; metrics: Record<string, number | null> }>
     errors: string[]
     summary: { connectedAccounts: number; adsAccountsOk: number; organicAccountsOk: number }
-  } | null>(null)
+  } | null>(cachedPage?.unifiedAnalytics ?? null)
   const [analyticsLoading, setAnalyticsLoading] = useState(false)
   const [analyticsConnectionId, setAnalyticsConnectionId] = useState(cachedPage?.analyticsConnectionId ?? 'all')
 
@@ -153,17 +153,17 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       projects, connections, selectedProject, insights, insightsError, topPublishedPages,
       period, adCampaigns, unifiedAnalytics, analyticsConnectionId, posts,
       metaPublishedPosts, metaPostsErrors, metaPostsSyncedAt, adminSelectedAdAccountId,
-      adminAdAccountPages, activeTab,
+      adminAdAccountPages, activeTab, pageInsights, pageInsightsError,
     }, 12 * 60 * 60 * 1000)
   }, [
     pageCacheKey, projects, connections, selectedProject, insights, insightsError,
     topPublishedPages, period, adCampaigns, unifiedAnalytics, analyticsConnectionId,
     posts, metaPublishedPosts, metaPostsErrors, metaPostsSyncedAt,
-    adminSelectedAdAccountId, adminAdAccountPages, activeTab,
+    adminSelectedAdAccountId, adminAdAccountPages, activeTab, pageInsights, pageInsightsError,
   ])
 
   const refresh = useCallback(async () => {
-    setLoading(true); setError('')
+    setLoading(!(projects.length || connections.length)); setError('')
     try {
       const response = await fetch('/api/social/projects', { cache: 'no-store', credentials: 'same-origin' })
       const data = await response.json()
@@ -173,7 +173,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       setSelectedProject((current: number | null) => current && data.projects?.some((p: Project) => p.id === current) ? current : (data.projects?.[0]?.id ?? null))
     } catch (e) { setError(e instanceof Error ? e.message : 'Erreur de chargement.') }
     finally { setLoading(false) }
-  }, [])
+  }, [projects.length, connections.length])
 
   useEffect(() => { void refresh() }, [refresh])
 
