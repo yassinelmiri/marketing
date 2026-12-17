@@ -105,7 +105,7 @@ export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () =>
   }
 
   async function searchAll() {
-    setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setError(''); setNotice('Recherche ajoutée à la file d’attente…'); setResult(null)
+    setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setSelectedContactRows(new Set()); setError(''); setNotice('Recherche ajoutée à la file d’attente…'); setResult(null)
     try {
       const requestId = crypto.randomUUID()
       const queued = await fetchJsonWithRetry('/api/prospection', {
