@@ -12,6 +12,7 @@ type MetricResult = { data?: Array<{ name?: string; values?: MetricPoint[]; tota
 type AdsResult = { data?: Array<Record<string, unknown>> }
 type PagePostsResult = { data?: Array<{ id?: string; created_time?: string }> }
 type PostInsightResult = { data?: Array<{ name?: string; values?: MetricPoint[] }> }
+type MediaResult = { data?: Array<{ media_type?: string; timestamp?: string; attachments?: { data?: Array<{ media_type?: string }> } }> }
 const presets = ['last_7d', 'last_30d', 'last_90d'] as const
 type Preset = typeof presets[number]
 
@@ -35,6 +36,21 @@ async function organicMetric(token: string, accountId: string, metric: string, s
     return item?.total_value?.value !== undefined && Number.isFinite(value) ? value : null
   }
   return totalValues(item?.values)
+}
+async function countVideoReels(token: string, accountId: string, since: string, until: string, instagram: boolean) {
+  const fields = instagram ? 'media_type,timestamp' : 'created_time,attachments{media_type}';
+  const path = instagram
+    ? accountId + '/media?fields=' + fields + '&limit=100'
+    : accountId + '/posts?fields=' + fields + '&since=' + since + '&until=' + until + '&limit=100';
+  const response = await metaGraphGetAll<MediaResult['data'][number]>(path, token);
+  return response.data.filter(item => {
+    if (instagram) {
+      const timestamp = item.timestamp ? new Date(item.timestamp).toISOString().slice(0, 10) : '';
+      return timestamp >= since && timestamp <= until && ['VIDEO', 'REELS'].includes(String(item.media_type).toUpperCase());
+    }
+    const types = item.attachments?.data?.map(attachment => String(attachment.media_type ?? '').toLowerCase()) ?? [];
+    return types.some(type => type.includes('video'));
+  }).length;
 }
 async function facebookOrganicPostClicks(token: string, pageId: string, since: string, until: string) {
   const feed = await metaGraphGetAll<{ id?: string; created_time?: string }>(
