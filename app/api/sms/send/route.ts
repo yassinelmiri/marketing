@@ -13,6 +13,7 @@ export async function POST(request: NextRequest) {
 
   const user = await getCurrentUser()
   if (!user) return bad('Connexion requise.', 401)
+  if (!(await hasPermission(user, 'sms.access'))) return bad('Accès SMS refusé.', 403)
   let body: Record<string, unknown>
   try { body = await request.json() } catch { return bad('Requête invalide.') }
 
