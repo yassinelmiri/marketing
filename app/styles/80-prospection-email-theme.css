@@ -401,3 +401,12 @@
   animation: none !important;
   transition: none !important;
 }
+
+/* Prospection page — centered workspace width. */
+.workspace-root .workspace-content > .workspace-section.prospection-page,
+.workspace-root .prospection-page {
+  width: 100% !important;
+  max-width: 1540px !important;
+  margin-inline: auto !important;
+  box-sizing: border-box !important;
+}
