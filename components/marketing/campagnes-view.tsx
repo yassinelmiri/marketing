@@ -59,25 +59,6 @@ export function CampagnesView({ user, listes, onNavigate }: { user: User; listes
       <div><span className="settings-eyebrow">CENTRE DE SUIVI MULTICANAL</span><h1 style={{margin:'5px 0'}}>Campagnes</h1><p style={{margin:0,color:'var(--muted-foreground,#667085)'}}>Suivez en temps réel toutes vos opérations d’envoi E-mail, WhatsApp et SMS.</p></div>
       <button type="button" className="workspace-secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/> Actualiser</button>
     </header>
-    <section className="workspace-panel campaign-prospection-source" style={{display:'grid',gap:14,padding:18,borderRadius:14,border:'1px solid var(--border)',background:'var(--card)'}}>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-        <div><strong style={{fontSize:16}}>Sources de prospection</strong><p style={{margin:'4px 0 0',color:'var(--muted-foreground)'}}>Préparez un fichier de prospection puis retrouvez la liste enregistrée pour vos envois.</p></div>
-        <button type="button" className="workspace-primary" onClick={()=>onNavigate('prospection')}> <Activity size={16}/> Préparation de fichier</button>
-      </div>
-      {listes.length===0?<div className="workspace-empty"><p>Aucune liste préparée pour le moment.</p><span>Lancez une préparation de fichier et enregistrez les contacts dans Listes & contacts.</span></div>:
-        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))',gap:10}}>
-          {listes.slice(0,8).map(list=><article key={list.id} style={{padding:13,border:'1px solid var(--border)',borderRadius:10,display:'grid',gap:9}}>
-            <strong>{list.nom}</strong>
-            <small style={{color:'var(--muted-foreground)'}}>{list.description||'Liste CRM prête à être utilisée comme audience.'}</small>
-            <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
-              <button type="button" className="workspace-secondary" onClick={()=>onNavigate('email')}>E-mail</button>
-              <button type="button" className="workspace-secondary" onClick={()=>onNavigate('whatsapp')}>WhatsApp</button>
-              <button type="button" className="workspace-secondary" onClick={()=>onNavigate('sms')}>SMS</button>
-            </div>
-          </article>)}
-        </div>}
-      <small style={{color:'var(--muted-foreground)'}}>Les listes enregistrées dans Listes & contacts sont proposées comme audiences dans les modules d’envoi.</small>
-    </section>
     <div className="data-overview-grid">
       <article className="data-overview-card"><span>Messages envoyés</span><strong>{totals.sent.toLocaleString('fr-FR')}</strong><small>Tous les canaux</small></article>
       <article className="data-overview-card"><span>En attente</span><strong>{totals.pending.toLocaleString('fr-FR')}</strong><small>À traiter</small></article>
