@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Activity, AlertCircle, CheckCircle2, Clock3, Mail, MessageCircle, RefreshCw, Smartphone } from 'lucide-react'
-import type { ListeContact, User } from '@/lib/storage'
+import type { User } from '@/lib/storage'
 
 type Channel = 'email' | 'whatsapp' | 'sms'
 type Item = {
@@ -30,7 +30,7 @@ const statusLabel: Record<string,string> = {
   partial: 'Terminée avec erreurs', failed: 'Échec', paused: 'En pause',
   draft: 'Brouillon', queued: 'En attente', in_progress: 'En cours', completed: 'Terminée',
 }
-export function CampagnesView({ user, listes, onNavigate }: { user: User; listes: ListeContact[]; onNavigate: (view: 'email' | 'whatsapp' | 'sms' | 'prospection') => void }) {
+export function CampagnesView({ user, onNavigate }: { user: User; onNavigate: (view: 'email' | 'whatsapp' | 'sms' | 'prospection') => void }) {
   const [items,setItems] = useState<Item[]>([])
   const [loading,setLoading] = useState(true)
   const [error,setError] = useState('')
