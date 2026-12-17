@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, Clock3, LayoutDashboard, LogOut, X } from 'lucide-react'
+import { ChevronDown, Clock3, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 
 import { DashboardView } from './dashboard-view'
 import { CampagnesView } from './campagnes-view'
@@ -56,6 +56,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   // Conserver les écrans déjà ouverts montés pour préserver leur état lors de la navigation.
   const [visitedViews, setVisitedViews] = useState<string[]>(['dashboard'])
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const initialDataHydrated = useRef(false)
   const [campagnes, setCampagnes] = useState<Campagne[]>(initialData?.campagnes ?? [])
   const [commentaires, setCommentaires] = useState<Commentaire[]>(initialData?.commentaires ?? [])
@@ -75,6 +76,11 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
 
   useEffect(() => {
     setMounted(true)
+    try {
+      setSidebarCollapsed(window.localStorage.getItem('marketing-sidebar-collapsed') === '1')
+    } catch {
+      // Le menu reste utilisable même si le stockage local est indisponible.
+    }
     setCurrentTime(new Date())
     const clockInterval = window.setInterval(() => setCurrentTime(new Date()), 1000)
     return () => window.clearInterval(clockInterval)
@@ -413,7 +419,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   // ============================================================
 
   return (
-    <div className="workspace-root">
+    <div className={`workspace-root${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
       {mobileNavOpen && (
         <button
           type="button"
@@ -512,6 +518,20 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
       <main className="workspace-main">
         <header className="workspace-topbar">
           <div className="workspace-topbar-left">
+            <button
+              type="button"
+              className="workspace-sidebar-collapse"
+              aria-label={sidebarCollapsed ? 'Afficher la barre latérale' : 'Masquer la barre latérale'}
+              aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? 'Afficher le menu' : 'Masquer le menu'}
+              onClick={() => setSidebarCollapsed((value) => {
+                const next = !value
+                try { window.localStorage.setItem('marketing-sidebar-collapsed', next ? '1' : '0') } catch { /* stockage facultatif */ }
+                return next
+              })}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+            </button>
             <button
               type="button"
               className="workspace-menu-toggle"
