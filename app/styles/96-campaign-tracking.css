@@ -118,3 +118,105 @@
   .workspace-root .campaign-tracking-page .data-overview-card { min-height: 98px; padding: 13px !important; }
   .workspace-root .campaign-tracking-page .campaign-tracking-card { padding: 14px !important; }
 }
+
+/* Wide responsive table for campaign history */
+.workspace-root .campaign-tracking-page {
+  width: 100%;
+  max-width: 1540px;
+  margin-inline: auto;
+}
+.workspace-root .campaign-tracking-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid rgba(255,255,255,.11);
+  border-radius: 16px;
+  background: linear-gradient(145deg,#242526,#1b1c1d);
+  box-shadow: 0 12px 30px rgba(0,0,0,.20);
+}
+.workspace-root .campaign-tracking-table {
+  width: 100%;
+  min-width: 1080px;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: #EDEDED;
+  font-size: 12px;
+}
+.workspace-root .campaign-tracking-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 14px 13px;
+  text-align: left;
+  white-space: nowrap;
+  color: #BDBDBD;
+  background: #292A2B;
+  border-bottom: 1px solid rgba(255,255,255,.10);
+  font-size: 11px;
+  font-weight: 750;
+}
+.workspace-root .campaign-tracking-table tbody td {
+  padding: 14px 13px;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(255,255,255,.065);
+  color: #D6D6D6;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-root .campaign-tracking-table tbody tr:last-child td { border-bottom: 0; }
+.workspace-root .campaign-tracking-table .campaign-tracking-row {
+  cursor: pointer;
+  transition: background .16s ease;
+  outline: none;
+}
+.workspace-root .campaign-tracking-table .campaign-tracking-row:hover,
+.workspace-root .campaign-tracking-table .campaign-tracking-row:focus-visible {
+  background: rgba(232,91,42,.10);
+}
+.workspace-root .campaign-tracking-table td:first-child { min-width: 190px; white-space: normal; }
+.workspace-root .campaign-tracking-table td:first-child strong { color: #FAFAFA; font-size: 12px; }
+.workspace-root .campaign-channel { display: inline-flex; align-items: center; gap: 7px; color: #E5E5E5; }
+.workspace-root .campaign-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 750;
+}
+.workspace-root .campaign-status-done { color: #73D5A2; background: rgba(44,164,104,.13); }
+.workspace-root .campaign-status-failed { color: #FF9292; background: rgba(220,70,88,.14); }
+.workspace-root .campaign-status-active { color: #F6C56B; background: rgba(217,119,6,.14); }
+.workspace-root .campaign-progress-cell { display: grid; gap: 6px; min-width: 105px; }
+.workspace-root .campaign-progress-cell strong { color: #F2F2F2; }
+.workspace-root .campaign-progress-track { height: 5px; overflow: hidden; border-radius: 99px; background: #414243; }
+.workspace-root .campaign-progress-track span { display: block; height: 100%; border-radius: inherit; background: #E87532; }
+.workspace-root .campaign-failed-count { color: #FF9292 !important; }
+.workspace-root .campaign-tracking-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 6px;
+  max-width: 270px;
+  color: #FF9A9A;
+  white-space: normal;
+  line-height: 1.45;
+}
+.workspace-root .campaign-open-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid rgba(232,117,50,.35);
+  border-radius: 9px;
+  color: #FFB17D;
+  background: rgba(232,117,50,.10);
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.workspace-root .campaign-open-button:hover { background: rgba(232,117,50,.2); }
+@media(max-width:700px) {
+  .workspace-root .campaign-tracking-page { padding-inline: 0; }
+  .workspace-root .campaign-tracking-table-wrap { border-radius: 12px; }
+}
