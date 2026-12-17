@@ -12,7 +12,7 @@ export function TasksView({user,isAdmin}:{user:User;isAdmin:boolean}){
  const [search,setSearch]=useState(''),[statusFilter,setStatusFilter]=useState('all')
  const [page,setPage]=useState(1),[pageSize,setPageSize]=useState(25)
  const [modal,setModal]=useState(false),[editing,setEditing]=useState<Task|null>(null)
- const [draft,setDraft]=useState<TaskDraft>(empty),[saving,setSaving]=useState(false),[view,setView]=useState<'list'|'board'>('list'),[draggedTaskId,setDraggedTaskId]=useState<number|null>(null),[dragOverStatus,setDragOverStatus]=useState<Task['status']|null>(null)
+ const [draft,setDraft]=useState<TaskDraft>(empty),[saving,setSaving]=useState(false),[view,setView]=useState<'list'|'board'>('board'),[draggedTaskId,setDraggedTaskId]=useState<number|null>(null),[dragOverStatus,setDragOverStatus]=useState<Task['status']|null>(null)
  const normalizedSearch=search.trim().toLocaleLowerCase('fr')
  const searchableTaskText=useMemo(()=>new Map(tasks.map(task=>[
   task.id,
