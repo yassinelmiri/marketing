@@ -365,6 +365,40 @@ export function DashboardView({
             })}
           </div>
         </section>
+        <section className="workspace-panel dashboard-member-alerts">
+          <div className="workspace-panel-header"><h2><AlertCircle size={18}/> Points à surveiller</h2><span>État actuel de mon espace</span></div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12}}>
+            {memberTaskStats.late > 0 ? <button type="button" onClick={() => onNavigate('tasks')} style={{textAlign:'left',border:'1px solid rgba(239,68,68,.35)',background:'rgba(239,68,68,.08)',color:'inherit',borderRadius:10,padding:14,cursor:'pointer'}}>
+              <strong style={{display:'block',marginBottom:5}}>{memberTaskStats.late} tâche(s) en retard</strong><small>Consultez vos échéances et mettez à jour leur statut.</small>
+            </button> : <div style={{border:'1px solid rgba(34,197,94,.25)',background:'rgba(34,197,94,.06)',borderRadius:10,padding:14}}>
+              <strong style={{display:'block',marginBottom:5}}>Aucun retard de tâche</strong><small>Vos tâches affectées ne présentent pas de retard.</small>
+            </div>}
+            {sendingCampaignStats.failed > 0 ? <button type="button" onClick={() => onNavigate('campagnes')} style={{textAlign:'left',border:'1px solid rgba(239,68,68,.35)',background:'rgba(239,68,68,.08)',color:'inherit',borderRadius:10,padding:14,cursor:'pointer'}}>
+              <strong style={{display:'block',marginBottom:5}}>{new Intl.NumberFormat('fr-FR').format(sendingCampaignStats.failed)} message(s) en échec</strong><small>Ouvrez Campagnes pour consulter les opérations concernées.</small>
+            </button> : <div style={{border:'1px solid rgba(34,197,94,.25)',background:'rgba(34,197,94,.06)',borderRadius:10,padding:14}}>
+              <strong style={{display:'block',marginBottom:5}}>Aucun échec enregistré</strong><small>Aucun message en échec dans les opérations chargées.</small>
+            </div>}
+            {topSocialPagesLoaded && topSocialPages.length === 0 ? <button type="button" onClick={() => onNavigate('social-media')} style={{textAlign:'left',border:'1px solid rgba(234,88,12,.3)',background:'rgba(234,88,12,.07)',color:'inherit',borderRadius:10,padding:14,cursor:'pointer'}}>
+              <strong style={{display:'block',marginBottom:5}}>Statistiques Meta indisponibles</strong><small>Vérifiez vos comptes et les autorisations des Pages Facebook.</small>
+            </button> : <div style={{border:'1px solid rgba(148,163,184,.22)',background:'rgba(148,163,184,.05)',borderRadius:10,padding:14}}>
+              <strong style={{display:'block',marginBottom:5}}>Suivi Social Media</strong><small>{topSocialPagesLoaded ? 'Les statistiques des Pages sont chargées.' : 'Chargement des statistiques Meta…'}</small>
+            </div>}
+          </div>
+        </section>
+        <section className="workspace-panel dashboard-member-channel-summary">
+          <div className="workspace-panel-header"><h2>Mes campagnes par canal</h2><span>{sendingCampaignStats.campaigns} opérations</span></div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:12}}>
+            {[
+              {label:'Email',count:sendingCampaignStats.email,icon:'✉'},
+              {label:'WhatsApp',count:sendingCampaignStats.whatsapp,icon:'◉'},
+              {label:'SMS',count:sendingCampaignStats.sms,icon:'▣'},
+            ].map(channel => <div key={channel.label} style={{border:'1px solid var(--border,rgba(148,163,184,.22))',borderRadius:10,padding:14,display:'flex',alignItems:'center',justifyContent:'space-between',gap:10}}>
+              <span style={{display:'flex',alignItems:'center',gap:9}}><span aria-hidden="true">{channel.icon}</span><strong>{channel.label}</strong></span>
+              <strong style={{fontSize:22}}>{new Intl.NumberFormat('fr-FR').format(channel.count)}</strong>
+            </div>)}
+          </div>
+          <small style={{display:'block',marginTop:10,color:'var(--muted-foreground,#94a3b8)'}}>Comptage des opérations visibles pour votre compte, selon vos autorisations.</small>
+        </section>
         <section className="workspace-panel dashboard-member-shortcuts">
           <div className="workspace-panel-header"><h2>Accès rapides</h2><span>Mes outils marketing</span></div>
           <div style={{display:'flex',flexWrap:'wrap',gap:10}}>
