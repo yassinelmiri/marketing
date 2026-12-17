@@ -166,7 +166,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
   // DONNÉES MÉTIER — POSTGRESQL LOCAL
   // ============================================================
 
-  async function refresh() {
+  async function refresh(forceContactCounts = false) {
     if (!currentUser) return
 
     const useInitialData = Boolean(initialData) && !initialDataHydrated.current
@@ -180,7 +180,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
     })
     const contactsCacheKey = `${currentUser.id}:dashboard:contact-counts:v3`
     const cachedContactCounts = readSessionCache<{ total?: number; listCounts?: Record<number, number> }>(contactsCacheKey)
-    const contactsCountPromise = cachedContactCounts
+    const contactsCountPromise = cachedContactCounts && !forceContactCounts
       ? Promise.resolve(cachedContactCounts)
       : fetch('/api/contacts?counts=1', { cache: 'no-store' })
           .then(async (response) => {
@@ -574,7 +574,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
               contactCount={contactsCount}
               contactListCounts={contactListCounts}
               teamUsers={teamUsers}
-              onRefresh={refresh}
+              onRefresh={() => refresh(true)}
             />
             </div>
           )}
