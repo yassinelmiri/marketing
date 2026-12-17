@@ -150,7 +150,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
 
   useEffect(() => {
     writeSessionCache(pageCacheKey, {
-      projects, connections, selectedProject, insights, insightsError, topPublishedPages,
+      projects, connections: connections.map(connection => ({ ...connection, metadata: Object.fromEntries(Object.entries(connection.metadata ?? {}).filter(([key]) => !/(token|secret|authorization|credential|password)/i.test(key))) })), selectedProject, insights, insightsError, topPublishedPages,
       period, adCampaigns, unifiedAnalytics, analyticsConnectionId, posts,
       metaPublishedPosts, metaPostsErrors, metaPostsSyncedAt, adminSelectedAdAccountId,
       adminAdAccountPages, activeTab, pageInsights, pageInsightsError,
