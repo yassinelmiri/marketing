@@ -24,7 +24,7 @@ type AdminUser = Pick<User, 'id' | 'prenom' | 'nom' | 'email' | 'telephone' | 'a
 }
 
 const MODULE_PERMISSIONS: ModulePermission[] = [
-  { code: 'campagne.read', label: 'Campagnes', description: 'Accéder au module et consulter les campagnes.' },
+  { code: 'campagne.read', label: 'Suivi des envois', description: 'Accéder au suivi des opérations E-mail, WhatsApp et SMS.' },
   { code: 'listes.read', label: 'Listes & contacts', description: 'Accéder aux listes et aux fiches contacts.' },
   { code: 'equipe.read', label: 'Équipe', description: 'Consulter l’espace équipe.' },
   { code: 'whatsapp.access', label: 'Bot WhatsApp', description: 'Accéder au module WhatsApp.' },
