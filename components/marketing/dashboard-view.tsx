@@ -328,9 +328,13 @@ export function DashboardView({
         </section>
       </section> : <>
         <section className="dashboard-member-overview dashboard-member-compact-kpis">
-          <div className="dashboard-member-card"><span>Opérations d’envoi</span><strong><AnimatedDashboardValue value={sendingCampaignStats.campaigns}/></strong><small>Email · WhatsApp · SMS</small></div>
-          <div className="dashboard-member-card"><span>Messages envoyés</span><strong><AnimatedDashboardValue value={sendingCampaignStats.sent}/></strong><small>{sendingCampaignStats.pending} en attente · {sendingCampaignStats.failed} échec(s)</small></div>
-          <div className="dashboard-member-card"><span>Tâches à terminer</span><strong><AnimatedDashboardValue value={memberTaskStats.open}/></strong><small>{memberTaskStats.done} terminée(s) · {memberTaskStats.late} en retard</small></div>
+          <div className="dashboard-member-card" role="button" tabIndex={0} onClick={() => onNavigate('campagnes')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNavigate('campagnes') } }}><span>Opérations de campagne</span><strong><AnimatedDashboardValue value={sendingCampaignStats.campaigns}/></strong><small>Email · WhatsApp · SMS</small></div>
+          <div className="dashboard-member-card" role="button" tabIndex={0} onClick={() => onNavigate('campagnes')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNavigate('campagnes') } }}><span>Messages envoyés</span><strong><AnimatedDashboardValue value={sendingCampaignStats.sent}/></strong><small>Envois confirmés par le suivi</small></div>
+          <div className="dashboard-member-card" role="button" tabIndex={0} onClick={() => onNavigate('campagnes')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNavigate('campagnes') } }}><span>Messages en attente</span><strong><AnimatedDashboardValue value={sendingCampaignStats.pending}/></strong><small>À traiter ou en cours</small></div>
+          <div className="dashboard-member-card" role="button" tabIndex={0} onClick={() => onNavigate('campagnes')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNavigate('campagnes') } }}><span>Messages en échec</span><strong><AnimatedDashboardValue value={sendingCampaignStats.failed}/></strong><small>À vérifier dans les campagnes</small></div>
+        </section>
+        <section className="dashboard-member-task-summary">
+          <span>Mes tâches</span><strong><AnimatedDashboardValue value={memberTaskStats.open}/></strong><small>À terminer · {memberTaskStats.done} terminée(s) · {memberTaskStats.late} en retard</small>
         </section>
         <section className="workspace-panel dashboard-member-social-top">
           <div className="workspace-panel-header"><h2><Trophy size={18}/> Top 3 de mes Pages Facebook</h2><span>Engagement · 30 derniers jours</span></div>
