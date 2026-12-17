@@ -17,7 +17,6 @@ import { SettingsView } from './settings-view'
 import { NotificationBell } from './notification-bell'
 import { TasksView } from './tasks-view'
 import { ProspectionView } from './prospection-view'
-import { ScrapingView } from './scraping-view'
 import { BackgroundJobsIndicator } from './background-jobs-indicator'
 
 import {
@@ -669,12 +668,6 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
               teamUsers={teamUsers}
               onRefresh={refresh}
             />
-            </div>
-          )}
-
-          {visitedViews.includes('scraping') && (
-            <div hidden={activeView !== 'scraping'}>
-              <ScrapingView />
             </div>
           )}
 
