@@ -71,6 +71,7 @@ export function DashboardView({
   stats,
   campagnes,
   campagneMembres,
+  commentaires,
   teamUsers,
   teamRoles,
   onlineUserIds,
