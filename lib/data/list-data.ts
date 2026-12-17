@@ -35,6 +35,7 @@ export async function updateListe(
   await post({ action: 'update', id, ...patch })
 }
 
-export async function deleteListe(id: number): Promise<void> {
-  await post({ action: 'delete', id })
+export async function deleteListe(id: number): Promise<number> {
+  const data = await post<{ success: boolean; deletedContacts?: number }>({ action: 'delete', id })
+  return Number(data.deletedContacts ?? 0)
 }
