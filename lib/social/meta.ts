@@ -82,8 +82,9 @@ export async function getMetaOAuthConfig(userId: number | string): Promise<MetaO
 
 // Graph API version is deployment-wide; application credentials remain member-specific.
 export async function metaGraphVersion() {
-  const version = process.env.META_GRAPH_API_VERSION || 'v27.0'
-  if (!/^v\d+\.0$/.test(version)) throw new Error('META_GRAPH_API_VERSION invalide.')
+  // Normalize CRLF/whitespace from PM2 and env files before validating the version.
+  const version = (process.env.META_GRAPH_API_VERSION || 'v27.0').trim()
+  if (!/^v\\d+\\.0$/.test(version)) throw new Error('META_GRAPH_API_VERSION invalide.')
   return version
 }
 
