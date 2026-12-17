@@ -482,6 +482,25 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
                   >
                     <Icon aria-hidden="true" />
                     <span>{item.label}</span>
+                    {item.key === 'social-media' && (
+                      <span
+                        aria-label="Nouvelle page"
+                        style={{
+                          marginLeft: 'auto',
+                          padding: '2px 6px',
+                          borderRadius: '999px',
+                          background: 'rgba(249, 115, 22, 0.16)',
+                          border: '1px solid rgba(249, 115, 22, 0.35)',
+                          color: '#fb923c',
+                          fontSize: '9px',
+                          fontWeight: 800,
+                          lineHeight: 1.3,
+                          letterSpacing: '0.05em',
+                        }}
+                      >
+                        NEW
+                      </span>
+                    )}
                   </button>
                 )
               })}
