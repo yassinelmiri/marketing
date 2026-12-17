@@ -12,7 +12,8 @@ type MetricResult = { data?: Array<{ name?: string; values?: MetricPoint[]; tota
 type AdsResult = { data?: Array<Record<string, unknown>> }
 type PagePostsResult = { data?: Array<{ id?: string; created_time?: string }> }
 type PostInsightResult = { data?: Array<{ name?: string; values?: MetricPoint[] }> }
-type MediaResult = { data?: Array<{ media_type?: string; timestamp?: string; attachments?: { data?: Array<{ media_type?: string }> } }> }
+type MediaItem = { media_type?: string; timestamp?: string; attachments?: { data?: Array<{ media_type?: string }> } }
+type MediaResult = { data?: MediaItem[] }
 const presets = ['last_7d', 'last_30d', 'last_90d'] as const
 type Preset = typeof presets[number]
 
@@ -42,7 +43,7 @@ async function countVideoReels(token: string, accountId: string, since: string, 
   const path = instagram
     ? accountId + '/media?fields=' + fields + '&limit=100'
     : accountId + '/posts?fields=' + fields + '&since=' + since + '&until=' + until + '&limit=100';
-  const response = await metaGraphGetAll<MediaResult['data'][number]>(path, token);
+  const response = await metaGraphGetAll<MediaItem>(path, token);
   return response.data.filter(item => {
     if (instagram) {
       const timestamp = item.timestamp ? new Date(item.timestamp).toISOString().slice(0, 10) : '';
