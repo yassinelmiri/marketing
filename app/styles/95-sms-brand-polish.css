@@ -185,3 +185,98 @@
     padding-inline: 14px;
   }
 }
+
+/* Settings and Android SMS devices — consistent graphite/orange workspace styling. */
+.workspace-root .workspace-content > .workspace-section.settings-page,
+.workspace-root .settings-page {
+  width: 100%;
+  max-width: 1540px;
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+.workspace-root .sms-devices-settings .sms-devices-panel {
+  color: #E7E7E7 !important;
+  background: linear-gradient(145deg, #292A2B, #1D1E1F) !important;
+  border: 1px solid rgba(255,255,255,.09) !important;
+  box-shadow: 0 12px 34px rgba(0,0,0,.20) !important;
+}
+.workspace-root .sms-devices-settings .sms-devices-heading h2,
+.workspace-root .sms-devices-settings .sms-devices-list-heading h3 {
+  color: #F5F5F5 !important;
+}
+.workspace-root .sms-devices-settings .sms-devices-heading p,
+.workspace-root .sms-devices-settings .sms-devices-actions > span,
+.workspace-root .sms-devices-settings .sms-devices-list-heading > span,
+.workspace-root .sms-devices-settings .sms-device-details span {
+  color: #AFAFAF !important;
+}
+.workspace-root .sms-devices-settings .sms-devices-intro {
+  color: #D0D0D0 !important;
+  background: rgba(255,255,255,.035) !important;
+  border: 1px solid rgba(255,255,255,.07) !important;
+}
+.workspace-root .sms-devices-settings .sms-device-card {
+  min-width: 0;
+  color: #EAEAEA !important;
+  background: linear-gradient(150deg, #303132, #242526) !important;
+  border: 1px solid rgba(255,255,255,.10) !important;
+  border-radius: 15px !important;
+  box-shadow: 0 8px 22px rgba(0,0,0,.18) !important;
+}
+.workspace-root .sms-devices-settings .sms-device-card h4,
+.workspace-root .sms-devices-settings .sms-device-details strong {
+  color: #F0F0F0 !important;
+}
+.workspace-root .sms-devices-settings .sms-device-phone {
+  color: #FF9B73 !important;
+}
+.workspace-root .sms-devices-settings .sms-device-icon {
+  color: #FF9B73 !important;
+  background: rgba(232,91,42,.14) !important;
+  border: 1px solid rgba(232,91,42,.22) !important;
+}
+.workspace-root .sms-devices-settings .sms-device-details {
+  border-color: rgba(255,255,255,.14) !important;
+}
+.workspace-root .sms-devices-settings .sms-device-status.is-online {
+  color: #86E0AE !important;
+  background: rgba(66,201,138,.12) !important;
+}
+.workspace-root .sms-devices-settings .sms-device-status.is-offline {
+  color: #F5C66B !important;
+  background: rgba(245,190,72,.13) !important;
+}
+.workspace-root .sms-devices-settings .sms-device-status.is-revoked {
+  color: #FF9B9B !important;
+  background: rgba(240,113,113,.13) !important;
+}
+.workspace-root .sms-devices-settings .sms-device-revoke {
+  color: #FFAAAA !important;
+  background: rgba(240,113,113,.07) !important;
+  border: 1px solid rgba(240,113,113,.24) !important;
+}
+.workspace-root .sms-devices-settings .sms-device-revoke:hover {
+  background: rgba(240,113,113,.14) !important;
+}
+.workspace-root .sms-devices-settings .workspace-note {
+  color: #F0D49A !important;
+  background: rgba(245,190,72,.08) !important;
+  border-color: rgba(245,190,72,.20) !important;
+}
+.workspace-root .sms-devices-settings .workspace-note p {
+  color: #C9C1AE !important;
+}
+.workspace-root .sms-devices-settings .sms-pairing-code {
+  color: #EAEAEA !important;
+  background: rgba(232,91,42,.08) !important;
+  border-color: rgba(232,91,42,.24) !important;
+}
+.workspace-root .sms-devices-settings .sms-pairing-code strong,
+.workspace-root .sms-devices-settings .sms-pairing-code small {
+  color: #E5E5E5 !important;
+}
+@media (max-width: 700px) {
+  .workspace-root .sms-devices-settings .sms-devices-grid {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+}
