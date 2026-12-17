@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { getCurrentUser, hasPermission } from '@/lib/auth'
+import { getCurrentUser } from '@/lib/auth'
+import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 import { sameOriginError } from '@/lib/api/request-security'
 import { getContactDateToExclusive, normalizeContactIds, normalizeContactPagination, normalizeContactSearch, validateContactDateRange } from '@/lib/contacts/query-utils'
 
@@ -13,7 +14,7 @@ const FIELDS = ['nom','prenom','reseau_social','telephone','mobile','address','c
 async function authorize() {
   const user = await getCurrentUser()
   if (!user) return { response: NextResponse.json({ error: 'Connexion requise.' }, { status: 401 }) } as const
-  const canReadAll = await hasPermission(user, 'listes.read')
+  const canReadAll = await hasFullWorkspaceAccess(user.role_id)
   let assignedListIds: number[] = []
   if (!canReadAll) {
     const assigned = await db.query('SELECT id AS liste_id FROM listes WHERE created_by=$1', [user.id])
