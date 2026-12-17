@@ -89,7 +89,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [adminAdPagesLoading, setAdminAdPagesLoading] = useState(false)
   const [adminAdPagesError, setAdminAdPagesError] = useState('')
   const [unifiedAnalytics, setUnifiedAnalytics] = useState<{
-    totals: { ads: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number; cpm: number; results: number; costPerResult: number | null }; organic: { views: number; reach: number; engagements: number; clicks: number; engagementRate: number | null } }
+    totals: { ads: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number; cpm: number; results: number; costPerResult: number | null }; organic: { views: number; reach: number; engagements: number; clicks: number; engagementRate: number | null; visits?: number | null; followersGained?: number | null; videoReels?: number | null } }
     platforms: Array<{ connectionId: number; platform: string; accountName: string; metrics: Record<string, number | null> }>
     errors: string[]
     summary: { connectedAccounts: number; adsAccountsOk: number; organicAccountsOk: number }
@@ -1751,6 +1751,28 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                       <span>{fmt(unifiedAnalytics.totals.organic.clicks)} clics / vues profil</span>
                     </div>
                   </div>
+                </div>
+                <div className="sm-kpi-grid" style={{ marginTop: 12 }}>
+                  {([
+                    { label: 'Followers en plus', key: 'followersGained', icon: Users, color: '#a78bfa' },
+                    { label: 'Visites', key: 'visits', icon: Eye, color: '#3b82f6' },
+                    { label: 'Vidéos et Reels', key: 'videoReels', icon: Activity, color: '#22c55e' },
+                  ] as const).map(metric => {
+                    const values = unifiedAnalytics.platforms
+                      .filter(account => account.platform === 'facebook' || account.platform === 'instagram')
+                      .map(account => account.metrics[metric.key])
+                      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+                    const total = values.length ? values.reduce((sum, value) => sum + value, 0) : null
+                    const Icon = metric.icon
+                    return (
+                      <div key={metric.key} className="sm-kpi" style={{ ['--kpi-color' as string]: metric.color }}>
+                        <div className="sm-kpi__head"><span>{metric.label}</span><Icon size={15} style={{ opacity: .7 }} /></div>
+                        <strong className="sm-kpi__value">{total === null ? 'N/D' : fmt(total)}</strong>
+                        <small style={{ color: 'var(--sm-text-muted)' }}>Facebook & Instagram · période sélectionnée</small>
+                      </div>
+                    )
+                  })}
+                </div>
                 </div>
 
                 {unifiedAnalytics.platforms.length > 0 && (
