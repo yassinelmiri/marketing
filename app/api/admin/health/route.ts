@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 const TABLES = [
   'user_profiles', 'user_sessions', 'roles', 'permissions', 'role_permissions', 'user_permissions',
-  'contacts', 'listes', 'liste_contacts', 'campagnes', 'campagne_listes', 'campagne_membres', 'commentaires', 'type_campagnes',
+  'contacts', 'listes', 'liste_contacts',
   'tasks', 'task_assignments', 'notifications', 'activity_logs', 'background_jobs',
   'smtp_accounts', 'email_templates', 'email_campaigns', 'email_campaign_recipients', 'email_campaign_events',
   'email_unsubscribe_tokens', 'email_unsubscribes', 'prospection_api_config', 'prospection_leads',
@@ -105,7 +105,7 @@ export async function GET() {
     const unavailableTables = tables.filter((table) => !table.available).map((table) => table.name)
     const alerts: Alert[] = []
 
-    const critical = ['contacts', 'campagnes', 'user_profiles', 'notifications']
+    const critical = ['contacts', 'listes', 'user_profiles', 'notifications']
     const missingCritical = critical.filter((name) =>
       tables.some((table) => table.name === name && !table.available),
     )
