@@ -2,7 +2,7 @@
 
 /** Pages accessibles dans le workspace. */
 export type ViewKey =
-  | 'dashboard' | 'campagnes' | 'prospection' | 'listes' | 'equipe' | 'scraping'
+  | 'dashboard' | 'campagnes' | 'prospection' | 'listes' | 'equipe'
   | 'tasks' | 'whatsapp' | 'email' | 'sms' | 'social-media' | 'admin-users' | 'settings'
 
 /** Pages accordables par un administrateur à un membre. */
@@ -11,7 +11,6 @@ export const GRANTABLE_PAGES: Array<{ key: ViewKey; label: string }> = [
   { key: 'campagnes', label: 'Campagnes' },
   { key: 'prospection', label: 'Prospection' },
   { key: 'listes', label: 'Listes & contacts' },
-  { key: 'scraping', label: 'Scrapping' },
   { key: 'whatsapp', label: 'Campagnes WhatsApp' },
   { key: 'email', label: 'E-mail' },
   { key: 'sms', label: 'SMS' },
