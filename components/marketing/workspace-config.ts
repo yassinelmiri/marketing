@@ -15,8 +15,8 @@ type NavigationItem = {
 export const NAV_ITEMS: NavigationItem[] = [
   { key: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard, section: 'Général' },
   { key: 'tasks', label: 'Gestion des tâches', icon: ListTodo, section: 'Général' },
-  { key: 'prospection', label: 'Prospection', icon: Search, section: 'Général' },
-  { key: 'campagnes', label: 'Suivi des envois', icon: BarChart3, section: 'Communication' },
+  { key: 'prospection', label: 'Prospection', icon: Search, section: 'CRM' },
+  { key: 'campagnes', label: 'Campagnes', icon: BarChart3, section: 'CRM' },
   { key: 'listes', label: 'Listes & contacts', icon: Users, section: 'CRM' },
   { key: 'email', label: 'E-mail', icon: Mail, section: 'Communication' },
   { key: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, section: 'Communication' },
@@ -29,7 +29,7 @@ export const NAV_ITEMS: NavigationItem[] = [
 export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   dashboard: { title: 'Tableau de bord', subtitle: 'Retrouvez en un coup d’œil vos campagnes, vos contacts et l’activité de votre équipe.' },
   prospection: { title: 'Prospection', subtitle: 'Recherchez des prospects, créez des listes ciblées et suivez vos actions de contact.' },
-  campagnes: { title: 'Suivi des envois', subtitle: 'Suivez en temps réel la progression des envois E-mail, WhatsApp et SMS.' },
+  campagnes: { title: 'Campagnes', subtitle: 'Suivez en temps réel toutes vos opérations d’envoi E-mail, WhatsApp et SMS.' },
   listes: { title: 'Listes & contacts', subtitle: 'Ajoutez des contacts, classez-les dans des listes et retrouvez facilement leurs informations.' },
   tasks: { title: 'Gestion des tâches', subtitle: 'Créez des tâches, attribuez un responsable et suivez chaque étape jusqu’à la réalisation.' },
   whatsapp: { title: 'Campagnes WhatsApp', subtitle: 'Importez vos contacts, préparez vos messages et suivez les envois manuels via WhatsApp Web.' },
