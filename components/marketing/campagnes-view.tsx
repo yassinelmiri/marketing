@@ -100,7 +100,7 @@ export function CampagnesView({ user, onNavigate }: { user: User; onNavigate: (v
             })}
           </tbody>
         </table>
-      </div>>}
+      </div>}
     <p style={{fontSize:12,color:'var(--muted-foreground,#667085)'}}>Actualisation automatique toutes les 4 secondes · Connecté : {user.prenom} {user.nom}</p>
   </section>
 }
