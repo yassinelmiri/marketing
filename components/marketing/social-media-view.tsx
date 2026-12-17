@@ -1773,7 +1773,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                     )
                   })}
                 </div>
-                </div>
 
                 {unifiedAnalytics.platforms.length > 0 && (
                   <div className="sm-table-wrap">
