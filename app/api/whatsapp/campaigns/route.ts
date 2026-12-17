@@ -20,13 +20,13 @@ async function authorize(){
     unauthenticated:'Connexion requise.',
     forbidden:'Accès WhatsApp refusé.',
   })
-  if('response'in access)return access
-  return {user:access.user,userId:Number(access.user.id),isAdmin:access.isAdmin} as const
+  if(!access.ok)return {ok:false,response:access.response} as const
+  return {ok:true,user:access.user,userId:Number(access.user.id),isAdmin:access.isAdmin} as const
 }
 
 export async function GET(request:NextRequest){
   const auth=await authorize()
-  if('response'in auth)return auth.response
+  if(!auth.ok)return auth.response
   const campaignId=Number(request.nextUrl.searchParams.get('id')??0)
   try{
     if(campaignId>0){
