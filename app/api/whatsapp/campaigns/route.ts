@@ -1,10 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { getCasablancaDayStart } from '@/lib/dates/casablanca'
 import { sameOriginError } from '@/lib/api/request-security'
 import { getWhatsAppClient } from '@/lib/whatsapp/client'
-import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
+import { authorizeModuleAccess } from '@/lib/api/module-auth'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -17,11 +16,12 @@ const cleanText=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max
 const bad=(message:string,status=400)=>NextResponse.json({error:message},{status})
 
 async function authorize(){
-  const user=await getCurrentUser()
-  if(!user)return {response:bad('Connexion requise.',401)} as const
-  const isAdmin=await hasFullWorkspaceAccess(user.role_id)
-  if(!isAdmin&&!(await hasPermission(user,'whatsapp.access')))return {response:bad('Accès WhatsApp refusé.',403)} as const
-  return {user,userId:Number(user.id),isAdmin} as const
+  const access=await authorizeModuleAccess('whatsapp.access',{
+    unauthenticated:'Connexion requise.',
+    forbidden:'Accès WhatsApp refusé.',
+  })
+  if('response'in access)return access
+  return {user:access.user,userId:Number(access.user.id),isAdmin:access.isAdmin} as const
 }
 
 export async function GET(request:NextRequest){
