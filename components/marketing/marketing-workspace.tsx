@@ -178,7 +178,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
       if (!response.ok) throw new Error(data.error ?? 'Impossible de charger les listes.')
       return Array.isArray(data.listes) ? data.listes as ListeContact[] : []
     })
-    const contactsCacheKey = `${currentUser.id}:dashboard:contact-counts`
+    const contactsCacheKey = `${currentUser.id}:dashboard:contact-counts:v2`
     const cachedContactCounts = readSessionCache<{ total?: number; listCounts?: Record<number, number> }>(contactsCacheKey)
     const contactsCountPromise = cachedContactCounts
       ? Promise.resolve(cachedContactCounts)
