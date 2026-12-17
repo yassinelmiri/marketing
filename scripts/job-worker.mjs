@@ -1,14 +1,28 @@
 import pg from 'pg'
 
 const { Pool } = pg
+
+// PM2 and dotenv files can carry whitespace/CRLF into connection settings.
+// Normalize values once so pg receives clean credentials and socket paths.
+const envValue = (key) => {
+  const value = process.env[key]
+  return typeof value === 'string' ? value.replace(/\\r/g, '').trim() : ''
+}
 const concurrency = Math.min(4, Math.max(1, Number(process.env.JOB_WORKER_CONCURRENCY) || 3))
+const databaseUrl = envValue('DATABASE_URL')
+const pgHost = envValue('PGHOST')
+const pgPort = envValue('PGPORT')
+const pgDatabase = envValue('PGDATABASE')
+const pgUser = envValue('PGUSER')
+const pgPassword = envValue('PGPASSWORD')
+
 const pool = new Pool({
-  ...(process.env.DATABASE_URL ? { connectionString: process.env.DATABASE_URL } : {}),
-  ...(process.env.PGHOST ? { host: process.env.PGHOST } : {}),
-  ...(process.env.PGPORT ? { port: Number(process.env.PGPORT) } : {}),
-  ...(process.env.PGDATABASE ? { database: process.env.PGDATABASE } : {}),
-  ...(process.env.PGUSER ? { user: process.env.PGUSER } : {}),
-  ...(process.env.PGPASSWORD ? { password: process.env.PGPASSWORD } : {}),
+  ...(databaseUrl ? { connectionString: databaseUrl } : {}),
+  ...(pgHost ? { host: pgHost } : {}),
+  ...(pgPort ? { port: Number(pgPort) } : {}),
+  ...(pgDatabase ? { database: pgDatabase } : {}),
+  ...(pgUser ? { user: pgUser } : {}),
+  ...(pgPassword ? { password: pgPassword } : {}),
   max: Math.min(8, concurrency + 2),
   min: 0,
   idleTimeoutMillis: 30000,
@@ -16,7 +30,7 @@ const pool = new Pool({
   keepAlive: true,
   application_name: 'g-marketing-job-worker',
 })
-const configuredPort = Number(process.env.PORT)
+const configuredPort = Number(envValue('PORT'))
 const localAppUrl = Number.isInteger(configuredPort) && configuredPort > 0 && configuredPort <= 65535
   ? `http://127.0.0.1:${configuredPort}`
   : ''
@@ -24,17 +38,17 @@ const localAppUrl = Number.isInteger(configuredPort) && configuredPort > 0 && co
 // loopback URL to avoid depending on the public reverse-proxy/TLS endpoint.
 // WORKER_APP_URL can explicitly override this when the worker runs elsewhere.
 const appUrl = (
-  process.env.WORKER_APP_URL ||
+  envValue('WORKER_APP_URL') ||
   localAppUrl ||
-  process.env.APP_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
+  envValue('APP_URL') ||
+  envValue('NEXT_PUBLIC_APP_URL') ||
   ''
 ).replace(/\/+$/, '')
-const cronSecret = process.env.CRON_SECRET
+const cronSecret = envValue('CRON_SECRET')
 const workerId = process.env.JOB_WORKER_ID || 'job-worker-' + process.pid
 const pollMs = Math.max(1000, Number(process.env.JOB_WORKER_POLL_MS) || 3000)
 
-if (!appUrl || !cronSecret || (!process.env.DATABASE_URL && !process.env.PGHOST)) {
+if (!appUrl || !cronSecret || (!databaseUrl && !pgHost)) {
   console.error('[job-worker] Required: PostgreSQL configuration, WORKER_APP_URL or APP_URL/PORT, and CRON_SECRET')
   process.exit(1)
 }
