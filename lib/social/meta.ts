@@ -6,7 +6,9 @@ import { db } from '@/lib/db'
 const ALGORITHM = 'aes-256-gcm'
 
 function encryptionKey() {
-  const raw = process.env.META_TOKEN_ENCRYPTION_KEY ?? ''
+  // PM2/env files may preserve a trailing CR from Windows CRLF line endings.
+  // Normalize surrounding whitespace without changing the actual encryption key.
+  const raw = (process.env.META_TOKEN_ENCRYPTION_KEY ?? '').trim()
   if (!/^[a-fA-F0-9]{64}$/.test(raw)) {
     throw new Error('META_TOKEN_ENCRYPTION_KEY doit contenir 64 caractères hexadécimaux.')
   }
