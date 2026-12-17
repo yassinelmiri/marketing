@@ -5139,3 +5139,71 @@
   transition: none !important;
   animation: none !important;
 }
+
+
+/* Collapsible desktop sidebar */
+@media (min-width: 901px) {
+  .workspace-root {
+    grid-template-columns: 250px minmax(0, 1fr);
+    transition: grid-template-columns .28s cubic-bezier(.22, 1, .36, 1);
+  }
+  .workspace-root.is-sidebar-collapsed {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+  .workspace-root .workspace-sidebar {
+    min-width: 0;
+    overflow-x: hidden;
+    transition: opacity .18s ease, padding .28s ease;
+  }
+  .workspace-root.is-sidebar-collapsed .workspace-sidebar {
+    width: 0;
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    opacity: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .workspace-sidebar-collapse {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--ui-border-strong, rgba(148, 163, 184, .22));
+    border-radius: 11px;
+    background: var(--ui-surface, rgba(255,255,255,.04));
+    color: var(--ui-text, inherit);
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+  }
+  .workspace-sidebar-collapse svg {
+    width: 18px;
+    height: 18px;
+  }
+  .workspace-sidebar-collapse:hover {
+    background: rgba(232, 91, 42, .10);
+    border-color: rgba(232, 91, 42, .48);
+    color: #e85b2a;
+    transform: translateY(-1px);
+  }
+  .workspace-sidebar-collapse:active {
+    transform: scale(.96);
+  }
+}
+.workspace-sidebar-collapse {
+  display: inline-flex;
+}
+@media (max-width: 900px) {
+  .workspace-sidebar-collapse {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-root,
+  .workspace-root .workspace-sidebar,
+  .workspace-sidebar-collapse {
+    transition: none !important;
+  }
+}
