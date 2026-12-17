@@ -6,6 +6,8 @@ type PermissionRecord = { id: number | string; code: string }
 
 const PERMISSION_TO_PAGE: Record<string, ViewKey> = {
   'campagne.read': 'campagnes',
+  'prospection.access': 'prospection',
+  'tasks.access': 'tasks',
   'listes.read': 'listes',
   'equipe.read': 'equipe',
   'whatsapp.access': 'whatsapp',
@@ -36,8 +38,9 @@ export function resolveWorkspacePermissions(
       if (granted && ['email.access', 'whatsapp.access', 'sms.access'].includes(permission.code)) pagePermissions.add('campagnes')
     }
   }
+  // Le tableau de bord et les paramètres du profil restent disponibles comme espaces de base.
+  // Les modules opérationnels sont accordés individuellement via le catalogue permissions.
   pagePermissions.add('dashboard')
   pagePermissions.add('settings')
-  pagePermissions.add('tasks')
   return [...pagePermissions]
 }
