@@ -1,0 +1,120 @@
+/* Campagnes — multichannel tracking, dark orange workspace theme. */
+.workspace-root .campaign-tracking-page {
+  --ct-surface: #202122;
+  --ct-surface-soft: #252627;
+  --ct-border: rgba(255,255,255,.10);
+  --ct-text: #F5F5F5;
+  --ct-muted: #A6A6A6;
+  color: var(--ct-text) !important;
+}
+.workspace-root .campaign-tracking-page > header h1 {
+  color: #FAFAFA !important;
+  font-size: clamp(24px,2vw,30px);
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+.workspace-root .campaign-tracking-page > header p {
+  color: #A6A6A6 !important;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.workspace-root .campaign-tracking-page .data-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 14px;
+}
+.workspace-root .campaign-tracking-page .data-overview-card {
+  min-width: 0;
+  min-height: 112px;
+  padding: 18px 20px !important;
+  color: var(--ct-text) !important;
+  background: linear-gradient(145deg,#262728,#1c1d1e) !important;
+  border: 1px solid var(--ct-border) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 12px 28px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.035) !important;
+}
+.workspace-root .campaign-tracking-page .data-overview-card:nth-child(1) { border-left: 3px solid #E85B2A !important; }
+.workspace-root .campaign-tracking-page .data-overview-card:nth-child(2) { border-left: 3px solid #60A5FA !important; }
+.workspace-root .campaign-tracking-page .data-overview-card:nth-child(3) { border-left: 3px solid #F07171 !important; }
+.workspace-root .campaign-tracking-page .data-overview-card:nth-child(4) { border-left: 3px solid #42C98A !important; }
+.workspace-root .campaign-tracking-page .data-overview-card :is(span,strong,small) {
+  display: block;
+  color: var(--ct-text) !important;
+}
+.workspace-root .campaign-tracking-page .data-overview-card > span {
+  color: #B7B7B7 !important;
+  font-size: 12px;
+  font-weight: 650;
+}
+.workspace-root .campaign-tracking-page .data-overview-card > strong {
+  margin-top: 7px;
+  font-size: clamp(26px,2.3vw,32px);
+  line-height: 1.1;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-root .campaign-tracking-page .data-overview-card > small {
+  margin-top: 7px;
+  color: #929292 !important;
+  font-size: 11px;
+}
+.workspace-root .campaign-tracking-page > nav { gap: 9px !important; }
+.workspace-root .campaign-tracking-page > nav button {
+  min-height: 38px;
+  padding: 8px 15px;
+  border-radius: 11px;
+  font-size: 12px;
+}
+.workspace-root .campaign-tracking-page .campaign-tracking-list { gap: 14px !important; }
+.workspace-root .campaign-tracking-page .campaign-tracking-card {
+  color: #F2F2F2 !important;
+  background: linear-gradient(145deg,#242526 0%,#1b1c1d 100%) !important;
+  border: 1px solid rgba(255,255,255,.10) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 10px 28px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.035) !important;
+}
+.workspace-root .campaign-tracking-page .campaign-tracking-card :is(strong,span,div,p) {
+  color: inherit;
+}
+.workspace-root .campaign-tracking-page .campaign-tracking-card > div:first-child > div:first-child > span {
+  background: rgba(255,255,255,.075) !important;
+  color: #F1F1F1 !important;
+  border: 1px solid rgba(255,255,255,.09);
+}
+.workspace-root .campaign-tracking-page .campaign-tracking-card > div:first-child > div:first-child > div > div {
+  color: #A8A8A8 !important;
+}
+.workspace-root .campaign-tracking-page .campaign-tracking-card > div:nth-child(2) {
+  color: #D8D8D8 !important;
+}
+.workspace-root .campaign-tracking-page .campaign-tracking-card > div:nth-child(2) > div:last-child {
+  background: #38393A !important;
+}
+.workspace-root .campaign-tracking-page .campaign-tracking-card > div:nth-child(3) {
+  color: #BEBEBE !important;
+}
+.workspace-root .campaign-tracking-page .campaign-tracking-card [role="alert"] {
+  color: #FFC1C1 !important;
+  background: rgba(190,45,55,.14) !important;
+  border: 1px solid rgba(240,113,113,.22);
+}
+.workspace-root .campaign-tracking-page .campaign-tracking-card > div:last-child {
+  line-height: 1.5;
+}
+.workspace-root .campaign-tracking-page .workspace-empty {
+  padding: 36px 20px;
+  color: #E6E6E6 !important;
+  background: #202122 !important;
+  border: 1px dashed rgba(255,255,255,.15);
+  border-radius: 16px;
+}
+.workspace-root .campaign-tracking-page .workspace-empty :is(p,span) { color: #A6A6A6 !important; }
+.workspace-root .campaign-tracking-page > p:last-child { color: #858585 !important; }
+@media(max-width:1000px) {
+  .workspace-root .campaign-tracking-page .data-overview-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:560px) {
+  .workspace-root .campaign-tracking-page .data-overview-grid { grid-template-columns: 1fr 1fr; gap: 9px; }
+  .workspace-root .campaign-tracking-page .data-overview-card { min-height: 98px; padding: 13px !important; }
+  .workspace-root .campaign-tracking-page .campaign-tracking-card { padding: 14px !important; }
+}
