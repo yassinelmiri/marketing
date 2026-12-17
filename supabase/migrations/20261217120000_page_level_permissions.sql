@@ -10,3 +10,13 @@ from (values
 where not exists (
   select 1 from public.permissions existing where existing.code = seed.code
 );
+
+-- Preserve the pages that were previously visible to all non-admin workspace roles.
+-- Administrators can still revoke either page for an individual through user_permissions.
+insert into public.role_permissions (role_id, permission_id)
+select r.id, p.id
+from public.roles r
+cross join public.permissions p
+where p.code in ('prospection.access', 'tasks.access')
+  and lower(trim(r.nom)) not in ('admin', 'administrateur', 'manager', 'gestionnaire')
+on conflict do nothing;
