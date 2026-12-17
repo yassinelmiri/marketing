@@ -24,7 +24,7 @@ export function resolveWorkspacePermissions(
   roleName = '',
 ): ViewKey[] {
   const normalizedRoleName = roleName.trim().toLocaleLowerCase('fr')
-  const isAdmin = roleId === 1 || normalizedRoleName === 'manager' || normalizedRoleName === 'gestionnaire'
+  const isAdmin = roleId === 1 || ['admin', 'administrateur', 'manager', 'gestionnaire'].includes(normalizedRoleName)
   const inheritedIds = new Set(roleLinks.map(({ permission_id }) => Number(permission_id)))
   const overrides = new Map(userLinks.map(({ permission_id, granted }) => [Number(permission_id), granted]))
   const pagePermissions = new Set<ViewKey>(isAdmin ? GRANTABLE_PAGES.map(({ key }) => key) : ['dashboard'])
