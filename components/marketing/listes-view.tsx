@@ -330,11 +330,14 @@ export function ListesView({ user, listes, contactCount, contactListCounts, team
     }
   }
   async function deleteListe(l: ListeContact) {
-    if (!confirm(`Supprimer la liste « ${l.nom} » et ses contacts ?`)) return
+    if (!confirm(`Supprimer la liste « ${l.nom} » et les contacts qui lui sont exclusivement associés ? Les contacts également présents dans une autre liste seront conservés.`)) return
     try {
-      await deleteListeInDb(l.id)
+      const deletedContacts = await deleteListeInDb(l.id)
       if (selectedListeId === l.id) setSelectedListeId(null)
-      toast.success('Liste supprimée', `« ${l.nom} » retirée.`)
+      toast.success(
+        'Liste supprimée',
+        `« ${l.nom} » retirée. ${deletedContacts.toLocaleString('fr-FR')} contact(s) supprimé(s).`,
+      )
       setContactsReloadKey((key) => key + 1)
       await onRefresh()
     } catch (error) {
