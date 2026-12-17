@@ -12,7 +12,7 @@ type MetricResult = { data?: Array<{ name?: string; values?: MetricPoint[]; tota
 type AdsResult = { data?: Array<Record<string, unknown>> }
 type PagePostsResult = { data?: Array<{ id?: string; created_time?: string }> }
 type PostInsightResult = { data?: Array<{ name?: string; values?: MetricPoint[] }> }
-type MediaItem = { media_type?: string; timestamp?: string; attachments?: { data?: Array<{ media_type?: string }> } }
+type MediaItem = { media_type?: string; media_product_type?: string; timestamp?: string; attachments?: { data?: Array<{ media_type?: string }> } }
 type MediaResult = { data?: MediaItem[] }
 const presets = ['last_7d', 'last_30d', 'last_90d'] as const
 type Preset = typeof presets[number]
@@ -39,7 +39,7 @@ async function organicMetric(token: string, accountId: string, metric: string, s
   return totalValues(item?.values)
 }
 async function countVideoReels(token: string, accountId: string, since: string, until: string, instagram: boolean) {
-  const fields = instagram ? 'media_type,timestamp' : 'created_time,attachments{media_type}';
+  const fields = instagram ? 'media_type,media_product_type,timestamp' : 'created_time,attachments{media_type}';
   const path = instagram
     ? accountId + '/media?fields=' + fields + '&limit=100'
     : accountId + '/posts?fields=' + fields + '&since=' + since + '&until=' + until + '&limit=100';
@@ -47,7 +47,7 @@ async function countVideoReels(token: string, accountId: string, since: string, 
   return response.data.filter(item => {
     if (instagram) {
       const timestamp = item.timestamp ? new Date(item.timestamp).toISOString().slice(0, 10) : '';
-      return timestamp >= since && timestamp <= until && ['VIDEO', 'REELS'].includes(String(item.media_type).toUpperCase());
+      return timestamp >= since && timestamp <= until && (String(item.media_type).toUpperCase() === 'VIDEO' || String(item.media_product_type).toUpperCase() === 'REELS');
     }
     const types = item.attachments?.data?.map(attachment => String(attachment.media_type ?? '').toLowerCase()) ?? [];
     return types.some(type => type.includes('video'));
