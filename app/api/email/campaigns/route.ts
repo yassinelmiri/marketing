@@ -26,7 +26,7 @@ export async function POST(request:NextRequest) {
     if(scheduledAt.getTime()<Date.now()-60000)return bad('La date de lancement doit être dans le futur ou maintenant.')
     const [smtpResult,listResult,excludedResult,recipientResult]=await Promise.all([
       db.query('SELECT id,name,email,from_name,is_active FROM smtp_accounts WHERE id=ANY($1::bigint[]) AND is_active=true', [smtpIds]),
-      db.query('SELECT id,nom FROM listes WHERE id=ANY($1::bigint[])',[listeIds]),
+      db.query('SELECT id,nom FROM listes WHERE id=ANY($1::bigint[]) AND ($2::boolean OR created_by=$3)',[listeIds,auth.isAdmin,auth.profile.id]),
       db.query('SELECT lower(email) AS email FROM email_unsubscribes'),
       db.query(
         `SELECT DISTINCT lower(trim(c.email)) AS email
