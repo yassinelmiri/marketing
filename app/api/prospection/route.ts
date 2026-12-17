@@ -34,7 +34,8 @@ function filterValidationError(filters: unknown): string | null {
 }
 
 export async function GET(request: NextRequest) {
-  const internal = Boolean(process.env.CRON_SECRET) && request.headers.get('x-cron-secret') === process.env.CRON_SECRET
+  const cronSecret = (process.env.CRON_SECRET || '').replace(/\r/g, '').trim()
+  const internal = Boolean(cronSecret) && request.headers.get('x-cron-secret') === cronSecret
   let userId: number | null = null
   if (!internal) {
     const auth = await authorize()
