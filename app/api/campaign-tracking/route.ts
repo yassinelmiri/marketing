@@ -62,16 +62,23 @@ export async function GET() {
                 count(r.id)::int AS actual_total,
                 count(r.id) FILTER(WHERE r.status='sent')::int AS sent,
                 count(r.id) FILTER(WHERE r.status='failed')::int AS failed,
-                count(r.id) FILTER(WHERE r.status='skipped')::int AS skipped
+                count(r.id) FILTER(WHERE r.status='skipped')::int AS skipped,
+                job_error.error_message AS error
            FROM whatsapp_campaigns c
            LEFT JOIN whatsapp_campaign_recipients r ON r.campaign_id=c.id
+           LEFT JOIN LATERAL (
+             SELECT error_message FROM background_jobs j
+              WHERE j.module='whatsapp' AND j.job_type='whatsapp.campaign.send'
+                AND j.payload->>'campaign_id'=c.id::text AND j.error_message IS NOT NULL
+              ORDER BY j.created_at DESC LIMIT 1
+           ) job_error ON true
           ${where}
-          GROUP BY c.id ORDER BY c.created_at DESC LIMIT 100`, values)
+          GROUP BY c.id,job_error.error_message ORDER BY c.created_at DESC LIMIT 100`, values)
       for (const row of result.rows) {
         const total=Number(row.actual_total||row.total_recipients||0),sent=Number(row.sent||0),failed=Number(row.failed||0),skipped=Number(row.skipped||0)
         const pending=Math.max(0,total-sent-failed-skipped)
         const status=String(row.status)
-        items.push({id:String(row.id),channel:'whatsapp',name:String(row.name||'Campagne WhatsApp'),status,total,sent,failed,pending,progress:total?Math.min(100,Math.round((sent+failed+skipped)/total*100)):0,error:null,created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at||row.created_at).toISOString()})
+        items.push({id:String(row.id),channel:'whatsapp',name:String(row.name||'Campagne WhatsApp'),status,total,sent,failed,pending,progress:total?Math.min(100,Math.round((sent+failed+skipped)/total*100)):0,error:row.error?String(row.error):null,created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at||row.created_at).toISOString()})
       }
     })())
     if (canSms) tasks.push((async () => {
