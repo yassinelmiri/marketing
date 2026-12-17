@@ -36,6 +36,19 @@ type Insights = { totals: { impressions: number; reach: number; clicks: number; 
 type AdCampaign = { id: string; name: string; objective: string; status: string; connectionId: number; accountName: string; currency?: string | null; daily_budget?: string; lifetime_budget?: string; start_time?: string; stop_time?: string; performance?: { impressions: number; reach: number; clicks: number; spend: number; ctr: number; cpc: number; cpm?: number; results?: number; costPerResult?: number | null } | null }
 type SocialPost = { id: number; connection_id?: number | null; platform: string; caption: string; status: string; scheduled_at: string | null; published_at: string | null; account_name?: string | null; media_urls?: string[] | null; error_message?: string | null; created_at: string }
 
+function resolveSocialMediaUrl(value: string): string {
+  if (typeof window === 'undefined') return value
+  try {
+    const parsed = new URL(value, window.location.origin)
+    if (['localhost', '127.0.0.1', '::1'].includes(parsed.hostname) && parsed.pathname.startsWith('/uploads/social/')) {
+      return new URL(parsed.pathname + parsed.search + parsed.hash, window.location.origin).toString()
+    }
+    return parsed.toString()
+  } catch {
+    return value
+  }
+}
+
 const platformMeta: Record<string, { label: string; icon: ComponentType<BrandIconProps>; color: string }> = {
   facebook: { label: 'Facebook Page', icon: FacebookBrandIcon, color: '#1877f2' },
   instagram: { label: 'Instagram', icon: InstagramBrandIcon, color: '#d9468f' },
@@ -1672,9 +1685,9 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                         <p>{post.caption}</p>
                         {Array.isArray(post.media_urls) && post.media_urls.length > 0 && (
                           <div className="sm-media-grid">
-                            {post.media_urls.map((url, index) => /\.(mp4|mov|webm)(\?|$)/i.test(url)
-                              ? <video key={url + index} src={url} controls playsInline />
-                              : <a key={url + index} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Média de la publication" loading="lazy" /></a>)}
+                            {post.media_urls.map((url, index) => { const mediaUrl = resolveSocialMediaUrl(url); return /\.(mp4|mov|webm)(\?|$)/i.test(mediaUrl)
+                              ? <video key={url + index} src={mediaUrl} controls playsInline />
+                              : <a key={url + index} href={mediaUrl} target="_blank" rel="noreferrer"><img src={mediaUrl} alt="Média de la publication" loading="lazy" /></a> })}
                           </div>
                         )}
                         <small>{post.scheduled_at ? 'Programmé : ' + new Date(post.scheduled_at).toLocaleString('fr-FR') : 'Sans programmation'} · {post.status}</small>
