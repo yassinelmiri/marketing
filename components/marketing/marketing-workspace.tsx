@@ -541,6 +541,7 @@ export function MarketingWorkspace({ initialData = null }: { initialData?: Await
               campagnes={campagnes}
               campagneMembres={campagneMembres}
               commentaires={commentaires}
+              onAddComment={() => undefined}
               onNavigate={(view) => {
                 setActiveView(view)
                 setVisitedViews((current) => current.includes(view) ? current : [...current, view])
