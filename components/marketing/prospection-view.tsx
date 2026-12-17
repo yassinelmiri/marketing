@@ -12,7 +12,7 @@ import {
   successBox, td, th,
 } from './prospection/styles'
 
-export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<void> }) {
+export function ProspectionView({ onSaved, autoSave = false }: { onSaved?: () => void | Promise<void>; autoSave?: boolean }) {
   const [fields, setFields] = useState<string[]>([])
   const [filters, setFilters] = useState<FieldFilter[]>([])
   const [nextId, setNextId] = useState(1)
@@ -81,6 +81,27 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
   const removeFilter = (id: number) => setFilters(current => current.filter(filter => filter.id !== id))
   const activeFilters = useMemo(() => filters.filter(filter => filter.value.trim()).map(({ field, operator, value }) => ({ field, operator, value })), [filters])
 
+  async function saveGeneratedList(records: Record<string, unknown>[], detectedFields: string[]) {
+    const generatedName = `Prospection — ${new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`
+    const generatedMapping = buildProspectionFieldMapping(detectedFields)
+    const response = await fetch('/api/prospection', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save-list',
+        name: generatedName,
+        description: `Liste générée automatiquement à partir de ${activeFilters.length} critère(s) de recherche.`,
+        mapping: generatedMapping,
+        target: activeFilters.map(filter => `${getProspectionFieldLabel(filter.field)} ${filter.operator} ${filter.value}`).join(' · '),
+        records,
+      }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.error || 'Impossible de créer automatiquement la liste.')
+    setNotice(`Liste « ${generatedName} » créée : import de ${Number(data.total ?? records.length).toLocaleString('fr-FR')} contacts lancé en arrière-plan.`)
+    await onSaved?.()
+  }
+
   async function searchAll() {
     setSearching(true); setPreparationProgress(0); setPreparationPage(0); setTablePage(1); setError(''); setNotice('Recherche ajoutée à la file d’attente…'); setResult(null)
     try {
@@ -113,7 +134,9 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
           setFields(detectedFields)
           setResult({ records, fields: detectedFields, total: job.result?.total ?? records.length, totalPages: job.result?.totalPages ?? null, page: 1, pageSize: 100 })
           setPreparationProgress(100)
-          setNotice(records.length ? records.length.toLocaleString('fr-FR') + ' contact(s) récupéré(s). Vous pouvez maintenant enregistrer la liste.' : 'Aucun contact ne correspond aux critères sélectionnés.')
+          setNotice(records.length ? records.length.toLocaleString('fr-FR') + ' contact(s) récupéré(s).' : 'Aucun contact ne correspond aux critères sélectionnés.')
+          if (autoSave && records.length) await saveGeneratedList(records, detectedFields)
+          else if (!autoSave && records.length) setNotice(records.length.toLocaleString('fr-FR') + ' contact(s) récupéré(s). Vous pouvez maintenant enregistrer la liste.')
           finished = true
           break
         }
@@ -220,13 +243,15 @@ export function ProspectionView({ onSaved }: { onSaved?: () => void | Promise<vo
           </div>
         </div>
 
-        <div style={divider}/>
-        <div style={stepHeading}><span style={stepNumber}>3</span><div><h3 style={stepTitle}>Enregistrer comme liste</h3><p style={sub}>La liste sera disponible dans le module Listes pour l’ajouter ensuite à une campagne.</p></div></div>
-        <div className="prospection-save-grid" style={saveGrid}>
-          <label style={fieldLabelStyle}>Nom de la liste<input style={control} value={listName} onChange={event=>setListName(event.target.value)} placeholder="Ex. Prospects Casablanca — Décembre"/></label>
-          <label style={fieldLabelStyle}>Description (facultatif)<input style={control} value={listDescription} onChange={event=>setListDescription(event.target.value)} placeholder="Description de la cible"/></label>
-        </div>
-        <div style={{display:'flex',justifyContent:'flex-end',marginTop:16}}><button type="button" style={primary} disabled={saving||!listName.trim()||!result.records.length} onClick={()=>void saveList()}>{saving?<Loader2 size={16}/>:<CheckCircle2 size={16}/>} {saving?'Enregistrement…':'Sauvegarder dans mes listes'} <ArrowRight size={15}/></button></div>
+        {!autoSave && <>
+          <div style={divider}/>
+          <div style={stepHeading}><span style={stepNumber}>3</span><div><h3 style={stepTitle}>Enregistrer comme liste</h3><p style={sub}>La liste sera disponible dans le module Listes pour l’ajouter ensuite à une campagne.</p></div></div>
+          <div className="prospection-save-grid" style={saveGrid}>
+            <label style={fieldLabelStyle}>Nom de la liste<input style={control} value={listName} onChange={event=>setListName(event.target.value)} placeholder="Ex. Prospects Casablanca — Décembre"/></label>
+            <label style={fieldLabelStyle}>Description (facultatif)<input style={control} value={listDescription} onChange={event=>setListDescription(event.target.value)} placeholder="Description de la cible"/></label>
+          </div>
+          <div style={{display:'flex',justifyContent:'flex-end',marginTop:16}}><button type="button" style={primary} disabled={saving||!listName.trim()||!result.records.length} onClick={()=>void saveList()}>{saving?<Loader2 size={16}/>:<CheckCircle2 size={16}/>} {saving?'Enregistrement…':'Sauvegarder dans mes listes'} <ArrowRight size={15}/></button></div>
+        </>}
       </>}
     </div>
   </section>
