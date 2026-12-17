@@ -1116,7 +1116,6 @@ export function ListesView({ user, listes, contactCount, contactListCounts, team
             </header>
             <div className="workspace-modal-body" style={{overflowY:'auto',minHeight:0}}>
               <ProspectionView
-                autoSave
                 onSaved={async () => {
                   await onRefresh()
                   setContactsReloadKey((key) => key + 1)
