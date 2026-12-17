@@ -82,6 +82,54 @@ export function WhatsAppBotView() {
     }
   }, [refreshSavedCampaigns])
 
+  // Refresh recipient delivery states while a saved campaign is selected.
+  // Bulk sends run in the background, so a one-time refresh after enqueue is not enough.
+  useEffect(() => {
+    if (!campaignId) return
+    let active = true
+    let inFlight = false
+
+    const refreshCampaignProgress = async () => {
+      if (inFlight) return
+      inFlight = true
+      try {
+        const response = await fetch(
+          '/api/whatsapp/campaigns?id=' + campaignId + '&page=' + savedPage + '&pageSize=50',
+          { cache: 'no-store' },
+        )
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.error || 'Actualisation du suivi impossible.')
+        if (!active) return
+
+        const refreshed = (data.recipients ?? []).map((row: { id: number; contact_name: string; phone: string; status: ContactStatus }) => ({
+          id: String(row.id),
+          name: row.contact_name ?? '',
+          phone: row.phone,
+          status: row.status,
+        })) as WhatsAppContact[]
+
+        setContacts(refreshed)
+        setSavedCounts(data.counts ?? null)
+        setSavedTotalPages(Number(data.totalPages ?? 1))
+        setPaused(data.campaign?.status === 'paused')
+        if (data.campaign?.status === 'completed') {
+          setNotice('Campagne terminée. Les statuts des destinataires sont actualisés.')
+        }
+      } catch (cause) {
+        if (active) console.warn('[WhatsApp] campaign progress refresh failed:', cause)
+      } finally {
+        inFlight = false
+      }
+    }
+
+    void refreshCampaignProgress()
+    const timer = setInterval(refreshCampaignProgress, 5000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [campaignId, savedPage])
+
   useEffect(() => {
     let active = true
     async function pollStatus() {
