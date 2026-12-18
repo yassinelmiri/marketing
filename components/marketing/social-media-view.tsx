@@ -6,7 +6,7 @@ import { SocialTopPosts } from './social-top-posts'
 import { FacebookPagePerformance, Donut } from './facebook-page-performance'
 import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 import { type Project, type Connection, type PageInsights, type Insights, type AdCampaign, type SocialPost, FacebookBrandIcon, InstagramBrandIcon, LinkedinBrandIcon, platformMeta, resolveSocialMediaUrl, socialCalendarDateKey, fmt } from './social-media-types'
-import { uploadSocialMediaFiles } from './social-media-api'
+import { fetchSocialMediaJson, uploadSocialMediaFiles } from './social-media-api'
 
 import {
   Activity, ArrowUpRight, BarChart3, CalendarClock, CalendarDays, ChevronLeft, ChevronRight,
@@ -386,18 +386,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     setAdLoading(!(cachedInsights && cachedCampaigns))
     setInsightsError('')
 
-    const fetchJson = async (url: string) => {
-      try {
-        const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin' })
-        const ct = res.headers.get('content-type') || ''
-        if (!ct.includes('json')) return { ok: false as const, error: `Réponse non-JSON (HTTP ${res.status}) pour ${url.split('?')[0]}` }
-        const data = await res.json()
-        if (!res.ok) return { ok: false as const, error: data?.error || `HTTP ${res.status}` }
-        return { ok: true as const, data }
-      } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : 'Erreur réseau' } }
-    }
-
-    const insightsRequest = fetchJson('/api/social/meta/insights?projectId=' + selectedProject + '&range=' + period + '&refresh=' + (performanceRefreshKey > 0 ? 1 : 0)).then(insRes => {
+    const insightsRequest = fetchSocialMediaJson('/api/social/meta/insights?projectId=' + selectedProject + '&range=' + period + '&refresh=' + (performanceRefreshKey > 0 ? 1 : 0)).then(insRes => {
       if (!active) return
       if (insRes.ok) {
         setInsights(insRes.data)
@@ -410,7 +399,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       } else setInsightsError('Affichage des dernières statistiques enregistrées dans cet onglet. Actualisation Meta momentanément indisponible.')
     })
 
-    const campaignsRequest = fetchJson('/api/social/meta/campaigns?projectId=' + selectedProject + '&range=' + period).then(campRes => {
+    const campaignsRequest = fetchSocialMediaJson('/api/social/meta/campaigns?projectId=' + selectedProject + '&range=' + period).then(campRes => {
       if (!active) return
       if (campRes.ok && Array.isArray(campRes.data?.campaigns)) {
         setAdCampaigns(campRes.data.campaigns)
