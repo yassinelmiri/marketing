@@ -5,7 +5,7 @@ import { MetaCampaignHierarchy } from './meta-campaign-hierarchy'
 import { SocialTopPosts } from './social-top-posts'
 import { FacebookPagePerformance, Donut } from './facebook-page-performance'
 import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
-import { type Project, type Connection, type PageInsights, type Insights, type AdCampaign, type SocialPost, platformMeta, resolveSocialMediaUrl, socialCalendarDateKey, fmt } from './social-media-types'
+import { type Project, type Connection, type PageInsights, type Insights, type AdCampaign, type SocialPost, FacebookBrandIcon, InstagramBrandIcon, LinkedinBrandIcon, platformMeta, resolveSocialMediaUrl, socialCalendarDateKey, fmt } from './social-media-types'
 import {
   Activity, ArrowUpRight, BarChart3, CalendarClock, CalendarDays, ChevronLeft, ChevronRight,
   CheckCircle2, CircleAlert, Globe, Plus, RefreshCw, X, Eye, Users,
