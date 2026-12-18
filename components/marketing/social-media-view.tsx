@@ -6,6 +6,8 @@ import { SocialTopPosts } from './social-top-posts'
 import { FacebookPagePerformance, Donut } from './facebook-page-performance'
 import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 import { type Project, type Connection, type PageInsights, type Insights, type AdCampaign, type SocialPost, FacebookBrandIcon, InstagramBrandIcon, LinkedinBrandIcon, platformMeta, resolveSocialMediaUrl, socialCalendarDateKey, fmt } from './social-media-types'
+import { uploadSocialMediaFiles } from './social-media-api'
+
 import {
   Activity, ArrowUpRight, BarChart3, CalendarClock, CalendarDays, ChevronLeft, ChevronRight,
   CheckCircle2, CircleAlert, Globe, Plus, RefreshCw, X, Eye, Users,
@@ -632,15 +634,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     if (!selectedProject || !postConnectionId || !postCaption.trim()) return
     setPostSaving(true); setError('')
     try {
-      let uploadedUrls: string[] = []
-      if (postMediaFiles.length) {
-        const formData = new FormData()
-        postMediaFiles.forEach(f => formData.append('files', f))
-        const uploadRes = await fetch('/api/social/uploads?projectId=' + selectedProject, { method: 'POST', body: formData, credentials: 'same-origin' })
-        const uploadData = await uploadRes.json()
-        if (!uploadRes.ok) throw new Error(uploadData.error || 'Téléversement des médias impossible.')
-        uploadedUrls = (uploadData.files ?? []).map((f: { url: string }) => f.url)
-      }
+      const uploadedUrls = await uploadSocialMediaFiles(selectedProject, postMediaFiles)
       const mediaUrls = [...postMediaUrls.split(/\n|,/).map(v => v.trim()).filter(Boolean), ...uploadedUrls]
       const caption = buildPostCaption()
       const response = await fetch('/api/social/posts', {
@@ -684,15 +678,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     if (!selectedProject || !editingPostId || !postCaption.trim()) return
     setPostSaving(true); setError('')
     try {
-      let uploadedUrls: string[] = []
-      if (postMediaFiles.length) {
-        const formData = new FormData()
-        postMediaFiles.forEach(f => formData.append('files', f))
-        const uploadRes = await fetch('/api/social/uploads?projectId=' + selectedProject, { method: 'POST', body: formData, credentials: 'same-origin' })
-        const uploadData = await uploadRes.json()
-        if (!uploadRes.ok) throw new Error(uploadData.error || 'Téléversement des médias impossible.')
-        uploadedUrls = (uploadData.files ?? []).map((f: { url: string }) => f.url)
-      }
+      const uploadedUrls = await uploadSocialMediaFiles(selectedProject, postMediaFiles)
       const mediaUrls = [...postMediaUrls.split(/\n|,/).map(v => v.trim()).filter(Boolean), ...uploadedUrls]
       const caption = buildPostCaption()
       const response = await fetch('/api/social/posts', {
