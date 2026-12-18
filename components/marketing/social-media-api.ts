@@ -16,3 +16,32 @@ export async function uploadSocialMediaFiles(projectId: number, files: File[]): 
 
   return (data.files ?? []).map((file: { url: string }) => file.url)
 }
+
+export type SocialMediaJsonResult =
+  | { ok: true; data: any }
+  | { ok: false; error: string }
+
+export async function fetchSocialMediaJson(url: string): Promise<SocialMediaJsonResult> {
+  try {
+    const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' })
+    const contentType = response.headers.get('content-type') || ''
+    if (!contentType.includes('json')) {
+      return {
+        ok: false,
+        error: `Réponse non-JSON (HTTP ${response.status}) pour ${url.split('?')[0]}`,
+      }
+    }
+
+    const data = await response.json()
+    if (!response.ok) {
+      return { ok: false, error: data?.error || `HTTP ${response.status}` }
+    }
+
+    return { ok: true, data }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Erreur réseau',
+    }
+  }
+}
