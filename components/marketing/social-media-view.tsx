@@ -7,6 +7,7 @@ import { FacebookPagePerformance, Donut } from './facebook-page-performance'
 import { readSessionCache, writeSessionCache } from '@/lib/session-cache'
 import { type Project, type Connection, type PageInsights, type Insights, type AdCampaign, type SocialPost, FacebookBrandIcon, InstagramBrandIcon, LinkedinBrandIcon, platformMeta, resolveSocialMediaUrl, socialCalendarDateKey, fmt } from './social-media-types'
 import { fetchSocialMediaJson, uploadSocialMediaFiles } from './social-media-api'
+import { MediaFilePreview } from './social-media-media-preview'
 
 import {
   Activity, ArrowUpRight, BarChart3, CalendarClock, CalendarDays, ChevronLeft, ChevronRight,
@@ -16,18 +17,7 @@ import {
 
 
 
-function MediaFilePreview({ file }: { file: File }) {
-  const [previewUrl, setPreviewUrl] = useState('')
-  useEffect(() => {
-    const url = URL.createObjectURL(file)
-    setPreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [file])
-  if (!previewUrl) return null
-  return file.type.startsWith('video/')
-    ? <video src={previewUrl} controls muted playsInline style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 10, background: '#000' }} />
-    : <img src={previewUrl} alt={file.name} style={{ display: 'block', width: '100%', height: 'auto', maxHeight: 520, objectFit: 'contain', objectPosition: 'center', borderRadius: 10, background: 'rgba(148,163,184,.12)' }} />
-}
+
 
 
 
