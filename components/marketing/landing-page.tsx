@@ -231,7 +231,7 @@ export function LandingPage() {
         </nav>
         <div className="landing-auth-actions">
           <div className="landing-auth-buttons">
-            <Link className="landing-auth-login" href="/login">Se connecter</Link>
+            <Link className="landing-primary-link" href="/login">Se connecter <ArrowRight aria-hidden="true" /></Link>
           </div>
         </div>
       </header>
@@ -257,17 +257,6 @@ export function LandingPage() {
               <Link className="landing-secondary-link" href="/workspace">
                 Explorer l’aperçu
               </Link>
-            </div>
-            <div className="landing-hero-stats">
-              <div><strong>3</strong><span>canaux unifiés</span></div>
-              <div className="landing-hero-stats-divider" />
-              <div><strong>100%</strong><span>web · sans installation</span></div>
-              <div className="landing-hero-stats-divider" />
-              <div><strong>∞</strong><span>campagnes gérées</span></div>
-            </div>
-            <div className="landing-trust-note">
-              <ShieldCheck aria-hidden="true" />
-              <span>Vos données restent privées. Aucun envoi réel en mode aperçu.</span>
             </div>
           </div>
           <div className="landing-hero-visual">
