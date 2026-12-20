@@ -32,7 +32,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     metaPublishedPosts: Array<{ id: string; connection_id: number; platform: 'facebook' | 'instagram'; account_name: string; caption: string; published_at: string | null; permalink: string | null; media_url: string | null; media_type: string | null; thumbnail_url: string | null; media_items?: Array<{ url: string; thumbnail_url: string | null; media_type: string | null }> }>;
     metaPostsErrors: Array<{ connectionId: number; platform: string; accountName: string; error: string }>; metaPostsSyncedAt: string;
     adminSelectedAdAccountId: string; adminAdAccountPages: Array<{ id: string; name: string }>;
-    activeTab: 'dashboard' | 'accounts' | 'performance' | 'publications' | 'reports';
+    activeTab: 'dashboard' | 'accounts' | 'performance' | 'publication-create' | 'publication-tracking' | 'reports';
   }>(pageCacheKey)
   const [projects, setProjects] = useState<Project[]>(cachedPage?.projects ?? [])
   const [connections, setConnections] = useState<Connection[]>(cachedPage?.connections ?? [])
@@ -92,7 +92,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [selectedCalendarDay, setSelectedCalendarDay] = useState<string | null>(null)
   const [calendarPlatformFilter, setCalendarPlatformFilter] = useState<'all' | 'facebook' | 'instagram'>('all')
   const [calendarConnectionFilter, setCalendarConnectionFilter] = useState('all')
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'accounts' | 'performance' | 'publications' | 'reports'>(cachedPage?.activeTab ?? 'dashboard')
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'accounts' | 'performance' | 'publication-create' | 'publication-tracking' | 'reports'>(cachedPage?.activeTab === 'publications' ? 'publication-create' : cachedPage?.activeTab ?? 'dashboard')
 
   useEffect(() => {
     writeSessionCache(pageCacheKey, {
@@ -237,7 +237,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   }, [connections, userId, isAdmin])
 
   useEffect(() => {
-    if (activeTab !== 'publications') return
+    if (!['publication-create', 'publication-tracking'].includes(activeTab)) return
     void syncMetaPublishedPosts(false)
   }, [activeTab, syncMetaPublishedPosts])
 
@@ -405,7 +405,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     return () => { active = false }
   }, [selectedProject, projectConnections.length, period, performanceRefreshKey, userId])
   useEffect(() => {
-    if (!selectedProject || activeTab !== 'publications') {
+    if (!selectedProject || !['publication-create', 'publication-tracking'].includes(activeTab)) {
       if (!selectedProject) setPosts([])
       return
     }
@@ -825,13 +825,14 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             ['dashboard', 'Vue d’ensemble', Activity],
             ['accounts', 'Comptes', Globe],
             ['performance', 'Performance', BarChart3],
-            ['publications', 'Publications', CalendarDays],
+            ['publication-create', 'Créer une publication', Send],
+            ['publication-tracking', 'Publications & suivi', CalendarDays],
             ['reports', 'Rapports', FileDown],
           ] as const).map(([id, label, Icon]) => (
             <button key={id} type="button" className={'sm-tab' + (activeTab === id ? ' active' : '')} aria-current={activeTab === id ? 'page' : undefined} onClick={() => setActiveTab(id)}>
               <Icon size={16} /><span>{label}</span>
               {id === 'accounts' && <small>{connections.filter(c => c.status === 'connected').length}</small>}
-              {id === 'publications' && <small>{posts.length}</small>}
+              {id === 'publication-create' && <small>{posts.length}</small>}
             </button>
           ))}
         </nav>
@@ -1198,8 +1199,8 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
         </div>
       )}
 
-      {/* PUBLICATIONS */}
-      {activeTab === 'publications' && (
+      {/* CRÉATION D’UNE PUBLICATION */}
+      {activeTab === 'publication-create' && (
         <section id="social-publishing" className="sm-panel sm-publishing">
           <div style={{ marginBottom: 16, padding: '14px 16px', border: '1px solid var(--sm-border)', borderRadius: 14, background: 'rgba(249,115,22,.045)' }}>
             <span className="sm-eyebrow">PARTIE 1</span>
@@ -1339,7 +1340,13 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 </div>
               </div>}
 
-          <div style={{ marginTop: 30, marginBottom: 14, padding: '15px 16px', border: '1px solid var(--sm-border)', borderRadius: 14, background: 'rgba(59,130,246,.045)' }}>
+        </section>
+      )}
+
+      {/* PUBLICATIONS & SUIVI */}
+      {activeTab === 'publication-tracking' && (
+        <section className="sm-panel sm-publishing">
+          <div style={{ marginBottom: 16, padding: '15px 16px', border: '1px solid var(--sm-border)', borderRadius: 14, background: 'rgba(59,130,246,.045)' }}>
             <span className="sm-eyebrow">PARTIE 2</span>
             <h3 style={{ margin: '5px 0 3px' }}>Publications & suivi</h3>
             <p className="sm-muted" style={{ margin: 0 }}>Consultez le calendrier éditorial, les publications déjà publiées sur Meta et l’historique complet.</p>
