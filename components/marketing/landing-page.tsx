@@ -36,16 +36,16 @@ function HeroIllustration() {
         />
         <div className="hero-photo-caption">
           <span className="hero-photo-live-dot" />
-          <span>Une équipe. Tous vos canaux.</span>
+          <span>Les outils de votre espace marketing.</span>
         </div>
       </div>
       <div className="hero-photo-float hero-photo-float-top">
         <span className="hero-photo-float-icon"><Mail /></span>
-        <span><strong>Campagnes e-mail</strong><small>Centralisées et suivies</small></span>
+        <span><strong>E-mail</strong><small>Gestion des campagnes</small></span>
       </div>
       <div className="hero-photo-float hero-photo-float-bottom">
         <span className="hero-photo-float-icon is-green"><MessageCircle /></span>
-        <span><strong>WhatsApp & SMS</strong><small>Communication simplifiée</small></span>
+        <span><strong>WhatsApp et SMS</strong><small>Modules de communication</small></span>
       </div>
       <div className="hero-photo-orbit" aria-hidden="true" />
     </div>
@@ -85,57 +85,12 @@ function Feature3DIcon({ tone }: { tone: string }) {
    FAQ — données
    ============================================================ */
 const faqs = [
-  {
-    q: 'Quels canaux sont pris en charge ?',
-    a: 'G-Marketing centralise vos campagnes e-mail, WhatsApp et SMS dans un seul espace. Vous préparez vos contenus, ciblez vos contacts et suivez les résultats, sans jongler entre plusieurs outils.',
-  },
-  {
-    q: 'Puis-je gérer les accès de mon équipe ?',
-    a: 'Oui. L’administrateur accorde ou retire, pour chaque membre, l’accès à chaque module (campagnes, bot WhatsApp, envoi e-mail, envoi SMS…). Chaque utilisateur ne voit que les pages auxquelles il a droit.',
-  },
-  {
-    q: 'Est-ce que mes données sont en sécurité ?',
-    a: 'Vos données restent sur votre appareil pendant la phase de prévisualisation. Une fois la plateforme déployée, elles seront stockées sur une base sécurisée avec chiffrement et sauvegardes régulières.',
-  },
-  {
-    q: 'Puis-je importer mes campagnes existantes ?',
-    a: 'Oui. Vous pouvez importer vos campagnes en masse depuis un fichier CSV ou XLSX. Un modèle téléchargeable est disponible pour vous guider dans la mise en forme.',
-  },
-  {
-    q: 'Combien de personnes peuvent utiliser la plateforme ?',
-    a: 'Il n’y a pas de limite imposée par défaut. Chaque membre dispose de son propre espace de travail et de ses permissions, adaptées à son rôle dans l’équipe.',
-  },
-  {
-    q: 'Est-ce que je peux essayer sans m’engager ?',
-    a: 'Oui. Vous pouvez explorer l’espace de travail en mode aperçu, sans inscription. Lorsque vous êtes prêt, créez un compte pour activer vos propres campagnes.',
-  },
-]
-
-/* ============================================================
-   Témoignages
-   ============================================================ */
-const testimonials = [
-  {
-    name: 'Sarah Bennani',
-    role: 'Responsable Marketing · Retail',
-    text: 'Nous avons centralisé nos campagnes e-mail et SMS en une journée. L’équipe ne perd plus de temps à jongler entre les outils.',
-    photo: 'https://images.pexels.com/photos/34741009/pexels-photo-34741009/free-photo-of-urban-portrait-of-a-woman-in-moroccan-street.jpeg?auto=compress&cs=tinysrgb&w=240&h=240&fit=crop',
-    photoAlt: 'Portrait photo d’illustration d’une femme au Maroc',
-  },
-  {
-    name: 'Karim El Fassi',
-    role: 'Growth Lead · E-commerce',
-    text: 'Les permissions par rôle sont un vrai gain. Chaque membre ne voit que ce dont il a besoin pour avancer.',
-    photo: 'https://images.pexels.com/photos/34249125/pexels-photo-34249125/free-photo-of-elegant-moroccan-man-in-traditional-attire-outdoors.jpeg?auto=compress&cs=tinysrgb&w=240&h=240&fit=crop',
-    photoAlt: 'Portrait photo d’illustration d’un homme marocain',
-  },
-  {
-    name: 'Leïla Moreau',
-    role: 'Directrice de clientèle · Agence',
-    text: 'L’interface est claire, rapide et bien pensée. Nos campagnes WhatsApp sont enfin suivies sérieusement.',
-    photo: 'https://images.pexels.com/photos/30457755/pexels-photo-30457755/free-photo-of-elegant-moroccan-woman-in-traditional-dress.jpeg?auto=compress&cs=tinysrgb&w=240&h=240&fit=crop',
-    photoAlt: 'Portrait photo d’illustration d’une femme marocaine',
-  },
+  { q: 'Quels modules sont disponibles ?', a: 'La plateforme comprend le tableau de bord, la prospection, les listes et contacts, le suivi des campagnes, les modules E-mail, WhatsApp et SMS, Social Media & Ads, la gestion des tâches et les paramètres d’administration.' },
+  { q: 'Comment fonctionne le module WhatsApp ?', a: 'Le module permet de préparer les contacts et les messages et de gérer les envois via WhatsApp Web. Il ne s’agit pas d’une API officielle WhatsApp Business.' },
+  { q: 'Comment fonctionne l’envoi SMS ?', a: 'Les campagnes SMS sont gérées depuis la plateforme avec des appareils Android connectés et un envoi via carte SIM.' },
+  { q: 'Quels réseaux sociaux puis-je connecter ?', a: 'Le module Social Media & Ads propose la connexion et le suivi des comptes et pages pris en charge. Les données visibles dépendent des autorisations accordées aux comptes connectés.' },
+  { q: 'Puis-je importer mes contacts ?', a: 'Oui. Le module Listes & contacts permet d’importer des fichiers, de mapper les colonnes et d’organiser les contacts dans des listes.' },
+  { q: 'Puis-je contrôler les accès des membres ?', a: 'Les administrateurs peuvent gérer les utilisateurs, les rôles et les autorisations d’accès aux différents modules.' },
 ]
 
 /* ============================================================
@@ -150,63 +105,16 @@ function Brand() {
 }
 
 const features = [
-  {
-    title: 'Campagnes centralisées',
-    description: 'Gardez vos campagnes e-mail, WhatsApp et SMS organisées dans un seul espace.',
-    tone: 'feature-teal',
-    icon: BarChart3,
-  },
-  {
-    title: 'E-mail marketing',
-    description: 'Préparez vos contenus, gérez vos audiences et suivez les résultats.',
-    tone: 'feature-blue',
-    icon: Mail,
-  },
-  {
-    title: 'WhatsApp',
-    description: 'Planifiez vos communications et centralisez les réponses de vos contacts.',
-    tone: 'feature-green',
-    icon: MessageCircle,
-  },
-  {
-    title: 'SMS',
-    description: 'Préparez des messages concis et suivez leur statut de livraison.',
-    tone: 'feature-amber',
-    icon: Smartphone,
-  },
-  {
-    title: 'Suivi des performances',
-    description: 'Retrouvez les indicateurs utiles pour comprendre vos campagnes.',
-    tone: 'feature-lilac',
-    icon: TrendingUp,
-  },
-  {
-    title: 'Espace d’équipe',
-    description: 'Donnez à chaque membre un espace de travail adapté à son rôle.',
-    tone: 'feature-slate',
-    icon: UsersRound,
-  },
-]
-
-const steps = [
-  {
-    n: '01',
-    title: 'Créez votre compte',
-    text: 'Quelques champs suffisent pour ouvrir votre espace de travail G-Marketing.',
-    icon: UsersRound,
-  },
-  {
-    n: '02',
-    title: 'Invitez votre équipe',
-    text: 'Ajoutez des membres et attribuez à chacun les pages auxquelles il doit accéder.',
-    icon: ContactRound,
-  },
-  {
-    n: '03',
-    title: 'Pilotez vos campagnes',
-    text: 'Préparez, importez, envoyez et suivez vos campagnes e-mail, WhatsApp et SMS.',
-    icon: BarChart3,
-  },
+  { title: 'Tableau de bord', description: 'Consultez les indicateurs de campagnes, les opérations actives et les activités à suivre.', tone: 'feature-blue', icon: BarChart3 },
+  { title: 'Prospection', description: 'Recherchez des prospects avec des critères, filtrez les résultats et créez des listes ciblées.', tone: 'feature-teal', icon: TrendingUp },
+  { title: 'Listes & contacts', description: 'Importez vos fichiers, organisez vos listes et gérez les fiches contacts.', tone: 'feature-green', icon: UsersRound },
+  { title: 'Campagnes multicanales', description: 'Retrouvez le suivi des campagnes E-mail, WhatsApp et SMS : progression, envois et erreurs.', tone: 'feature-amber', icon: Zap },
+  { title: 'E-mail', description: 'Gérez vos expéditeurs, préparez vos campagnes et consultez leur historique.', tone: 'feature-blue', icon: Mail },
+  { title: 'WhatsApp', description: 'Préparez vos contacts et messages, puis gérez les envois via WhatsApp Web.', tone: 'feature-green', icon: MessageCircle },
+  { title: 'SMS', description: 'Connectez vos appareils Android et gérez les envois SMS via carte SIM.', tone: 'feature-amber', icon: Smartphone },
+  { title: 'Social Media & Ads', description: 'Connectez vos comptes sociaux et consultez les publications et performances disponibles.', tone: 'feature-lilac', icon: TrendingUp },
+  { title: 'Gestion des tâches', description: 'Créez des tâches, attribuez-les aux membres et suivez leur avancement.', tone: 'feature-slate', icon: CheckCircle2 },
+  { title: 'Administration & accès', description: 'Gérez les utilisateurs, les rôles et les autorisations selon les modules.', tone: 'feature-slate', icon: ShieldCheck },
 ]
 
 /* ============================================================
@@ -241,14 +149,13 @@ export function LandingPage() {
         <section className="landing-hero" id="accueil">
           <div className="landing-hero-copy">
             <span className="landing-eyebrow">
-              <i /> PLATEFORME DE MARKETING MULTICANAL
+              <i /> VOTRE ESPACE DE GESTION MARKETING
             </span>
             <h1>
-              Votre marketing d’équipe, <span>plus clair.</span>
+              Pilotez vos opérations marketing <span>depuis un seul espace.</span>
             </h1>
             <p className="landing-hero-description">
-              Organisez vos campagnes e-mail, WhatsApp et SMS, gérez vos contacts et
-              votre équipe au même endroit. Une base de travail pensée pour la clarté.
+              Gérez la prospection, les contacts, les campagnes E-mail, WhatsApp et SMS, les réseaux sociaux et les tâches depuis votre espace de travail.
             </p>
             <div className="landing-hero-actions">
               <Link className="landing-primary-link" href="/register">
@@ -264,16 +171,12 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* LOGOS / SOCIAL PROOF */}
-        <section className="landing-logos" aria-label="Ils nous font confiance">
-          <span className="landing-logos-label">UTILISÉ PAR DES ÉQUIPES DANS</span>
+        {/* MODULES */}
+        <section className="landing-logos" aria-label="Modules disponibles">
+          <span className="landing-logos-label">LES MODULES DISPONIBLES</span>
           <div className="landing-logos-row">
-            <span>Retail &amp; E-commerce</span>
-            <span>Agences &amp; Studio</span>
-            <span>Services B2B</span>
-            <span>Éducation</span>
-            <span>Immobilier</span>
-            <span>Hôtellerie</span>
+            <span>CRM &amp; Prospection</span><span>E-mail</span><span>WhatsApp</span>
+            <span>SMS</span><span>Social Media &amp; Ads</span><span>Tâches</span>
           </div>
         </section>
 
@@ -281,11 +184,11 @@ export function LandingPage() {
         <section aria-labelledby="features-heading" className="landing-features" id="fonctionnalites">
           <div className="landing-section-heading">
             <div>
-              <span className="landing-section-eyebrow">UN ESPACE, TOUS VOS CANAUX</span>
-              <h2 id="features-heading">Les bons outils pour avancer ensemble.</h2>
+              <span className="landing-section-eyebrow">LES FONCTIONNALITÉS DE LA PLATEFORME</span>
+              <h2 id="features-heading">Découvrez les modules disponibles dans G-Marketing.</h2>
             </div>
             <p>
-              Une vue organisée pour préparer, gérer et suivre les communications de votre équipe.
+              Des outils concrets pour gérer vos contacts, vos communications et votre activité.
             </p>
           </div>
 
@@ -303,79 +206,24 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* COMMENT ÇA MARCHE */}
+        {/* WORKSPACE OVERVIEW */}
         <section className="landing-steps" id="comment-ca-marche" aria-labelledby="steps-heading">
           <div className="landing-section-heading landing-section-heading-center">
             <div>
-              <span className="landing-section-eyebrow">EN TROIS ÉTAPES</span>
-              <h2 id="steps-heading">Votre équipe opérationnelle en quelques minutes.</h2>
+              <span className="landing-section-eyebrow">UN FLUX DE TRAVAIL CENTRALISÉ</span>
+              <h2 id="steps-heading">De la donnée au suivi de vos campagnes.</h2>
             </div>
-            <p>Un parcours simple, du premier compte à votre première campagne multicanal.</p>
+            <p>Retrouvez les principales étapes de gestion dans un même espace.</p>
           </div>
-
           <div className="landing-steps-grid">
-            {steps.map(({ n, title, text, icon: Icon }) => (
-              <article key={n} className="landing-step-card">
-                <div className="landing-step-top">
-                  <span className="landing-step-number">{n}</span>
-                  <span className="landing-step-icon" aria-hidden="true">
-                    <Icon />
-                  </span>
-                </div>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </article>
-            ))}
+            <article className="landing-step-card"><div className="landing-step-top"><span className="landing-step-number">01</span><span className="landing-step-icon"><UsersRound /></span></div><h3>Préparez vos contacts</h3><p>Recherchez des prospects, importez vos fichiers et organisez vos listes.</p></article>
+            <article className="landing-step-card"><div className="landing-step-top"><span className="landing-step-number">02</span><span className="landing-step-icon"><MessageCircle /></span></div><h3>Gérez vos communications</h3><p>Utilisez les modules E-mail, WhatsApp et SMS selon vos canaux disponibles.</p></article>
+            <article className="landing-step-card"><div className="landing-step-top"><span className="landing-step-number">03</span><span className="landing-step-icon"><BarChart3 /></span></div><h3>Suivez l’activité</h3><p>Consultez le statut des campagnes, les performances disponibles et les tâches.</p></article>
           </div>
-
           <div className="landing-steps-cta">
             <span className="landing-steps-cta-icon" aria-hidden="true"><Sparkles /></span>
-            <div>
-              <strong>Prêt à tester ?</strong>
-              <span>Créez un compte gratuit et explorez toutes les fonctionnalités.</span>
-            </div>
-            <Link className="landing-primary-link" href="/login">
-              Se connecter <ArrowRight aria-hidden="true" />
-            </Link>
-          </div>
-        </section>
-
-        {/* TÉMOIGNAGES */}
-        <section className="landing-testimonials" id="temoignages" aria-labelledby="testimonials-heading">
-          <div className="landing-section-heading landing-section-heading-center">
-            <div>
-              <span className="landing-section-eyebrow">ILS UTILISENT G-MARKETING</span>
-              <h2 id="testimonials-heading">Des équipes marketing qui gagnent en clarté.</h2>
-              <p className="landing-testimonial-disclaimer">Portraits stock d’illustration — profils et témoignages présentés à titre d’exemple.</p>
-            </div>
-          </div>
-
-          <div className="landing-testimonial-grid">
-            {testimonials.map((t) => (
-              <article key={t.name} className="landing-testimonial-card">
-                <div className="landing-testimonial-stars" aria-label="5 étoiles sur 5">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} aria-hidden="true" />
-                  ))}
-                </div>
-                <p className="landing-testimonial-text">“{t.text}”</p>
-                <div className="landing-testimonial-author">
-                  <img
-                    className="landing-testimonial-avatar"
-                    src={t.photo}
-                    alt={t.photoAlt}
-                    loading="lazy"
-                    decoding="async"
-                    width={40}
-                    height={40}
-                  />
-                  <div>
-                    <strong>{t.name}</strong>
-                    <span>{t.role}</span>
-                  </div>
-                </div>
-              </article>
-            ))}
+            <div><strong>Découvrez votre espace de travail</strong><span>Connectez-vous pour accéder aux modules autorisés pour votre compte.</span></div>
+            <Link className="landing-primary-link" href="/login">Se connecter <ArrowRight aria-hidden="true" /></Link>
           </div>
         </section>
 
@@ -383,37 +231,19 @@ export function LandingPage() {
         <section className="landing-faq" id="faq" aria-labelledby="faq-heading">
           <div className="landing-faq-intro">
             <span className="landing-section-eyebrow">QUESTIONS FRÉQUENTES</span>
-            <h2 id="faq-heading">Vous avez une question ? Nous avons la réponse.</h2>
-            <p>
-              Retrouvez les informations essentielles sur la plateforme, les permissions,
-              l’import de données et la sécurité.
-            </p>
-            <Link className="landing-faq-contact" href="/register">
-              <MessageCircle aria-hidden="true" />
-              <span>Contacter l’équipe</span>
-              <ArrowRight aria-hidden="true" />
-            </Link>
+            <h2 id="faq-heading">Comprendre les modules G-Marketing.</h2>
+            <p>Quelques précisions sur les fonctionnalités et les canaux pris en charge.</p>
+            <Link className="landing-faq-contact" href="/login"><MessageCircle aria-hidden="true" /><span>Accéder à mon espace</span><ArrowRight aria-hidden="true" /></Link>
           </div>
-
           <div className="landing-faq-list">
             {faqs.map((item, i) => {
               const open = openFaq === i
-              return (
-                <div key={item.q} className={`landing-faq-item${open ? ' is-open' : ''}`}>
-                  <button
-                    type="button"
-                    className="landing-faq-question"
-                    aria-expanded={open}
-                    onClick={() => setOpenFaq(open ? null : i)}
-                  >
-                    <span>{item.q}</span>
-                    <ChevronDown aria-hidden="true" />
-                  </button>
-                  <div className="landing-faq-answer" hidden={!open}>
-                    <p>{item.a}</p>
-                  </div>
-                </div>
-              )
+              return <div key={item.q} className={`landing-faq-item${open ? ' is-open' : ''}`}>
+                <button type="button" className="landing-faq-question" aria-expanded={open} onClick={() => setOpenFaq(open ? null : i)}>
+                  <span>{item.q}</span><ChevronDown aria-hidden="true" />
+                </button>
+                <div className="landing-faq-answer" hidden={!open}><p>{item.a}</p></div>
+              </div>
             })}
           </div>
         </section>
@@ -425,23 +255,18 @@ export function LandingPage() {
             <span className="landing-eyebrow landing-eyebrow-onDark">
               <i /> PRÊT À DÉMARRER ?
             </span>
-            <h2>Donnez à votre équipe un marketing plus clair.</h2>
+            <h2>Tous vos outils marketing dans un même espace.</h2>
             <p>
-              Créez votre espace G-Marketing en moins d’une minute et centralisez
-              vos campagnes e-mail, WhatsApp et SMS dès aujourd’hui.
+              Retrouvez vos modules de prospection, contacts, campagnes, réseaux sociaux et gestion d’équipe.
             </p>
             <div className="landing-final-cta-actions">
-              <Link className="landing-primary-link landing-primary-link-onDark" href="/register">
-                Créer mon compte gratuit <ArrowRight aria-hidden="true" />
-              </Link>
-              <Link className="landing-secondary-link-onDark" href="/workspace">
-                Explorer l’aperçu
+              <Link className="landing-primary-link landing-primary-link-onDark" href="/login">
+                Accéder à G-Marketing <ArrowRight aria-hidden="true" />
               </Link>
             </div>
             <div className="landing-final-cta-points">
-              <span><CheckCircle2 aria-hidden="true" /> Sans carte bancaire</span>
-              <span><CheckCircle2 aria-hidden="true" /> Sans installation</span>
-              <span><CheckCircle2 aria-hidden="true" /> Données privées</span>
+              <span><CheckCircle2 aria-hidden="true" /> Modules selon vos autorisations</span>
+              <span><CheckCircle2 aria-hidden="true" /> Suivi des campagnes</span>
             </div>
           </div>
         </section>
@@ -464,7 +289,6 @@ export function LandingPage() {
             <strong>Produit</strong>
             <a href="#fonctionnalites">Fonctionnalités</a>
             <a href="#comment-ca-marche">Comment ça marche</a>
-            <a href="#temoignages">Témoignages</a>
             <a href="#faq">FAQ</a>
           </div>
 
@@ -486,7 +310,7 @@ export function LandingPage() {
 
         <div className="landing-footer-bottom">
           <span>© 2026 G-Marketing. Tous droits réservés.</span>
-          <span className="landing-footer-status"><i /> Environnement de prévisualisation</span>
+          <span className="landing-footer-status"><i /> Espace de gestion marketing</span>
         </div>
       </footer>
     </div>
