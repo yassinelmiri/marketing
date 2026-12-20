@@ -1201,9 +1201,14 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       {/* PUBLICATIONS */}
       {activeTab === 'publications' && (
         <section id="social-publishing" className="sm-panel sm-publishing">
+          <div style={{ marginBottom: 16, padding: '14px 16px', border: '1px solid var(--sm-border)', borderRadius: 14, background: 'rgba(249,115,22,.045)' }}>
+            <span className="sm-eyebrow">PARTIE 1</span>
+            <h3 style={{ margin: '5px 0 3px' }}>Création d’une publication</h3>
+            <p className="sm-muted" style={{ margin: 0 }}>Préparez, prévisualisez et programmez vos contenus Facebook et Instagram.</p>
+          </div>
           <div className="sm-section-head">
             <div>
-              <span className="sm-eyebrow">Calendrier éditorial</span>
+              <span className="sm-eyebrow">Création de contenu</span>
               <h3 style={{ marginTop: 6 }}>{editingPostId ? 'Modifier une publication' : 'Créer une publication'}</h3>
               <p>{editingPostId ? 'Modifiez le texte, les médias ou la date de cette publication.' : 'Préparez un brouillon ou ajoutez-le au calendrier du projet sélectionné.'}</p>
             </div>
@@ -1334,8 +1339,13 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 </div>
               </div>}
 
+          <div style={{ marginTop: 30, marginBottom: 14, padding: '15px 16px', border: '1px solid var(--sm-border)', borderRadius: 14, background: 'rgba(59,130,246,.045)' }}>
+            <span className="sm-eyebrow">PARTIE 2</span>
+            <h3 style={{ margin: '5px 0 3px' }}>Publications & suivi</h3>
+            <p className="sm-muted" style={{ margin: 0 }}>Consultez le calendrier éditorial, les publications déjà publiées sur Meta et l’historique complet.</p>
+          </div>
           {/* Calendrier */}
-          <div className="sm-panel sm-panel--tight" style={{ marginTop: 22 }}>
+          <div className="sm-panel sm-panel--tight" style={{ marginTop: 0 }}>
             <div className="sm-section-head">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <CalendarDays size={19} />
