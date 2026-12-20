@@ -143,6 +143,8 @@ export function MetaSmartAnalyst({ pages, range }: { pages: PageRow[]; range: st
           </ol>
         ) : <p className="sm-muted">Aucune action corrective prioritaire ne ressort des indicateurs disponibles. Continuez le suivi pour confirmer les tendances.</p>}
       </div>
+
+      <div className="sm-kpi-grid" style={{ marginTop: 14 }}>
         {analysis.leaders.map(item => {
           const Icon = item.icon
           return <article className="sm-kpi" key={item.key} style={{ minHeight: 120 }}>
