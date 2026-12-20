@@ -73,6 +73,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [metaPostsLoading, setMetaPostsLoading] = useState(false)
   const [metaPostsSyncedAt, setMetaPostsSyncedAt] = useState(cachedPage?.metaPostsSyncedAt ?? '')
   const [metaPostSearch, setMetaPostSearch] = useState('')
+  const [visibleMetaPostCount, setVisibleMetaPostCount] = useState(12)
   const [postSearch, setPostSearch] = useState('')
   const [postStatusFilter, setPostStatusFilter] = useState('all')
   const [postListPlatformFilter, setPostListPlatformFilter] = useState('all')
@@ -285,6 +286,10 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     if (!query) return visibleMetaPublishedPosts
     return visibleMetaPublishedPosts.filter(post => [post.caption, post.account_name, post.platform].some(value => String(value ?? '').toLocaleLowerCase('fr').includes(query)))
   }, [visibleMetaPublishedPosts, metaPostSearch])
+
+  useEffect(() => {
+    setVisibleMetaPostCount(12)
+  }, [metaPostSearch, calendarPlatformFilter, calendarConnectionFilter, selectedCalendarDay])
 
   const filteredCalendarAppPosts = useMemo(() => filteredPosts.filter(post => {
     const matchPlatform = calendarPlatformFilter === 'all' || post.platform === calendarPlatformFilter
@@ -1457,7 +1462,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
               : searchedMetaPublishedPosts.length === 0
                 ? <p className="sm-chart-empty">{metaPostSearch.trim() ? 'Aucune publication ne correspond à votre recherche.' : selectedCalendarDay ? 'Aucune publication Meta pour ce jour et ces filtres.' : 'Aucune publication Meta ne correspond aux filtres sélectionnés.'}</p>
                 : <div className="sm-meta-post-grid">
-                    {searchedMetaPublishedPosts.map(post => (
+                    {searchedMetaPublishedPosts.slice(0, visibleMetaPostCount).map(post => (
                       <article key={post.id} className="sm-post-item sm-meta-post-card">
                         {(post.thumbnail_url || post.media_url) && (
                           <a href={post.permalink || post.media_url || '#'} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
@@ -1486,6 +1491,20 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                       </article>
                     ))}
                   </div>}
+            {searchedMetaPublishedPosts.length > visibleMetaPostCount && (
+              <div className="sm-meta-post-more">
+                <span>{Math.min(visibleMetaPostCount, searchedMetaPublishedPosts.length)} publication(s) affichée(s) sur {searchedMetaPublishedPosts.length}</span>
+                <button type="button" className="sm-btn sm-btn--secondary" onClick={() => setVisibleMetaPostCount(count => Math.min(count + 12, searchedMetaPublishedPosts.length))}>
+                  Afficher 12 de plus <ChevronRight size={14} />
+                </button>
+              </div>
+            )}
+            {searchedMetaPublishedPosts.length > 12 && visibleMetaPostCount >= searchedMetaPublishedPosts.length && (
+              <div className="sm-meta-post-more">
+                <span>Toutes les publications filtrées sont affichées.</span>
+                <button type="button" className="sm-btn sm-btn--ghost sm-btn--sm" onClick={() => setVisibleMetaPostCount(12)}>Réduire</button>
+              </div>
+            )}
           </div>
 
           {/* Liste publications */}
