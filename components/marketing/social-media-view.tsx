@@ -92,7 +92,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const [selectedCalendarDay, setSelectedCalendarDay] = useState<string | null>(null)
   const [calendarPlatformFilter, setCalendarPlatformFilter] = useState<'all' | 'facebook' | 'instagram'>('all')
   const [calendarConnectionFilter, setCalendarConnectionFilter] = useState('all')
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'accounts' | 'performance' | 'publication-create' | 'publication-tracking' | 'reports'>(cachedPage?.activeTab === 'publications' ? 'publication-create' : cachedPage?.activeTab ?? 'dashboard')
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'accounts' | 'performance' | 'publication-create' | 'publication-tracking' | 'reports'>(cachedPage?.activeTab ?? 'dashboard')
 
   useEffect(() => {
     writeSessionCache(pageCacheKey, {
