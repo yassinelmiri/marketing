@@ -41,7 +41,7 @@ function trendFor(page: PageRow, metric: MetricKey) {
 export function MetaSmartAnalyst({ pages, range }: { pages: PageRow[]; range: string }) {
   const [pageSearch, setPageSearch] = useState("")
   const [showAllPages, setShowAllPages] = useState(false)
-  const [expandedPage, setExpandedPage] = useState<number | null>(null)
+  const [expandedPage, setExpandedPage] = useState<string | null>(null)
   const analysis = useMemo(() => {
     const leaders = METRICS.map(metric => {
       const eligible = pages.filter(page => page[metric.key] !== null)
@@ -191,9 +191,9 @@ export function MetaSmartAnalyst({ pages, range }: { pages: PageRow[]; range: st
         </div>
         <div style={{ display: "grid", gap: 8 }}>
           {visiblePageNotes.map(({ page, available, strengths, actions, score, scoredSignals }) => {
-            const isExpanded = expandedPage === page.connectionId
-            return <article key={page.connectionId} className="sm-panel sm-panel--tight" style={{ padding: "12px 14px" }}>
-              <button type="button" onClick={() => setExpandedPage(isExpanded ? null : page.connectionId)} aria-expanded={isExpanded} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 0, border: 0, background: "transparent", color: "var(--sm-text)", textAlign: "left", cursor: "pointer" }}>
+            const isExpanded = expandedPage === page.pageId
+            return <article key={page.pageId} className="sm-panel sm-panel--tight" style={{ padding: "12px 14px" }}>
+              <button type="button" onClick={() => setExpandedPage(isExpanded ? null : page.pageId)} aria-expanded={isExpanded} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 0, border: 0, background: "transparent", color: "var(--sm-text)", textAlign: "left", cursor: "pointer" }}>
                 <span style={{ minWidth: 0 }}>
                   <strong style={{ display: "block", fontSize: 12.5 }}>{page.pageName}</strong>
                   <span style={{ display: "block", marginTop: 4, color: "var(--sm-text-muted)", fontSize: 11 }}>{available}/4 indicateurs · {page.engagementRate !== null ? `Interaction : ${page.engagementRate.toFixed(2)} %` : "Interaction N/D"}</span>
