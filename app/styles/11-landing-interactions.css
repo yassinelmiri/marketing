@@ -18,43 +18,16 @@
 
 .landing-cursor-glow {
   position: fixed;
+  inset: 0;
   z-index: 0;
-  top: 0;
-  left: 0;
-  width: 360px;
-  height: 360px;
-  border-radius: 50%;
+  display: block;
+  width: 100vw;
+  height: 100vh;
   pointer-events: none;
-  opacity: 0.48;
-  will-change: transform;
-  background:
-    radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.34) 0, rgba(255, 255, 255, 0.13) 13%, transparent 38%),
-    radial-gradient(circle at 58% 58%, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.035) 34%, transparent 68%),
-    radial-gradient(circle at 70% 35%, rgba(255, 133, 83, 0.10), transparent 44%);
-  filter: blur(18px);
-  mix-blend-mode: screen;
-  transition: opacity 220ms ease;
+  opacity: 0.94;
+  contain: strict;
 }
 
-.landing-cursor-glow::before,
-.landing-cursor-glow::after {
-  content: "";
-  position: absolute;
-  inset: 18%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 46% 54% 58% 42% / 44% 42% 58% 56%;
-  transform: rotate(-24deg);
-  box-shadow:
-    inset 12px 12px 28px rgba(255, 255, 255, 0.08),
-    0 0 44px rgba(255, 255, 255, 0.07);
-}
-
-.landing-cursor-glow::after {
-  inset: 27%;
-  border-color: rgba(255, 255, 255, 0.08);
-  border-radius: 50%;
-  transform: rotate(32deg) scaleX(1.25);
-}
 
 .landing-header,
 .landing-shell main,
