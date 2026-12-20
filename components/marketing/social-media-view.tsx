@@ -1417,39 +1417,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             )}
           </div>
 
-          {selectedCalendarDay && (() => {
-            const selectedDayPosts = calendarPostsByDay.get(selectedCalendarDay) ?? []
-            return (
-              <div className="sm-panel sm-panel--tight" style={{ marginTop: 14 }}>
-                <div className="sm-section-head">
-                  <div>
-                    <span className="sm-eyebrow">Détail du calendrier</span>
-                    <h4>Publications du {new Date(selectedCalendarDay + 'T12:00:00').toLocaleDateString('fr-FR')}</h4>
-                    <small className="sm-muted">{selectedDayPosts.length} publication(s) · Facebook et Instagram</small>
-                  </div>
-                  <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => setSelectedCalendarDay(null)}>Fermer</button>
-                </div>
-                {selectedDayPosts.length === 0 ? (
-                  <p className="sm-chart-empty">Aucune publication pour cette journée.</p>
-                ) : (
-                  <div className="sm-meta-post-grid">
-                    {selectedDayPosts.map(post => (
-                      <article key={post.id} className="sm-post-item sm-meta-post-card" style={{ padding: 14 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 9 }}>
-                          <strong>{platformMeta[post.platform]?.label || post.platform}</strong>
-                          <span className="sm-status-pill">{post.source === 'meta' ? 'Publiée · Meta' : post.status === 'scheduled' ? 'Programmée' : post.status === 'failed' ? 'Échec' : post.status === 'draft' ? 'Brouillon' : 'Publiée'}</span>
-                        </div>
-                        {post.account_name && <small className="sm-muted">{post.account_name}</small>}
-                        <p style={{ whiteSpace: 'pre-wrap', margin: '9px 0 0', fontSize: 12, lineHeight: 1.55 }}>{post.caption || 'Publication sans texte'}</p>
-                        <small className="sm-muted" style={{ marginTop: 10 }}>{new Date(post.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )
-          })()}
-
           {/* Publications importées depuis Meta */}
           <div className="sm-panel sm-panel--tight" style={{ marginTop: 22 }}>
             <div className="sm-section-head">
