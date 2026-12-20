@@ -119,22 +119,22 @@ const testimonials = [
     name: 'Sarah Bennani',
     role: 'Responsable Marketing · Retail',
     text: 'Nous avons centralisé nos campagnes e-mail et SMS en une journée. L’équipe ne perd plus de temps à jongler entre les outils.',
-    initial: 'S',
-    tone: 'avatar-blue',
+    photo: 'https://images.pexels.com/photos/34741009/pexels-photo-34741009/free-photo-of-urban-portrait-of-a-woman-in-moroccan-street.jpeg?auto=compress&cs=tinysrgb&w=240&h=240&fit=crop',
+    photoAlt: 'Portrait photo d’illustration d’une femme au Maroc',
   },
   {
     name: 'Karim El Fassi',
     role: 'Growth Lead · E-commerce',
     text: 'Les permissions par rôle sont un vrai gain. Chaque membre ne voit que ce dont il a besoin pour avancer.',
-    initial: 'K',
-    tone: 'avatar-teal',
+    photo: 'https://images.pexels.com/photos/34249125/pexels-photo-34249125/free-photo-of-elegant-moroccan-man-in-traditional-attire-outdoors.jpeg?auto=compress&cs=tinysrgb&w=240&h=240&fit=crop',
+    photoAlt: 'Portrait photo d’illustration d’un homme marocain',
   },
   {
     name: 'Leïla Moreau',
     role: 'Directrice de clientèle · Agence',
     text: 'L’interface est claire, rapide et bien pensée. Nos campagnes WhatsApp sont enfin suivies sérieusement.',
-    initial: 'L',
-    tone: 'avatar-amber',
+    photo: 'https://images.pexels.com/photos/30457755/pexels-photo-30457755/free-photo-of-elegant-moroccan-woman-in-traditional-dress.jpeg?auto=compress&cs=tinysrgb&w=240&h=240&fit=crop',
+    photoAlt: 'Portrait photo d’illustration d’une femme marocaine',
   },
 ]
 
@@ -346,6 +346,7 @@ export function LandingPage() {
             <div>
               <span className="landing-section-eyebrow">ILS UTILISENT G-MARKETING</span>
               <h2 id="testimonials-heading">Des équipes marketing qui gagnent en clarté.</h2>
+              <p className="landing-testimonial-disclaimer">Portraits stock d’illustration — profils et témoignages présentés à titre d’exemple.</p>
             </div>
           </div>
 
@@ -359,9 +360,15 @@ export function LandingPage() {
                 </div>
                 <p className="landing-testimonial-text">“{t.text}”</p>
                 <div className="landing-testimonial-author">
-                  <span className={`landing-testimonial-avatar ${t.tone}`} aria-hidden="true">
-                    {t.initial}
-                  </span>
+                  <img
+                    className="landing-testimonial-avatar"
+                    src={t.photo}
+                    alt={t.photoAlt}
+                    loading="lazy"
+                    decoding="async"
+                    width={40}
+                    height={40}
+                  />
                   <div>
                     <strong>{t.name}</strong>
                     <span>{t.role}</span>
