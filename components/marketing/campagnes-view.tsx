@@ -35,6 +35,8 @@ export function CampagnesView({ user, onNavigate }: { user: User; onNavigate: (v
   const [loading,setLoading] = useState(true)
   const [error,setError] = useState('')
   const [filter,setFilter] = useState<'all'|Channel>('all')
+  const [page,setPage] = useState(1)
+  const [pageSize,setPageSize] = useState(10)
   const load = useCallback(async () => {
     try {
       const response = await fetch('/api/campaign-tracking',{cache:'no-store',credentials:'same-origin'})
@@ -51,7 +53,9 @@ export function CampagnesView({ user, onNavigate }: { user: User; onNavigate: (v
     const timer=window.setInterval(()=>void load(),4000)
     return ()=>window.clearInterval(timer)
   },[load])
-  const visible=items.filter(item=>filter==='all'||item.channel===filter)
+  const filtered=items.filter(item=>filter==='all'||item.channel===filter)
+  const totalPages=Math.max(1,Math.ceil(filtered.length/pageSize))
+  const visible=filtered.slice((page-1)*pageSize,page*pageSize)
   const active=items.filter(item=>['pending','scheduled','sending','queued','in_progress','paused','draft'].includes(item.status))
   const totals=items.reduce((acc,item)=>{acc.sent+=item.sent;acc.failed+=item.failed;acc.pending+=item.pending;acc.total+=item.total;return acc},{sent:0,failed:0,pending:0,total:0})
   return <section className="workspace-section campaign-tracking-page" style={{display:'grid',gap:18,width:'100%',maxWidth:1540,marginInline:'auto'}}>
@@ -66,7 +70,7 @@ export function CampagnesView({ user, onNavigate }: { user: User; onNavigate: (v
       <article className="data-overview-card"><span>Opérations actives</span><strong>{active.length}</strong><small>En attente ou en cours</small></article>
     </div>
     <nav style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-      {(['all','email','whatsapp','sms'] as const).map(value=><button key={value} type="button" className={filter===value?'workspace-primary':'workspace-secondary'} onClick={()=>setFilter(value)}>{value==='all'?'Tous les canaux':channelMeta[value].label}</button>)}
+      {(['all','email','whatsapp','sms'] as const).map(value=><button key={value} type="button" className={filter===value?'workspace-primary':'workspace-secondary'} onClick={()=>{setFilter(value);setPage(1)}}>{value==='all'?'Tous les canaux':channelMeta[value].label}</button>)}
     </nav>
     {error&&<div role="alert" style={{padding:12,borderRadius:10,background:'#fff1f2',color:'#9f1239'}}><AlertCircle size={16}/> {error}</div>}
     {loading&&items.length===0?<p>Chargement du suivi…</p>:visible.length===0?<div className="workspace-empty"><Activity/><p>Aucun envoi enregistré.</p><span>Les opérations apparaîtront ici dès leur lancement depuis E-mail, WhatsApp ou SMS.</span></div>:
@@ -101,6 +105,11 @@ export function CampagnesView({ user, onNavigate }: { user: User; onNavigate: (v
           </tbody>
         </table>
       </div>}
+    {visible.length>0&&<div className="pagination-toolbar">
+      <label>Afficher <select value={pageSize} onChange={event=>{setPageSize(Number(event.target.value));setPage(1)}}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select> par page</label>
+      <span>{filtered.length} campagne(s) · page {page} / {totalPages}</span>
+      <div><button type="button" disabled={page<=1} onClick={()=>setPage(value=>value-1)}>Précédent</button><button type="button" disabled={page>=totalPages} onClick={()=>setPage(value=>value+1)}>Suivant</button></div>
+    </div>}
     <p style={{fontSize:12,color:'var(--muted-foreground,#667085)'}}>Actualisation automatique toutes les 4 secondes · Connecté : {user.prenom} {user.nom}</p>
   </section>
 }
