@@ -200,65 +200,67 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
         </div>
       </div>
 
-      <div className="workspace-panel wa-panel sms-form-panel">
-        <div className="wa-panel-heading">
-          <div><span className="wa-step">02</span><div><h3>Envoi individuel</h3><p>Envoyez un SMS à un seul destinataire.</p></div></div>
-          <MessageSquare aria-hidden="true" />
+      <div className="wa-grid sms-forms-grid">
+        <div className="workspace-panel wa-panel sms-form-panel">
+          <div className="wa-panel-heading">
+            <div><span className="wa-step">02</span><div><h3>Envoi individuel</h3><p>Envoyez un SMS à un seul destinataire.</p></div></div>
+            <MessageSquare aria-hidden="true" />
+          </div>
+          <div className="form-grid">
+            <label>
+              <span>Numéro du destinataire</span>
+              <input value={individualPhone} onChange={e => setIndividualPhone(e.target.value)} onBlur={() => { if (phoneCheck.normalized && !phoneCheck.error) setIndividualPhone(phoneCheck.normalized) }} placeholder="+2126XXXXXXXX" autoComplete="tel" inputMode="tel" aria-invalid={Boolean(individualPhone && phoneCheck.error)} />
+              {individualPhone.trim() ? (
+                <small className={phoneCheck.error ? 'sms-phone-error' : 'sms-phone-valid'}>
+                  {phoneCheck.error || 'Numéro reconnu : ' + phoneCheck.normalized}
+                </small>
+              ) : (
+                <small>Les espaces, tirets et parenthèses sont supprimés automatiquement. Exemple : 06 12 34 56 78 → +212612345678.</small>
+              )}
+            </label>
+            <label>
+              <span>Nombre de caractères</span>
+              <input value={individualMessage.length + ' / 1000 caractères'} readOnly aria-label="Nombre de caractères" />
+            </label>
+            <label className="form-grid-full">
+              <span>Contenu du message</span>
+              <textarea rows={4} maxLength={1000} value={individualMessage} onChange={e => setIndividualMessage(e.target.value)} placeholder="Écrivez votre message…" />
+            </label>
+          </div>
+          <div className="sms-form-actions">
+            <button type="button" className="workspace-primary wa-action-button" onClick={() => void sendIndividual()} disabled={sending}>
+              {sending ? 'Ajout en cours…' : 'Envoyer le SMS'}
+            </button>
+          </div>
         </div>
-        <div className="form-grid">
-          <label>
-            <span>Numéro du destinataire</span>
-            <input value={individualPhone} onChange={e => setIndividualPhone(e.target.value)} onBlur={() => { if (phoneCheck.normalized && !phoneCheck.error) setIndividualPhone(phoneCheck.normalized) }} placeholder="+2126XXXXXXXX" autoComplete="tel" inputMode="tel" aria-invalid={Boolean(individualPhone && phoneCheck.error)} />
-            {individualPhone.trim() ? (
-              <small className={phoneCheck.error ? 'sms-phone-error' : 'sms-phone-valid'}>
-                {phoneCheck.error || 'Numéro reconnu : ' + phoneCheck.normalized}
-              </small>
-            ) : (
-              <small>Les espaces, tirets et parenthèses sont supprimés automatiquement. Exemple : 06 12 34 56 78 → +212612345678.</small>
-            )}
-          </label>
-          <label>
-            <span>Nombre de caractères</span>
-            <input value={individualMessage.length + ' / 1000 caractères'} readOnly aria-label="Nombre de caractères" />
-          </label>
-          <label className="form-grid-full">
-            <span>Contenu du message</span>
-            <textarea rows={4} maxLength={1000} value={individualMessage} onChange={e => setIndividualMessage(e.target.value)} placeholder="Écrivez votre message…" />
-          </label>
-        </div>
-        <div className="sms-form-actions">
-          <button type="button" className="workspace-primary wa-action-button" onClick={() => void sendIndividual()} disabled={sending}>
-            {sending ? 'Ajout en cours…' : 'Envoyer le SMS'}
-          </button>
-        </div>
-      </div>
 
-      <div className="workspace-panel wa-panel sms-form-panel">
-        <div className="wa-panel-heading">
-          <div><span className="wa-step">03</span><div><h3>Envoi par liste</h3><p>Préparez une campagne SMS à partir d’une liste CRM.</p></div></div>
-          <Users aria-hidden="true" />
-        </div>
-        <div className="form-grid">
-          <label>
-            <span>Liste de contacts</span>
-            <select value={listId} onChange={e => setListId(e.target.value)}>
-              <option value="">— Sélectionner une liste —</option>
-              {listes.map(l => <option key={l.id} value={l.id}>{l.nom} ({contactListCounts[l.id] ?? 0} contacts)</option>)}
-            </select>
-          </label>
-          <label>
-            <span>Nombre de contacts</span>
-            <input readOnly value={listId ? formatNumber(contactListCounts[Number(listId)] ?? 0) : '—'} />
-          </label>
-          <label className="form-grid-full">
-            <span>Contenu du message</span>
-            <textarea rows={4} maxLength={1000} value={listMessage} onChange={e => setListMessage(e.target.value)} placeholder="Écrivez votre message…" />
-          </label>
-        </div>
-        <div className="sms-form-actions">
-          <button type="button" className="workspace-primary wa-action-button" onClick={() => void sendList()} disabled={sending}>
-            {sending ? 'Création en cours…' : 'Créer la campagne SMS'}
-          </button>
+        <div className="workspace-panel wa-panel sms-form-panel">
+          <div className="wa-panel-heading">
+            <div><span className="wa-step">03</span><div><h3>Envoi par liste</h3><p>Préparez une campagne SMS à partir d’une liste CRM.</p></div></div>
+            <Users aria-hidden="true" />
+          </div>
+          <div className="form-grid">
+            <label>
+              <span>Liste de contacts</span>
+              <select value={listId} onChange={e => setListId(e.target.value)}>
+                <option value="">— Sélectionner une liste —</option>
+                {listes.map(l => <option key={l.id} value={l.id}>{l.nom} ({contactListCounts[l.id] ?? 0} contacts)</option>)}
+              </select>
+            </label>
+            <label>
+              <span>Nombre de contacts</span>
+              <input readOnly value={listId ? formatNumber(contactListCounts[Number(listId)] ?? 0) : '—'} />
+            </label>
+            <label className="form-grid-full">
+              <span>Contenu du message</span>
+              <textarea rows={4} maxLength={1000} value={listMessage} onChange={e => setListMessage(e.target.value)} placeholder="Écrivez votre message…" />
+            </label>
+          </div>
+          <div className="sms-form-actions">
+            <button type="button" className="workspace-primary wa-action-button" onClick={() => void sendList()} disabled={sending}>
+              {sending ? 'Création en cours…' : 'Créer la campagne SMS'}
+            </button>
+          </div>
         </div>
       </div>
     </section>
