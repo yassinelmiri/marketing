@@ -1393,22 +1393,13 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                       {dayPosts.length > 0 && <span style={{ fontSize: 10, color: 'var(--sm-text-dim)' }}>{dayPosts.length} post(s)</span>}
                     </div>
                     <div style={{ display: 'grid', gap: 5 }}>
-                      {dayPosts.slice(0, selectedCalendarDay === key ? dayPosts.length : limit).map(post => post.source === 'meta' ? (
-                        <a key={post.id} href={post.permalink || '#'} target="_blank" rel="noreferrer" title={post.caption} className="sm-calendar-post sm-calendar-post--published sm-calendar-post--meta">
-                          <strong>{platformMeta[post.platform]?.label || post.platform} · Meta</strong>
-                          <span>{post.account_name || post.caption || 'Publication publiée'}</span>
-                        </a>
-                      ) : (
-                        <button type="button" key={post.id} title={post.caption} onClick={() => {
-                          const appPost = filteredPosts.find(item => 'app-' + item.id === post.id)
-                          if (appPost && ['draft', 'scheduled', 'failed'].includes(appPost.status)) startEditingSocialPost(appPost)
-                          else setNotice('Cette publication est déjà envoyée sur la plateforme. Son édition ou sa suppression distante n’est pas disponible depuis ce calendrier.')
-                        }} className={'sm-calendar-post' + (post.status === 'published' ? ' sm-calendar-post--published' : post.status === 'failed' ? ' sm-calendar-post--failed' : '')}>
+                      {dayPosts.slice(0, limit).map(post => (
+                        <div key={post.id} title={post.caption} className={'sm-calendar-post' + (post.status === 'published' ? ' sm-calendar-post--published' : post.status === 'failed' ? ' sm-calendar-post--failed' : '') + (post.source === 'meta' ? ' sm-calendar-post--meta' : '')}>
                           <strong>{platformMeta[post.platform]?.label || post.platform}</strong>
-                          <span>{post.caption}</span>
-                        </button>
+                          <span>{post.account_name || post.caption || 'Publication'}</span>
+                        </div>
                       ))}
-                      {selectedCalendarDay !== key && dayPosts.length > limit && <small style={{ color: 'var(--sm-text-dim)' }}>+{dayPosts.length - limit} autre(s) · cliquer pour tout voir</small>}
+                      {dayPosts.length > limit && <small style={{ color: 'var(--sm-text-dim)' }}>+{dayPosts.length - limit} autre(s)</small>}
                     </div>
                   </div>
                 )
@@ -1425,6 +1416,39 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
               </p>
             )}
           </div>
+
+          {selectedCalendarDay && (() => {
+            const selectedDayPosts = calendarPostsByDay.get(selectedCalendarDay) ?? []
+            return (
+              <div className="sm-panel sm-panel--tight" style={{ marginTop: 14 }}>
+                <div className="sm-section-head">
+                  <div>
+                    <span className="sm-eyebrow">Détail du calendrier</span>
+                    <h4>Publications du {new Date(selectedCalendarDay + 'T12:00:00').toLocaleDateString('fr-FR')}</h4>
+                    <small className="sm-muted">{selectedDayPosts.length} publication(s) · Facebook et Instagram</small>
+                  </div>
+                  <button type="button" className="sm-btn sm-btn--secondary sm-btn--sm" onClick={() => setSelectedCalendarDay(null)}>Fermer</button>
+                </div>
+                {selectedDayPosts.length === 0 ? (
+                  <p className="sm-chart-empty">Aucune publication pour cette journée.</p>
+                ) : (
+                  <div className="sm-meta-post-grid">
+                    {selectedDayPosts.map(post => (
+                      <article key={post.id} className="sm-post-item sm-meta-post-card" style={{ padding: 14 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 9 }}>
+                          <strong>{platformMeta[post.platform]?.label || post.platform}</strong>
+                          <span className="sm-status-pill">{post.source === 'meta' ? 'Publiée · Meta' : post.status === 'scheduled' ? 'Programmée' : post.status === 'failed' ? 'Échec' : post.status === 'draft' ? 'Brouillon' : 'Publiée'}</span>
+                        </div>
+                        {post.account_name && <small className="sm-muted">{post.account_name}</small>}
+                        <p style={{ whiteSpace: 'pre-wrap', margin: '9px 0 0', fontSize: 12, lineHeight: 1.55 }}>{post.caption || 'Publication sans texte'}</p>
+                        <small className="sm-muted" style={{ marginTop: 10 }}>{new Date(post.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })()}
 
           {/* Publications importées depuis Meta */}
           <div className="sm-panel sm-panel--tight" style={{ marginTop: 22 }}>
