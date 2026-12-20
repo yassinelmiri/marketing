@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { RefreshCw, Eye, Users, MousePointerClick, Activity, AlertTriangle, ServerCrash } from "lucide-react"
 import { readSessionCache, writeSessionCache } from "@/lib/session-cache"
+import { MetaSmartAnalyst } from "./meta-smart-analyst"
 
 type PageRow = {
   connectionId: number
@@ -436,6 +437,8 @@ export function FacebookPagePerformance({
               </div>
             </div>
           </div>
+
+          <MetaSmartAnalyst pages={visiblePages} range={range} />
 
           <div className="sm-pill-row">
             <span className="sm-status-pill">{visiblePages.length} connectée(s)</span>
