@@ -1391,7 +1391,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, marginBottom: 7, width: '100%', padding: '3px 5px', borderRadius: 7, background: selectedCalendarDay === key ? 'rgba(249,115,22,.18)' : 'transparent', color: 'inherit', textAlign: 'left' }}>
                       <strong style={{ fontSize: 12, color: today ? 'var(--sm-orange-400)' : 'inherit' }}>{day.getDate()}</strong>
                       {dayPosts.length > 0 && <span style={{ fontSize: 10, color: 'var(--sm-text-dim)' }}>{dayPosts.length} post(s)</span>}
-                    </button>
+                    </div>
                     <div style={{ display: 'grid', gap: 5 }}>
                       {dayPosts.slice(0, selectedCalendarDay === key ? dayPosts.length : limit).map(post => post.source === 'meta' ? (
                         <a key={post.id} href={post.permalink || '#'} target="_blank" rel="noreferrer" title={post.caption} className="sm-calendar-post sm-calendar-post--published sm-calendar-post--meta">
