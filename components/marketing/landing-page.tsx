@@ -379,24 +379,6 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* PANEL ÉQUIPE */}
-        <section aria-labelledby="team-heading" className="landing-team-panel" id="equipe">
-          <div className="landing-team-mark" aria-hidden="true">
-            <ContactRound />
-          </div>
-          <div>
-            <span className="landing-section-eyebrow">CONÇU POUR LES ÉQUIPES</span>
-            <h2 id="team-heading">Une organisation claire, sans perdre de vue l’essentiel.</h2>
-            <p>
-              Un espace par rôle, des campagnes mieux suivies et une vision partagée de
-              l’activité marketing.
-            </p>
-          </div>
-          <Link className="landing-team-link" href="/workspace">
-            Voir l’aperçu <ArrowRight aria-hidden="true" />
-          </Link>
-        </section>
-
         {/* FAQ */}
         <section className="landing-faq" id="faq" aria-labelledby="faq-heading">
           <div className="landing-faq-intro">
