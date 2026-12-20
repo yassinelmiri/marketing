@@ -520,6 +520,7 @@ export function WhatsAppBotView() {
       {error && <div className="wa-alert wa-alert-error"><AlertCircle aria-hidden="true" />{error}<button type="button" onClick={() => setError('')} aria-label="Fermer"><XCircle /></button></div>}
       {notice && <div className="wa-alert wa-alert-success"><CheckCircle2 aria-hidden="true" />{notice}<button type="button" onClick={() => setNotice('')} aria-label="Fermer"><XCircle /></button></div>}
 
+      <div className="wa-grid">
       <div className="workspace-panel wa-panel wa-saved-panel">
         <div className="wa-panel-heading">
           <div><span className="wa-step">00</span><div><h3>Mes campagnes sauvegardées</h3><p>Reprenez une campagne et son dernier état enregistré</p></div></div>
@@ -568,28 +569,6 @@ export function WhatsAppBotView() {
           )}
         </div>
       </div>
-
-      <div className="wa-grid">
-        <div className="workspace-panel wa-panel">
-          <div className="wa-panel-heading">
-            <div><span className="wa-step">01</span><div><h3>Importer les contacts</h3><p>Fichier Excel ou CSV</p></div></div>
-            <FileSpreadsheet aria-hidden="true" />
-          </div>
-          <button type="button" className="wa-upload-zone" onClick={() => fileInput.current?.click()}>
-            <span className="wa-upload-icon"><Upload aria-hidden="true" /></span>
-            <strong>{fileName || 'Choisir un fichier'}</strong>
-            <span>Formats acceptés : .xlsx, .xls, .csv · 15 Mo maximum</span>
-            <small>Colonnes reconnues : Téléphone, Tél, Phone, Mobile, GSM, Numéro…</small>
-          </button>
-          <input ref={fileInput} className="wa-hidden-input" type="file" accept=".xlsx,.xls,.csv" onChange={importFile} />
-          {contacts.length > 0 && (
-            <div className="wa-import-summary">
-              <div><strong>{stats.total}</strong><span>Numéros retenus</span></div>
-              <div><strong>{duplicates}</strong><span>Doublons retirés</span></div>
-              <div><strong>{invalid}</strong><span>Numéros invalides</span></div>
-            </div>
-          )}
-        </div>
 
         <div className="workspace-panel wa-panel">
           <div className="wa-panel-heading">
