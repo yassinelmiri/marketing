@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { LandingCursorGlow } from './landing-cursor-glow'
 import {
   ArrowRight,
   BarChart3,
@@ -216,6 +217,7 @@ export function LandingPage() {
 
   return (
     <div className="landing-shell">
+      <LandingCursorGlow />
       {/* Header */}
       <header className="landing-header">
         <Link className="landing-brand-link" href="/" aria-label="G-Marketing, accueil">
