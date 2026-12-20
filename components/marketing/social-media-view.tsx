@@ -1179,7 +1179,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             <section className="sm-panel sm-panel--tight" style={{ marginTop: 18 }} aria-label="Analyse et recommandations basées sur les statistiques Meta">
               <div className="sm-section-head">
                 <div>
-                  <h3>Analyse & recommandations intelligentes</h3>
+                  <h3>Évolution des performances & recommandations intelligentes</h3>
                   <p>Conseils calculés à partir des statistiques réellement retournées par Meta pour la période sélectionnée. Aucune donnée manquante n’est estimée.</p>
                 </div>
                 <span className="sm-chart-total">{period === 'last_7d' ? '7 jours' : period === 'last_90d' ? '90 jours' : '30 jours'}</span>
@@ -1192,7 +1192,11 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                     value: insights && (insights.successfulAccounts ?? 0) > 0 ? fmt(insights.totals.impressions) : 'N/D',
                     detail: insights && (insights.successfulAccounts ?? 0) > 0
                       ? (insights.totals.impressions > 0
-                        ? 'Meta a enregistré ' + fmt(insights.totals.impressions) + ' impressions. Suivez leur évolution quotidienne et testez plusieurs créations pour développer la diffusion.'
+                        ? 'Meta a enregistré ' + fmt(insights.totals.impressions) + ' impressions' +
+                          (insights.comparison && insights.comparison.successfulAccounts > 0 && insights.comparison.totals.impressions > 0
+                            ? ' ; évolution de ' + (insights.totals.impressions >= insights.comparison.totals.impressions ? '+' : '') + fmt(((insights.totals.impressions - insights.comparison.totals.impressions) / insights.comparison.totals.impressions) * 100) + ' % par rapport à la période précédente.'
+                            : '. La comparaison de période n’est pas disponible dans les données Meta.') +
+                          ' Testez plusieurs créations et suivez les impressions quotidiennes pour développer la diffusion.'
                         : 'Meta a retourné zéro impression exploitable sur cette période. Vérifiez la période, le statut de diffusion et le compte publicitaire.')
                       : 'Statistique non disponible : aucune réponse Insights exploitable.',
                     icon: Eye,
