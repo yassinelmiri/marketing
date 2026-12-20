@@ -1387,13 +1387,13 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 const today = key === socialCalendarDateKey(new Date())
                 const limit = calendarMode === 'week' ? 5 : 2
                 return (
-                  <div key={key} className={'sm-calendar-day' + (today ? ' is-today' : '') + (calendarMode === 'month' && !inMonth ? ' is-outside' : '') + (selectedCalendarDay === key ? ' is-selected' : '')} style={{ minHeight: calendarMode === 'week' ? 150 : 112 }}>
-                    <button type="button" aria-pressed={selectedCalendarDay === key} onClick={() => { setSelectedCalendarDay(key); setCalendarAnchor(day) }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, marginBottom: 7, width: '100%', padding: '3px 5px', border: 0, borderRadius: 7, background: selectedCalendarDay === key ? 'rgba(249,115,22,.18)' : 'transparent', color: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
+                  <div key={key} role="button" tabIndex={0} aria-label={`Afficher les publications du ${day.toLocaleDateString('fr-FR')}`} aria-pressed={selectedCalendarDay === key} onClick={() => { setSelectedCalendarDay(key); setCalendarAnchor(day) }} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedCalendarDay(key); setCalendarAnchor(day) } }} className={'sm-calendar-day' + (today ? ' is-today' : '') + (calendarMode === 'month' && !inMonth ? ' is-outside' : '') + (selectedCalendarDay === key ? ' is-selected' : '')} style={{ minHeight: calendarMode === 'week' ? 150 : 112, cursor: 'pointer' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, marginBottom: 7, width: '100%', padding: '3px 5px', borderRadius: 7, background: selectedCalendarDay === key ? 'rgba(249,115,22,.18)' : 'transparent', color: 'inherit', textAlign: 'left' }}>
                       <strong style={{ fontSize: 12, color: today ? 'var(--sm-orange-400)' : 'inherit' }}>{day.getDate()}</strong>
                       {dayPosts.length > 0 && <span style={{ fontSize: 10, color: 'var(--sm-text-dim)' }}>{dayPosts.length} post(s)</span>}
                     </button>
                     <div style={{ display: 'grid', gap: 5 }}>
-                      {dayPosts.slice(0, limit).map(post => post.source === 'meta' ? (
+                      {dayPosts.slice(0, selectedCalendarDay === key ? dayPosts.length : limit).map(post => post.source === 'meta' ? (
                         <a key={post.id} href={post.permalink || '#'} target="_blank" rel="noreferrer" title={post.caption} className="sm-calendar-post sm-calendar-post--published sm-calendar-post--meta">
                           <strong>{platformMeta[post.platform]?.label || post.platform} · Meta</strong>
                           <span>{post.account_name || post.caption || 'Publication publiée'}</span>
@@ -1408,7 +1408,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                           <span>{post.caption}</span>
                         </button>
                       ))}
-                      {dayPosts.length > limit && <small style={{ color: 'var(--sm-text-dim)' }}>+{dayPosts.length - limit} autre(s)</small>}
+                      {selectedCalendarDay !== key && dayPosts.length > limit && <small style={{ color: 'var(--sm-text-dim)' }}>+{dayPosts.length - limit} autre(s) · cliquer pour tout voir</small>}
                     </div>
                   </div>
                 )
