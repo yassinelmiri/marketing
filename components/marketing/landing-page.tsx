@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LandingCursorGlow } from './landing-cursor-glow'
 import {
   ArrowRight,
@@ -15,6 +15,7 @@ import {
   Sparkles,
   TrendingUp,
   UsersRound,
+  X,
   Zap,
 } from 'lucide-react'
 
@@ -102,16 +103,16 @@ function Brand() {
 }
 
 const features = [
-  { title: 'Tableau de bord', description: 'Consultez les indicateurs de campagnes, les opérations actives et les activités à suivre.', tone: 'feature-blue', icon: BarChart3 },
-  { title: 'Prospection', description: 'Recherchez des prospects avec des critères, filtrez les résultats et créez des listes ciblées.', tone: 'feature-teal', icon: TrendingUp },
-  { title: 'Listes & contacts', description: 'Importez vos fichiers, organisez vos listes et gérez les fiches contacts.', tone: 'feature-green', icon: UsersRound },
-  { title: 'Campagnes multicanales', description: 'Retrouvez le suivi des campagnes E-mail, WhatsApp et SMS : progression, envois et erreurs.', tone: 'feature-amber', icon: Zap },
-  { title: 'E-mail', description: 'Gérez vos expéditeurs, préparez vos campagnes et consultez leur historique.', tone: 'feature-blue', icon: Mail },
-  { title: 'WhatsApp', description: 'Préparez vos contacts et messages, puis gérez les envois via WhatsApp Web.', tone: 'feature-green', icon: MessageCircle },
-  { title: 'SMS', description: 'Connectez vos appareils Android et gérez les envois SMS via carte SIM.', tone: 'feature-amber', icon: Smartphone },
-  { title: 'Social Media & Ads', description: 'Connectez vos comptes sociaux et consultez les publications et performances disponibles.', tone: 'feature-lilac', icon: TrendingUp },
-  { title: 'Gestion des tâches', description: 'Créez des tâches, attribuez-les aux membres et suivez leur avancement.', tone: 'feature-slate', icon: CheckCircle2 },
-  { title: 'Administration & accès', description: 'Gérez les utilisateurs, les rôles et les autorisations selon les modules.', tone: 'feature-slate', icon: ShieldCheck },
+  { title: 'Tableau de bord', description: 'Consultez les indicateurs de campagnes, les opérations actives et les activités à suivre.', details: "Une vue centrale pour garder un œil sur votre activité marketing et retrouver rapidement les informations essentielles.", points: ["Vue synthétique de votre activité","Indicateurs et statistiques disponibles","Accès rapide aux opérations à suivre"], tone: 'feature-blue', icon: BarChart3 },
+  { title: 'Prospection', description: 'Recherchez des prospects avec des critères, filtrez les résultats et créez des listes ciblées.', details: "Identifiez de nouveaux contacts, affinez vos recherches et préparez des listes adaptées à vos actions commerciales.", points: ["Recherche de prospects selon des critères","Filtrage et sélection des résultats","Organisation des prospects en listes"], tone: 'feature-teal', icon: TrendingUp },
+  { title: 'Listes & contacts', description: 'Importez vos fichiers, organisez vos listes et gérez les fiches contacts.', details: "Centralisez vos fichiers et gardez vos contacts organisés dans des listes faciles à gérer.", points: ["Import de fichiers et correspondance des colonnes","Création et organisation des listes","Consultation et gestion des fiches contacts"], tone: 'feature-green', icon: UsersRound },
+  { title: 'Campagnes multicanales', description: 'Retrouvez le suivi des campagnes E-mail, WhatsApp et SMS : progression, envois et erreurs.', details: "Suivez vos opérations de communication depuis un espace commun, quel que soit le canal utilisé.", points: ["Suivi des campagnes E-mail, WhatsApp et SMS","Progression et volume des envois","Consultation des erreurs et des statuts"], tone: 'feature-amber', icon: Zap },
+  { title: 'E-mail', description: 'Gérez vos expéditeurs, préparez vos campagnes et consultez leur historique.', details: "Préparez vos communications e-mail et retrouvez les informations de suivi de vos campagnes.", points: ["Gestion des expéditeurs","Préparation des campagnes e-mail","Historique et suivi des envois"], tone: 'feature-blue', icon: Mail },
+  { title: 'WhatsApp', description: 'Préparez vos contacts et messages, puis gérez les envois via WhatsApp Web.', details: "Organisez vos destinataires et vos messages, puis pilotez les envois à travers la session WhatsApp Web connectée.", points: ["Préparation des contacts et messages","Gestion des envois via WhatsApp Web","Suivi des opérations depuis la plateforme"], tone: 'feature-green', icon: MessageCircle },
+  { title: 'SMS', description: 'Connectez vos appareils Android et gérez les envois SMS via carte SIM.', details: "Utilisez un appareil Android connecté pour gérer vos campagnes SMS avec une carte SIM.", points: ["Connexion d’appareils Android","Envoi des SMS via carte SIM","Suivi des campagnes et de leur progression"], tone: 'feature-amber', icon: Smartphone },
+  { title: 'Social Media & Ads', description: 'Connectez vos comptes sociaux et consultez les publications et performances disponibles.', details: "Regroupez les comptes et pages pris en charge pour consulter les publications et les données accessibles selon les autorisations Meta.", points: ["Connexion des comptes et pages pris en charge","Consultation des publications","Lecture des statistiques et performances disponibles"], tone: 'feature-lilac', icon: TrendingUp },
+  { title: 'Gestion des tâches', description: 'Créez des tâches, attribuez-les aux membres et suivez leur avancement.', details: "Structurez le travail de votre équipe et visualisez l’avancement des tâches au quotidien.", points: ["Création et organisation des tâches","Attribution aux membres de l’équipe","Suivi de l’avancement"], tone: 'feature-slate', icon: CheckCircle2 },
+  { title: 'Administration & accès', description: 'Gérez les utilisateurs, les rôles et les autorisations selon les modules.', details: "L’administration permet de gérer les membres de votre espace et de définir les accès en fonction des rôles.", points: ["Gestion des utilisateurs","Attribution des rôles","Contrôle des autorisations par module"], tone: 'feature-slate', icon: ShieldCheck },
 ]
 
 /* ============================================================
@@ -119,6 +120,16 @@ const features = [
    ============================================================ */
 export function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0)
+  const [selectedFeature, setSelectedFeature] = useState<(typeof features)[number] | null>(null)
+
+  useEffect(() => {
+    if (!selectedFeature) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedFeature(null)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [selectedFeature])
 
   return (
     <div className="landing-shell">
@@ -190,17 +201,52 @@ export function LandingPage() {
           </div>
 
           <div className="landing-feature-grid">
-            {features.map(({ title, description, tone, icon: Icon }) => (
+            {features.map(({ title, description, tone }) => (
               <article className="landing-feature-card" key={title}>
                 <Feature3DIcon tone={tone} />
                 <h3>{title}</h3>
                 <p>{description}</p>
-                <span className="landing-feature-link">
+                <button type="button" className="landing-feature-link landing-feature-more" onClick={() => setSelectedFeature(features.find((feature) => feature.title === title) ?? null)} aria-haspopup="dialog">
                   En savoir plus <ArrowRight aria-hidden="true" />
-                </span>
+                </button>
               </article>
             ))}
           </div>
+          {selectedFeature && (
+            <div className="landing-module-modal-backdrop" onClick={() => setSelectedFeature(null)}>
+              <section
+                className="landing-module-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="landing-module-modal-title"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <button type="button" className="landing-module-modal-close" onClick={() => setSelectedFeature(null)} aria-label="Fermer la présentation">
+                  <X aria-hidden="true" />
+                </button>
+                <div className="landing-module-modal-kicker"><span /> PRÉSENTATION DU MODULE</div>
+                <div className="landing-module-modal-heading">
+                  <Feature3DIcon tone={selectedFeature.tone} />
+                  <div>
+                    <span className="landing-module-modal-label">G-MARKETING · MODULE</span>
+                    <h3 id="landing-module-modal-title">{selectedFeature.title}</h3>
+                  </div>
+                </div>
+                <p className="landing-module-modal-description">{selectedFeature.details}</p>
+                <div className="landing-module-modal-divider" />
+                <h4>Ce que vous pouvez faire</h4>
+                <ul className="landing-module-modal-points">
+                  {selectedFeature.points.map((point) => (
+                    <li key={point}><CheckCircle2 aria-hidden="true" /> <span>{point}</span></li>
+                  ))}
+                </ul>
+                <div className="landing-module-modal-footer">
+                  <span>Les fonctionnalités accessibles dépendent de votre compte.</span>
+                  <Link className="landing-primary-link" href="/login">Accéder au module <ArrowRight aria-hidden="true" /></Link>
+                </div>
+              </section>
+            </div>
+          )}
         </section>
 
         {/* WORKSPACE OVERVIEW */}
