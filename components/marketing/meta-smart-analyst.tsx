@@ -176,7 +176,7 @@ export function MetaSmartAnalyst({ pages, range }: { pages: PageRow[]; range: st
         <h4 style={{ margin: "0 0 10px", fontSize: 14 }}>Diagnostic et recommandations par Page</h4>
         <div style={{ display: "grid", gap: 10 }}>
           {analysis.pageNotes.map(({ page, available, strengths, actions }) => <article key={page.connectionId} className="sm-panel sm-panel--tight">
-            <div className="sm-section-head"><div><strong>{page.pageName}</strong><p>{available}/4 indicateurs exploitables · {page.engagementRate !== null ? `Taux d’interaction : ${page.engagementRate.toFixed(2)} %` : "Taux d’interaction non calculable"}</p></div><span className="sm-status-pill">Score indicatif : {page.scoreSignals ? `${page.score}/100` : "N/D"}</span></div>
+            <div className="sm-section-head"><div><strong>{page.pageName}</strong><p>{available}/4 indicateurs exploitables · {page.engagementRate !== null ? `Taux d’interaction : ${page.engagementRate.toFixed(2)} %` : "Taux d’interaction non calculable"}</p></div><span className="sm-status-pill">Score indicatif : {page.scoredSignals ? `${page.score}/100` : "N/D"}</span></div>
             <div className="sm-grid">
               <div><strong style={{ color: "#22c55e", fontSize: 12 }}>Points forts</strong><ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "var(--sm-text-muted)", fontSize: 11.5, lineHeight: 1.6 }}>{strengths.map((note, index) => <li key={index}>{note}</li>)}</ul></div>
               <div><strong style={{ color: "var(--sm-orange-400)", fontSize: 12 }}>Actions recommandées</strong><ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "var(--sm-text-muted)", fontSize: 11.5, lineHeight: 1.6 }}>{actions.map((note, index) => <li key={index}>{note}</li>)}</ul></div>
