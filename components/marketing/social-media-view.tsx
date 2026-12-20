@@ -1142,47 +1142,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             </div>
           ) : null}
 
-          {insights?.comparison && insights.connectedAccounts > 0 && insights.comparison.successfulAccounts === 0 && (
-            <section className="sm-panel sm-panel--tight" style={{ marginTop: 16 }}>
-              <div className="sm-section-head">
-                <div>
-                  <h3>Évolution par rapport à la période précédente</h3>
-                  <p>Comparaison non disponible · {insights.comparison.previousRange.since} au {insights.comparison.previousRange.until}</p>
-                </div>
-                <span className="sm-chart-total">N/D</span>
-              </div>
-              <p className="sm-muted" style={{ margin: 0 }}>Meta n’a retourné aucune statistique exploitable pour la période précédente. Les variations ne sont pas calculées afin d’éviter d’afficher des zéros trompeurs.</p>
-            </section>
-          )}
-
-          {insights?.comparison && insights.comparison.successfulAccounts > 0 && (
-            <section className="sm-panel sm-panel--tight" style={{ marginTop: 16 }}>
-              <div className="sm-section-head">
-                <div>
-                  <h3>Évolution par rapport à la période précédente</h3>
-                  <p>Comparaison de durées équivalentes · {insights.comparison.previousRange.since} au {insights.comparison.previousRange.until}</p>
-                </div>
-                <span className="sm-chart-total">{insights.comparison.successfulAccounts} compte(s) comparé(s)</span>
-              </div>
-              <div className="sm-kpi-grid">
-                {([{ label: 'Impressions', key: 'impressions' }, { label: 'Couverture', key: 'reach' }, { label: 'Clics', key: 'clicks' }, { label: 'Dépenses', key: 'spend' }] as const).map(metric => {
-                  const current = insights.totals[metric.key]
-                  const previous = insights.comparison!.totals[metric.key]
-                  const delta = previous === 0 ? null : ((current - previous) / previous) * 100
-                  return (
-                    <div key={metric.key} className="sm-kpi" style={{ ['--kpi-color' as string]: metric.key === 'spend' ? '#ef4444' : '#f97316' }}>
-                      <div className="sm-kpi__head"><span>{metric.label}</span><TrendingUp size={15} style={{ opacity: .7 }} /></div>
-                      <strong className="sm-kpi__value">{fmt(current)}</strong>
-                      <small className={'sm-kpi__delta ' + (delta === null ? 'sm-kpi__delta--flat' : delta >= 0 ? 'sm-kpi__delta--up' : 'sm-kpi__delta--down')}>
-                        {delta === null ? 'Base précédente nulle' : (delta > 0 ? '+' : '') + fmt(delta) + '% vs période précédente'}
-                      </small>
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
-          )}
-
           {insights && Number(insights.successfulAccounts ?? 0) > 0 ? (
             <div className="sm-kpi-grid" style={{ marginTop: 16 }}>
               {[
@@ -1209,14 +1168,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                 Meta n’a pas répondu correctement pour {insights.failedAccounts} compte(s). Consultez le détail de l’erreur affiché plus haut, puis vérifiez les autorisations ads_read et l’accès au compte publicitaire.
               </p>
             </div>
-          ) : insights && insights.connectedAccounts > 0 ? (
-            <div className="sm-empty" style={{ marginTop: 14, padding: 16 }}>
-              <h3 style={{ fontSize: 14 }}>Aucune diffusion publicitaire détectée</h3>
-              <p style={{ margin: '6px 0 0' }}>
-                Meta n’a retourné aucune ligne d’insights pour {insights.noDataAccountNames?.join(', ') || 'le compte publicitaire'} sur la période sélectionnée.
-                Vérifiez que les campagnes ont bien diffusé pendant cette période, puis essayez 90 jours. Une réponse vide ne signifie pas à elle seule que les autorisations sont invalides.
-              </p>
-            </div>
           ) : adAccounts.length === 0 ? (
             <div className="sm-empty" style={{ marginTop: 14, padding: 16 }}>
               <h3 style={{ fontSize: 14 }}>Aucun compte publicitaire Meta connecté</h3>
@@ -1224,61 +1175,83 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             </div>
           ) : null}
 
-          {insights && insights.connectedAccounts > 0 && (
-            <section className="sm-panel sm-panel--tight" style={{ marginTop: 16 }} aria-label="Évolution quotidienne des performances">
+          {(insights || unifiedAnalytics) && (
+            <section className="sm-panel sm-panel--tight" style={{ marginTop: 18 }} aria-label="Analyse et recommandations basées sur les statistiques Meta">
               <div className="sm-section-head">
                 <div>
-                  <h4>Évolution des performances</h4>
-                  <p>Impressions quotidiennes · source Meta Marketing API</p>
+                  <h3>Analyse & recommandations intelligentes</h3>
+                  <p>Conseils calculés à partir des statistiques réellement retournées par Meta pour la période sélectionnée. Aucune donnée manquante n’est estimée.</p>
                 </div>
-                <span className="sm-chart-total">{dailyPerformance.length} jours</span>
+                <span className="sm-chart-total">{period === 'last_7d' ? '7 jours' : period === 'last_90d' ? '90 jours' : '30 jours'}</span>
               </div>
-              {dailyPerformance.length > 0 ? (
-                <>
-                  <svg viewBox="0 0 700 200" role="img" aria-label="Courbe des impressions quotidiennes" style={{ display: 'block', width: '100%', height: 'auto', minHeight: 150 }}>
-                    <defs>
-                      <linearGradient id="smImpressionsFill" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stopColor="#f97316" stopOpacity=".28" />
-                        <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    {[20, 60, 100, 140, 180].map(y => (
-                      <line key={y} x1="0" x2="700" y1={y} y2={y} stroke="currentColor" opacity=".09" strokeDasharray="4 5" />
-                    ))}
-                    <polygon points={`0,180 ${dailyLinePoints} 700,180`} fill="url(#smImpressionsFill)" />
-                    <polyline points={dailyLinePoints} fill="none" stroke="#f97316" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                    {dailyPerformance.map((p, i) => (
-                      <circle key={p.date} cx={dailyPerformance.length > 1 ? i / (dailyPerformance.length - 1) * 700 : 350} cy={180 - (p.impressions / maxDailyImpressions) * 160} r="3.5" fill="#fdba74">
-                        <title>{p.date}: {fmt(p.impressions)} impressions</title>
-                      </circle>
-                    ))}
-                  </svg>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--sm-text-dim)' }}>
-                    <span>{dailyPerformance[0]?.date}</span>
-                    <span>{dailyPerformance[dailyPerformance.length - 1]?.date}</span>
-                  </div>
-                  <div className="sm-chart-legend">
-                    <span><i style={{ background: '#f97316' }} />Impressions</span>
-                    <span style={{ color: 'var(--sm-text-muted)' }}>Total : <strong style={{ color: 'inherit' }}>{fmt(insights.totals.impressions)}</strong></span>
-                    <span style={{ color: 'var(--sm-text-muted)' }}>Clics : <strong style={{ color: 'inherit' }}>{fmt(insights.totals.clicks)}</strong></span>
-                  </div>
-                  <div style={{ marginTop: 18, paddingTop: 15, borderTop: '1px solid var(--sm-border)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
-                      <strong style={{ fontSize: 13 }}>Dépenses par jour</strong>
-                      <span style={{ fontSize: 12, color: 'var(--sm-text-muted)' }}>{insights.currency || 'Devise Meta'}</span>
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${dailyPerformance.length},minmax(2px,1fr))`, alignItems: 'end', gap: 3, height: 76 }}>
-                      {dailyPerformance.map(p => (
-                        <div key={p.date} title={`${p.date} · ${fmt(p.spend)} ${insights.currency || ''}`} style={{ height: `${Math.max(4, (p.spend / maxDailySpend) * 100)}%`, borderRadius: '4px 4px 1px 1px', background: 'linear-gradient(180deg,#f97316,#ea580c)', opacity: .88, minWidth: 2 }} />
-                      ))}
-                    </div>
-                  </div>
-                </>
-              ) : <p className="sm-chart-empty" style={{ marginTop: 16 }}>
-                {insights.totals.impressions > 0 || insights.totals.clicks > 0 || insights.totals.spend > 0
-                  ? 'Les totaux sont disponibles, mais Meta n’a pas fourni le détail journalier pour cette période. Les données ne sont pas remplacées par des valeurs estimées.'
-                  : 'Aucune activité publicitaire enregistrée sur cette période. Essayez une autre période ou vérifiez la diffusion des campagnes.'}
-              </p>}
+              <div className="sm-kpi-grid" style={{ marginTop: 14 }}>
+                {[
+                  {
+                    key: 'impressions',
+                    label: 'Vues / impressions publicitaires',
+                    value: insights && (insights.successfulAccounts ?? 0) > 0 ? fmt(insights.totals.impressions) : 'N/D',
+                    detail: insights && (insights.successfulAccounts ?? 0) > 0
+                      ? (insights.totals.impressions > 0
+                        ? 'Meta a enregistré ' + fmt(insights.totals.impressions) + ' impressions. Suivez leur évolution quotidienne et testez plusieurs créations pour développer la diffusion.'
+                        : 'Meta a retourné zéro impression exploitable sur cette période. Vérifiez la période, le statut de diffusion et le compte publicitaire.')
+                      : 'Statistique non disponible : aucune réponse Insights exploitable.',
+                    icon: Eye,
+                    color: '#f97316',
+                  },
+                  {
+                    key: 'reach',
+                    label: 'Personnes touchées',
+                    value: insights && (insights.successfulAccounts ?? 0) > 0 ? fmt(insights.totals.reach) : 'N/D',
+                    detail: insights && (insights.successfulAccounts ?? 0) > 0
+                      ? (insights.totals.reach > 0
+                        ? 'La portée mesurée est de ' + fmt(insights.totals.reach) + ' personnes. Pour toucher de nouveaux profils, comparez la portée aux impressions et élargissez progressivement l’audience si elle est trop restreinte.'
+                        : 'Meta n’a enregistré aucune personne touchée exploitable. Vérifiez la diffusion et le ciblage avant de modifier le budget.')
+                      : 'Statistique non disponible : aucune réponse Insights exploitable.',
+                    icon: Users,
+                    color: '#a78bfa',
+                  },
+                  {
+                    key: 'engagements',
+                    label: 'Interactions des publications',
+                    value: unifiedAnalytics?.totals.organic.engagements !== null && unifiedAnalytics?.totals.organic.engagements !== undefined
+                      ? fmt(unifiedAnalytics.totals.organic.engagements)
+                      : 'N/D',
+                    detail: unifiedAnalytics?.totals.organic.engagements !== null && unifiedAnalytics?.totals.organic.engagements !== undefined
+                      ? (unifiedAnalytics.totals.organic.engagements > 0
+                        ? 'Meta a mesuré ' + fmt(unifiedAnalytics.totals.organic.engagements) + ' interactions organiques. Repérez les publications qui génèrent le plus de réactions et réutilisez leurs sujets et formats.'
+                        : 'Aucune interaction organique n’a été enregistrée dans les données reçues. Testez des contenus plus conversationnels et des appels à l’action, puis mesurez les résultats.')
+                      : 'Meta n’a pas fourni cette métrique pour les comptes ou la période sélectionnés. Aucune valeur n’est déduite.',
+                    icon: Activity,
+                    color: '#22c55e',
+                  },
+                  {
+                    key: 'clicks',
+                    label: 'Clics publicitaires',
+                    value: insights && (insights.successfulAccounts ?? 0) > 0 ? fmt(insights.totals.clicks) : 'N/D',
+                    detail: insights && (insights.successfulAccounts ?? 0) > 0
+                      ? (insights.totals.clicks > 0
+                        ? fmt(insights.totals.clicks) + ' clic(s) mesuré(s), avec un CTR de ' + fmt(insights.totals.ctr) + ' %. Vérifiez que la page de destination correspond à la promesse de l’annonce et testez un CTA plus explicite.'
+                        : 'Des statistiques Insights sont disponibles, mais aucun clic publicitaire n’a été retourné. Clarifiez le bénéfice dans le texte, rendez le CTA visible et vérifiez le lien de destination.')
+                      : 'Statistique non disponible : aucune réponse Insights exploitable.',
+                    icon: MousePointerClick,
+                    color: '#3b82f6',
+                  },
+                ].map(item => {
+                  const Icon = item.icon
+                  return (
+                    <article key={item.key} className="sm-kpi" style={{ ['--kpi-color' as string]: item.color, minHeight: 158 }}>
+                      <div className="sm-kpi__head"><span>{item.label}</span><Icon size={15} style={{ opacity: .7 }} /></div>
+                      <strong className="sm-kpi__value">{item.value}</strong>
+                      <p style={{ margin: '9px 0 0', fontSize: 11.5, lineHeight: 1.6, color: 'var(--sm-text-muted)' }}>{item.detail}</p>
+                    </article>
+                  )
+                })}
+              </div>
+              {insights && (insights.successfulAccounts ?? 0) > 0 && insights.totals.impressions > 0 && insights.totals.reach > 0 && (
+                <p style={{ margin: '12px 0 0', fontSize: 11.5, color: 'var(--sm-text-muted)' }}>
+                  Fréquence moyenne calculée à partir des données Meta : {fmt(insights.totals.impressions / insights.totals.reach)} impression(s) par personne touchée. Si cette répétition s’accompagne d’une baisse des clics, renouvelez les créations ou élargissez l’audience.
+                </p>
+              )}
             </section>
           )}
 
