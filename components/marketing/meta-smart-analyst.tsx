@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BrainCircuit, Eye, MousePointerClick, Sparkles, Users } from "lucide-react"
+import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BrainCircuit, Eye, Gauge, Lightbulb, MousePointerClick, Sparkles, Users } from "lucide-react"
 
 type MetricKey = "impressions" | "reach" | "engagements" | "clicks"
 type PageRow = {
@@ -75,7 +75,27 @@ export function MetaSmartAnalyst({ pages, range }: { pages: PageRow[]; range: st
       if (!strengths.length && available.length) strengths.push("données mesurées disponibles pour suivre la page")
       if (!actions.length && available.length) actions.push("poursuivre le suivi et comparer les prochaines périodes avant de modifier la stratégie")
       if (!available.length) actions.push("aucun indicateur exploitable pour cette page : vérifier les autorisations et la synchronisation Meta")
-      return { page, available: available.length, strengths, actions }
+      // Score heuristique explicable : il résume les signaux disponibles, ce n'est pas un score fourni par Meta.
+      let score = 50
+      let scoredSignals = 0
+      if (page.engagementRate !== null) {
+        score += page.engagementRate >= 5 ? 10 : page.engagementRate < 1 ? -10 : 0
+        scoredSignals++
+      }
+      if (page.clicks !== null && page.impressions !== null && page.impressions > 0) {
+        const clickRate = page.clicks / page.impressions * 100
+        score += clickRate >= 2 ? 10 : clickRate < 0.5 ? -10 : 0
+        scoredSignals++
+      }
+      for (const metric of METRICS) {
+        const trend = trendFor(page, metric.key)
+        if (trend) {
+          score += trend.change >= 20 ? 5 : trend.change <= -20 ? -5 : 0
+          scoredSignals++
+        }
+      }
+      score = scoredSignals ? Math.max(0, Math.min(100, Math.round(score))) : 0
+      return { page, available: available.length, strengths, actions, score, scoredSignals }
     })
     return { leaders, alerts, pageNotes }
   }, [pages])
@@ -98,6 +118,31 @@ export function MetaSmartAnalyst({ pages, range }: { pages: PageRow[]; range: st
       </div>
 
       <div className="sm-kpi-grid" style={{ marginTop: 14 }}>
+        <article className="sm-kpi" style={{ minHeight: 112 }}>
+          <div className="sm-kpi__head"><span>Score indicatif moyen</span><Gauge size={15} /></div>
+          <strong className="sm-kpi__value">{analysis.pageNotes.some(item => item.scoredSignals > 0) ? Math.round(analysis.pageNotes.filter(item => item.scoredSignals > 0).reduce((sum, item) => sum + item.score, 0) / analysis.pageNotes.filter(item => item.scoredSignals > 0).length) + "/100" : "N/D"}</strong>
+          <p style={{ margin: "7px 0 0", color: "var(--sm-text-muted)", fontSize: 11.5 }}>Indice heuristique calculé à partir des signaux disponibles, pas un score officiel Meta.</p>
+        </article>
+        <article className="sm-kpi" style={{ minHeight: 112 }}>
+          <div className="sm-kpi__head"><span>Complétude des données</span><Activity size={15} /></div>
+          <strong className="sm-kpi__value">{Math.round(analysis.pageNotes.reduce((sum, item) => sum + item.available, 0) / Math.max(1, analysis.pageNotes.length * 4) * 100)}%</strong>
+          <p style={{ margin: "7px 0 0", color: "var(--sm-text-muted)", fontSize: 11.5 }}>Part des 4 indicateurs principaux effectivement retournés par Meta.</p>
+        </article>
+        <article className="sm-kpi" style={{ minHeight: 112 }}>
+          <div className="sm-kpi__head"><span>Alertes détectées</span><AlertTriangle size={15} /></div>
+          <strong className="sm-kpi__value">{analysis.alerts.length}</strong>
+          <p style={{ margin: "7px 0 0", color: "var(--sm-text-muted)", fontSize: 11.5 }}>Variations d'au moins 20 % entre les deux moitiés de la série quotidienne.</p>
+        </article>
+      </div>
+
+      <div className="sm-panel sm-panel--tight" style={{ marginTop: 14 }}>
+        <div className="sm-section-head"><div><h4><Lightbulb size={15} style={{ display: "inline", marginRight: 6 }} />Actions prioritaires</h4><p>Les premières actions sont classées selon les signaux négatifs détectés.</p></div></div>
+        {analysis.pageNotes.some(item => item.actions.some(action => !action.startsWith("poursuivre le suivi") && !action.startsWith("aucun indicateur"))) ? (
+          <ol style={{ margin: 0, paddingLeft: 19, display: "grid", gap: 8, color: "var(--sm-text-muted)", fontSize: 12, lineHeight: 1.55 }}>
+            {analysis.pageNotes.flatMap(item => item.actions.filter(action => !action.startsWith("poursuivre le suivi") && !action.startsWith("aucun indicateur")).map(action => ({ pageName: item.page.pageName, action, score: item.score }))).sort((a, b) => a.score - b.score).slice(0, 3).map((item, index) => <li key={item.pageName + item.action}><strong style={{ color: "var(--sm-text)" }}>{item.pageName} :</strong> {item.action}</li>)}
+          </ol>
+        ) : <p className="sm-muted">Aucune action corrective prioritaire ne ressort des indicateurs disponibles. Continuez le suivi pour confirmer les tendances.</p>}
+      </div>
         {analysis.leaders.map(item => {
           const Icon = item.icon
           return <article className="sm-kpi" key={item.key} style={{ minHeight: 120 }}>
@@ -131,7 +176,7 @@ export function MetaSmartAnalyst({ pages, range }: { pages: PageRow[]; range: st
         <h4 style={{ margin: "0 0 10px", fontSize: 14 }}>Diagnostic et recommandations par Page</h4>
         <div style={{ display: "grid", gap: 10 }}>
           {analysis.pageNotes.map(({ page, available, strengths, actions }) => <article key={page.connectionId} className="sm-panel sm-panel--tight">
-            <div className="sm-section-head"><div><strong>{page.pageName}</strong><p>{available}/4 indicateurs exploitables · {page.engagementRate !== null ? `Taux d’interaction : ${page.engagementRate.toFixed(2)} %` : "Taux d’interaction non calculable"}</p></div></div>
+            <div className="sm-section-head"><div><strong>{page.pageName}</strong><p>{available}/4 indicateurs exploitables · {page.engagementRate !== null ? `Taux d’interaction : ${page.engagementRate.toFixed(2)} %` : "Taux d’interaction non calculable"}</p></div><span className="sm-status-pill">Score indicatif : {page.scoreSignals ? `${page.score}/100` : "N/D"}</span></div>
             <div className="sm-grid">
               <div><strong style={{ color: "#22c55e", fontSize: 12 }}>Points forts</strong><ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "var(--sm-text-muted)", fontSize: 11.5, lineHeight: 1.6 }}>{strengths.map((note, index) => <li key={index}>{note}</li>)}</ul></div>
               <div><strong style={{ color: "var(--sm-orange-400)", fontSize: 12 }}>Actions recommandées</strong><ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "var(--sm-text-muted)", fontSize: 11.5, lineHeight: 1.6 }}>{actions.map((note, index) => <li key={index}>{note}</li>)}</ul></div>
@@ -139,7 +184,7 @@ export function MetaSmartAnalyst({ pages, range }: { pages: PageRow[]; range: st
           </article>)}
         </div>
       </div>
-      <p className="sm-muted" style={{ margin: "12px 0 0", fontSize: 10.5 }}>Méthode : les classements utilisent uniquement les valeurs non nulles renvoyées par Meta. Les tendances comparent les sommes des deux moitiés de la série quotidienne ; aucune donnée manquante n’est remplacée par une estimation.</p>
+      <p className="sm-muted" style={{ margin: "12px 0 0", fontSize: 10.5 }}>Méthode : les classements utilisent uniquement les valeurs non nulles renvoyées par Meta. Le score est un indice heuristique explicable (taux d’interaction, clics/vues et tendances), pas une note officielle Meta. Les tendances comparent les sommes des deux moitiés de la série quotidienne ; aucune donnée manquante n’est remplacée par une estimation.</p>
     </section>
   )
 }
