@@ -615,11 +615,11 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   }
 
   async function publishSocialPostNow() {
-    if (!selectedProject || !postConnectionId || !postCaption.trim()) return
+    if (!postConnectionId || !postCaption.trim()) return
     if (!window.confirm('Publier cette publication maintenant sur ' + (platformMeta[postPlatform]?.label || postPlatform) + ' ?')) return
     setPostSaving(true); setError(''); setNotice('')
     try {
-      const uploadedUrls = await uploadSocialMediaFiles(selectedProject, postMediaFiles)
+      const uploadedUrls = await uploadSocialMediaFiles(selectedProject ?? 0, postMediaFiles)
       const mediaUrls = [...postMediaUrls.split(/\n|,/).map(v => v.trim()).filter(Boolean), ...uploadedUrls]
       const caption = buildPostCaption()
       const response = await fetch('/api/social/posts', {
