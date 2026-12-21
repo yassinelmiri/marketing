@@ -22,21 +22,42 @@ type ConnectionState = {
 
 const formatNumber = (v: number) => new Intl.NumberFormat('fr-FR').format(v)
 
-function normalizeSmsPhone(value: string) {
+const SMS_COUNTRIES = [
+  { code: 'MA', name: 'Maroc', dialCode: '+212', flag: '🇲🇦' },
+  { code: 'FR', name: 'France', dialCode: '+33', flag: '🇫🇷' },
+  { code: 'BE', name: 'Belgique', dialCode: '+32', flag: '🇧🇪' },
+  { code: 'ES', name: 'Espagne', dialCode: '+34', flag: '🇪🇸' },
+  { code: 'GB', name: 'Royaume-Uni', dialCode: '+44', flag: '🇬🇧' },
+  { code: 'DE', name: 'Allemagne', dialCode: '+49', flag: '🇩🇪' },
+  { code: 'IT', name: 'Italie', dialCode: '+39', flag: '🇮🇹' },
+  { code: 'NL', name: 'Pays-Bas', dialCode: '+31', flag: '🇳🇱' },
+  { code: 'CH', name: 'Suisse', dialCode: '+41', flag: '🇨🇭' },
+  { code: 'CA', name: 'Canada', dialCode: '+1', flag: '🇨🇦' },
+  { code: 'US', name: 'États-Unis', dialCode: '+1', flag: '🇺🇸' },
+  { code: 'DZ', name: 'Algérie', dialCode: '+213', flag: '🇩🇿' },
+  { code: 'TN', name: 'Tunisie', dialCode: '+216', flag: '🇹🇳' },
+  { code: 'SN', name: 'Sénégal', dialCode: '+221', flag: '🇸🇳' },
+  { code: 'CI', name: "Côte d’Ivoire", dialCode: '+225', flag: '🇨🇮' },
+  { code: 'TR', name: 'Turquie', dialCode: '+90', flag: '🇹🇷' },
+  { code: 'AE', name: 'Émirats arabes unis', dialCode: '+971', flag: '🇦🇪' },
+] as const
+
+function normalizeSmsPhone(value: string, countryCode: string) {
   const raw = value.trim()
   if (!raw) return { normalized: '', error: 'Saisissez un numéro de téléphone.' }
-  // Autoriser uniquement les séparateurs téléphoniques habituels, pas les lettres.
-  if (!/^[+\d\s().-]+$/.test(raw)) {
+  if (!/^[+\\d\\s().-]+$/.test(raw)) {
     return { normalized: '', error: 'Le numéro contient des lettres ou des caractères non autorisés.' }
   }
-  let digits = raw.replace(/[\s().-]/g, '')
+  let digits = raw.replace(/[\\s().-]/g, '')
   if (digits.startsWith('00')) digits = '+' + digits.slice(2)
-  if (digits.startsWith('0') && !digits.startsWith('00')) digits = '+212' + digits.slice(1)
-  else if (/^212\d+$/.test(digits)) digits = '+' + digits
-  if (!digits.startsWith('+')) digits = '+' + digits
+  if (!digits.startsWith('+')) {
+    digits = digits.replace(/^0+/, '')
+    const dialDigits = countryCode.slice(1)
+    digits = '+' + (digits.startsWith(dialDigits) ? digits : dialDigits + digits)
+  }
   const internationalDigits = digits.slice(1)
-  if (!/^\d{8,15}$/.test(internationalDigits)) {
-    return { normalized: digits, error: 'Format invalide. Utilisez un numéro international, par exemple +2126XXXXXXXX.' }
+  if (!/^\\d{8,15}$/.test(internationalDigits)) {
+    return { normalized: digits, error: 'Format invalide. Vérifiez le pays et le numéro saisi.' }
   }
   return { normalized: digits, error: '' }
 }
@@ -46,7 +67,8 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
   const [connection, setConnection] = useState<ConnectionState | null>(null)
   const [checking, setChecking] = useState(false)
   const [individualPhone, setIndividualPhone] = useState('')
-  const phoneCheck = normalizeSmsPhone(individualPhone)
+  const [countryCode, setCountryCode] = useState('+212')
+  const phoneCheck = normalizeSmsPhone(individualPhone, countryCode)
   const [individualMessage, setIndividualMessage] = useState('')
   const [listId, setListId] = useState('')
   const [listMessage, setListMessage] = useState('')
@@ -208,14 +230,24 @@ export function SmsSenderView({ listes, contactListCounts }: SmsSenderViewProps)
           </div>
           <div className="form-grid">
             <label>
+              <span>Pays / indicatif téléphonique</span>
+              <select value={countryCode} onChange={e => setCountryCode(e.target.value)}>
+                {SMS_COUNTRIES.map(country => (
+                  <option key={country.code} value={country.dialCode}>
+                    {country.flag} {country.name} ({country.dialCode})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
               <span>Numéro du destinataire</span>
-              <input value={individualPhone} onChange={e => setIndividualPhone(e.target.value)} onBlur={() => { if (phoneCheck.normalized && !phoneCheck.error) setIndividualPhone(phoneCheck.normalized) }} placeholder="+2126XXXXXXXX" autoComplete="tel" inputMode="tel" aria-invalid={Boolean(individualPhone && phoneCheck.error)} />
+              <input value={individualPhone} onChange={e => setIndividualPhone(e.target.value)} placeholder="Numéro local ou international" autoComplete="tel" inputMode="tel" aria-invalid={Boolean(individualPhone && phoneCheck.error)} />
               {individualPhone.trim() ? (
                 <small className={phoneCheck.error ? 'sms-phone-error' : 'sms-phone-valid'}>
                   {phoneCheck.error || 'Numéro reconnu : ' + phoneCheck.normalized}
                 </small>
               ) : (
-                <small>Les espaces, tirets et parenthèses sont supprimés automatiquement. Exemple : 06 12 34 56 78 → +212612345678.</small>
+                <small>Choisissez le pays, puis saisissez le numéro local. Les espaces et tirets sont supprimés automatiquement.</small>
               )}
             </label>
             <label>
