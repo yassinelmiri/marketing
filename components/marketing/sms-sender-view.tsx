@@ -43,16 +43,28 @@ const SMS_COUNTRIES = [
 ] as const
 
 function normalizeSmsPhone(value: string, countryCode: string) {
-  const raw = value.trim()
+  let raw = value.trim()
   if (!raw) return { normalized: '', error: 'Saisissez un numéro de téléphone.' }
+
+  // Nettoyer les caractères invisibles et convertir les chiffres arabes.
+  raw = raw
+    .replace(/[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\u061C]/g, '')
+    .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[\\u00A0\\u202F]/g, ' ')
+
   if (!/^[+\\d\\s().-]+$/.test(raw)) {
-    return { normalized: '', error: 'Le numéro contient des lettres ou des caractères non autorisés.' }
+    return { normalized: '', error: 'Utilisez uniquement les chiffres, le signe +, les espaces ou les tirets.' }
   }
+
   let digits = raw.replace(/[\\s().-]/g, '')
+  if (digits.indexOf('+', 1) !== -1 || (digits.includes('+') && !digits.startsWith('+'))) {
+    return { normalized: '', error: 'Le signe + doit être placé au début du numéro.' }
+  }
   if (digits.startsWith('00')) digits = '+' + digits.slice(2)
   if (!digits.startsWith('+')) {
     digits = digits.replace(/^0+/, '')
-    const dialDigits = countryCode.slice(1)
+    const dialDigits = countryCode.replace(/^\\+/, '')
     digits = '+' + (digits.startsWith(dialDigits) ? digits : dialDigits + digits)
   }
   const internationalDigits = digits.slice(1)
