@@ -614,6 +614,43 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     return result
   }
 
+  async function publishSocialPostNow() {
+    if (!selectedProject || !postConnectionId || !postCaption.trim()) return
+    if (!window.confirm('Publier cette publication maintenant sur ' + (platformMeta[postPlatform]?.label || postPlatform) + ' ?')) return
+    setPostSaving(true); setError(''); setNotice('')
+    try {
+      const uploadedUrls = await uploadSocialMediaFiles(selectedProject, postMediaFiles)
+      const mediaUrls = [...postMediaUrls.split(/\\n|,/).map(v => v.trim()).filter(Boolean), ...uploadedUrls]
+      const caption = buildPostCaption()
+      const response = await fetch('/api/social/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          projectId: selectedProject,
+          connectionId: postConnectionId,
+          platform: postPlatform,
+          caption,
+          mediaUrls,
+          scheduledAt: null,
+          publishNow: true,
+        }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Publication impossible.')
+      setNotice(data.message || 'Publication envoyée.')
+      setPostCaption(''); setPostActionType('none'); setPostActionValue(''); setPostMediaUrls(''); setPostMediaFiles([]); setPostScheduledAt('')
+      const listResponse = await fetch('/api/social/posts?projectId=' + selectedProject, { cache: 'no-store', credentials: 'same-origin' })
+      const list = await listResponse.json()
+      if (!listResponse.ok) throw new Error(list.error || 'Publication envoyée, mais actualisation de la liste impossible.')
+      setPosts(Array.isArray(list.posts) ? list.posts : [])
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Publication impossible.')
+    } finally {
+      setPostSaving(false)
+    }
+  }
+
   async function saveSocialPost() {
     if (!selectedProject || !postConnectionId || !postCaption.trim()) return
     setPostSaving(true); setError('')
@@ -1333,8 +1370,13 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                   <button type="button" className="sm-btn sm-btn--primary" onClick={() => void (editingPostId ? updateSocialPost() : saveSocialPost())} disabled={postSaving || (!editingPostId && !postConnectionId) || !postCaption.trim()}>
                     {postSaving ? 'Enregistrement…' : editingPostId ? (postScheduledAt ? 'Enregistrer la reprogrammation' : 'Enregistrer les modifications') : (postScheduledAt ? 'Ajouter au calendrier' : 'Enregistrer le brouillon')}
                   </button>
+                  {!editingPostId && !postScheduledAt && (
+                    <button type="button" className="sm-btn sm-btn--primary" onClick={() => void publishSocialPostNow()} disabled={postSaving || !postConnectionId || !postCaption.trim()}>
+                      {postSaving ? 'Publication…' : 'Publier maintenant'}
+                    </button>
+                  )}
                   {editingPostId && <button type="button" className="sm-btn sm-btn--secondary" onClick={cancelEditingSocialPost} disabled={postSaving}>Annuler</button>}
-                  <span style={{ fontSize: 12, color: 'var(--sm-text-muted)' }}>La programmation est enregistrée dans le calendrier. L’envoi automatique nécessite toujours un worker de publication actif.</span>
+                  <span style={{ fontSize: 12, color: 'var(--sm-text-muted)' }}>Publier maintenant envoie directement sur Facebook ou Instagram. Sans cette action, le post reste un brouillon ou une programmation.</span>
                 </div>
               </div>}
 
