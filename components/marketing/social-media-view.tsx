@@ -370,10 +370,12 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   const maxDailySpend = Math.max(1, ...dailyPerformance.map(p => p.spend))
   const dailyLinePoints = dailyPerformance.map((p, i) => `${dailyPerformance.length > 1 ? i / (dailyPerformance.length - 1) * 700 : 350},${180 - (p.impressions / maxDailyImpressions) * 160}`).join(' ')
 
-    useEffect(() => {
-    if (!selectedProject) { setInsights(null); setAdCampaigns([]); return }
+  useEffect(() => {
+    // Meta statistics endpoints scope accounts by the authenticated user (or workspace admin).
+    // Do not depend on a selected project: accounts can be connected without a project.
+    if (loading) return
     let active = true
-    const cacheKey = `social-performance:${userId}:${selectedProject}:${period}`
+    const cacheKey = `social-performance:${userId}:${isAdmin ? 'admin' : 'member'}:${period}`
     const cachedInsights = readSessionCache<Insights>(cacheKey + ':insights')
     const cachedCampaigns = readSessionCache<AdCampaign[]>(cacheKey + ':campaigns')
     if (cachedInsights && performanceRefreshKey === 0) setInsights(cachedInsights)
@@ -381,7 +383,8 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     setAdLoading(!(cachedInsights && cachedCampaigns))
     setInsightsError('')
 
-    const insightsRequest = fetchSocialMediaJson('/api/social/meta/insights?projectId=' + selectedProject + '&range=' + period + '&refresh=' + (performanceRefreshKey > 0 ? 1 : 0)).then(insRes => {
+    const refresh = performanceRefreshKey > 0 ? '&refresh=1' : ''
+    const insightsRequest = fetchSocialMediaJson('/api/social/meta/insights?range=' + period + refresh).then(insRes => {
       if (!active) return
       if (insRes.ok) {
         setInsights(insRes.data)
@@ -394,7 +397,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       } else setInsightsError('Affichage des dernières statistiques enregistrées dans cet onglet. Actualisation Meta momentanément indisponible.')
     })
 
-    const campaignsRequest = fetchSocialMediaJson('/api/social/meta/campaigns?projectId=' + selectedProject + '&range=' + period).then(campRes => {
+    const campaignsRequest = fetchSocialMediaJson('/api/social/meta/campaigns?range=' + period).then(campRes => {
       if (!active) return
       if (campRes.ok && Array.isArray(campRes.data?.campaigns)) {
         setAdCampaigns(campRes.data.campaigns)
@@ -403,7 +406,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     })
     Promise.allSettled([insightsRequest, campaignsRequest]).finally(() => { if (active) setAdLoading(false) })
     return () => { active = false }
-  }, [selectedProject, projectConnections.length, period, performanceRefreshKey, userId])
+  }, [loading, period, performanceRefreshKey, userId, isAdmin])
   useEffect(() => {
     if (!['publication-create', 'publication-tracking'].includes(activeTab)) return
 
