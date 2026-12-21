@@ -18,6 +18,27 @@ function isPublicMetaImage(value: string) {
   }
 }
 
+async function verifyPublicImageUrl(value: string) {
+  let response: Response
+  try {
+    response = await fetch(value, {
+      method: 'HEAD',
+      redirect: 'follow',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    })
+  } catch {
+    throw new Error('Meta ne pourra pas récupérer cette image. Vérifiez que son URL HTTPS est publique et accessible depuis Internet.')
+  }
+  if (!response.ok) {
+    throw new Error('Image inaccessible depuis Internet (HTTP ' + response.status + '). Vérifiez le domaine public et le fichier envoyé.')
+  }
+  const contentType = response.headers.get('content-type') || ''
+  if (contentType && !/^image\\/(jpeg|png)(?:;|$)/i.test(contentType)) {
+    throw new Error('Le fichier hébergé ne semble pas être une image JPG ou PNG valide.')
+  }
+}
+
 async function publishMetaPostNow(
   platform: 'facebook' | 'instagram',
   providerAccountId: string,
@@ -31,6 +52,7 @@ async function publishMetaPostNow(
   if (mediaUrls.some(url => !isPublicMetaImage(url))) {
     throw new Error('Pour publier maintenant sur Meta, utilisez une image JPG, JPEG ou PNG accessible publiquement en HTTPS.')
   }
+  for (const mediaUrl of mediaUrls) await verifyPublicImageUrl(mediaUrl)
 
   const token = decryptMetaToken(encryptedAccessToken)
   if (platform === 'facebook') {
