@@ -15,17 +15,37 @@ export async function GET() {
   }
 
   try {
-    const result = await db.query(
+    // Projects must be returned independently from active connections.
+    // Otherwise a project with expired/revoked accounts disappears and the whole UI is hidden.
+    const projectsResult = await db.query(
+      `SELECT p.id, p.name, p.description, p.color, p.is_active,
+              COUNT(c.id)::int AS connection_count
+         FROM social_projects p
+         LEFT JOIN social_connections c ON c.project_id=p.id
+        WHERE ($1::boolean OR p.created_by=$2 OR EXISTS (
+          SELECT 1 FROM social_connections own
+           WHERE own.project_id=p.id AND own.connected_by=$2
+        ) OR EXISTS (
+          SELECT 1 FROM social_project_members pm
+           WHERE pm.project_id=p.id AND pm.user_id=$2
+        ))
+        GROUP BY p.id
+        ORDER BY p.created_at ASC, p.id ASC`,
+      [admin, user.id],
+    )
+
+    const connectionsResult = await db.query(
       `WITH visible_connections AS (
          SELECT *
            FROM social_connections
-          WHERE status='connected' AND ($1::boolean OR connected_by=$2)
+          WHERE ($1::boolean OR connected_by=$2)
        ),
        page_owners AS (
          SELECT platform, provider_account_id,
                 COUNT(DISTINCT connected_by)::int AS shared_by_count,
                 ARRAY_AGG(DISTINCT connected_by ORDER BY connected_by) AS connected_by_user_ids
            FROM visible_connections
+          WHERE status='connected'
           GROUP BY platform, provider_account_id
        ),
        unique_connections AS (
@@ -35,33 +55,28 @@ export async function GET() {
            FROM visible_connections
           ORDER BY project_id, platform, provider_account_id, updated_at DESC NULLS LAST, id DESC
        )
-       SELECT c.id, c.project_id, p.name AS project_name, p.description AS project_description,
-              p.color AS project_color, p.is_active AS project_is_active,
-              c.platform, c.provider_account_id, c.account_name, c.account_url, c.status,
-              c.token_expires_at, c.last_checked_at, c.metadata, c.created_at, c.connected_by,
-              o.shared_by_count, o.connected_by_user_ids
+       SELECT c.id, c.project_id, c.platform, c.provider_account_id,
+              c.account_name, c.account_url, c.status, c.token_expires_at,
+              c.last_checked_at, c.metadata, c.created_at, c.connected_by,
+              COALESCE(o.shared_by_count, 1) AS shared_by_count,
+              COALESCE(o.connected_by_user_ids, ARRAY[c.connected_by]) AS connected_by_user_ids
          FROM unique_connections c
-         JOIN social_projects p ON p.id=c.project_id
-         JOIN page_owners o USING (platform, provider_account_id)
+         LEFT JOIN page_owners o USING (platform, provider_account_id)
         ORDER BY c.platform, c.account_name, c.created_at DESC`,
       [admin, user.id],
     )
-    const projectMap = new Map<number, { id: number; name: string; description: string; color: string; is_active: boolean; connection_count: number }>()
-    for (const row of result.rows) {
-      const id = Number(row.project_id)
-      const existing = projectMap.get(id)
-      if (existing) existing.connection_count += 1
-      else projectMap.set(id, {
-        id,
-        name: row.project_name,
-        description: row.project_description ?? '',
-        color: row.project_color ?? '#8b5cf6',
-        is_active: row.project_is_active !== false,
-        connection_count: 1,
-      })
-    }
+
     return NextResponse.json(
-      { projects: [...projectMap.values()], connections: result.rows, isAdmin: admin },
+      { projects: projectsResult.rows.map(row => ({
+          id: Number(row.id),
+          name: row.name,
+          description: row.description ?? '',
+          color: row.color ?? '#8b5cf6',
+          is_active: row.is_active !== false,
+          connection_count: Number(row.connection_count ?? 0),
+        })),
+        connections: connectionsResult.rows,
+        isAdmin: admin },
       { headers: { 'Cache-Control': 'private, no-store' } },
     )
   } catch (error) {
