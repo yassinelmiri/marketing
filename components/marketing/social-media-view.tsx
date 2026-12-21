@@ -819,8 +819,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       )}
 
       {/* Navigation tabs */}
-      {activeProject && (
-        <nav className="sm-tabs" aria-label="Navigation Social Media">
+      <nav className="sm-tabs" aria-label="Navigation Social Media">
           {([
             ['dashboard', 'Vue d’ensemble', Activity],
             ['accounts', 'Comptes', Globe],
@@ -836,7 +835,6 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             </button>
           ))}
         </nav>
-      )}
 
       {/* DASHBOARD */}
       {activeTab === 'dashboard' && (
