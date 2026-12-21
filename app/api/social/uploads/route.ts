@@ -20,6 +20,32 @@ const MIME_EXTENSIONS: Record<string, string> = {
   'video/webm': '.webm',
 }
 
+function getPublicBaseUrl(request: NextRequest) {
+  const forwardedHost = request.headers.get('x-forwarded-host') || request.headers.get('host') || request.nextUrl.host
+  const forwardedProto = (request.headers.get('x-forwarded-proto') || 'https').split(',')[0].trim()
+  const candidates = [
+    process.env.APP_URL,
+    process.env.NEXT_PUBLIC_APP_URL,
+    forwardedProto + '://' + forwardedHost,
+    'https://' + forwardedHost,
+  ]
+
+  for (const candidate of candidates) {
+    if (!candidate) continue
+    try {
+      const url = new URL(candidate.trim())
+      const host = url.hostname.toLowerCase()
+      const isLocal = host === 'localhost' || host === '::1' || host === '0.0.0.0'
+        || /^127\\./.test(host) || /^10\\./.test(host)
+        || /^192\\.168\\./.test(host) || /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host)
+      if (url.protocol === 'https:' && !isLocal) return url.origin
+    } catch {
+      // Ignore invalid or internal URL candidates and try the next public host.
+    }
+  }
+  return null
+}
+
 export async function POST(request: NextRequest) {
   const originError = sameOriginError(request)
   if (originError) return originError
@@ -48,6 +74,10 @@ export async function POST(request: NextRequest) {
     }
     const validated = files.map(file => ({ file, extension: MIME_EXTENSIONS[file.type] }))
 
+    const publicBaseUrl = getPublicBaseUrl(request)
+    if (!publicBaseUrl) {
+      return NextResponse.json({ error: 'URL publique HTTPS du site introuvable. Vérifiez APP_URL / NEXT_PUBLIC_APP_URL ou le proxy HTTPS avant de téléverser un média.' }, { status: 500 })
+    }
     const uploadDirectory = path.join(process.cwd(), 'public', 'uploads', 'social', `user-${user.id}`)
     await mkdir(uploadDirectory, { recursive: true })
     const uploaded: Array<{ url: string; name: string; type: string; size: number }> = []
@@ -61,7 +91,7 @@ export async function POST(request: NextRequest) {
         await writeFile(filePath, buffer, { flag: 'wx' })
         createdPaths.push(filePath)
         uploaded.push({
-          url: new URL(`/uploads/social/user-${user.id}/${filename}`, process.env.APP_URL || `${request.headers.get('x-forwarded-proto') || 'https'}://${request.headers.get('x-forwarded-host') || request.headers.get('host') || request.nextUrl.host}`).toString(),
+          url: new URL(`/uploads/social/user-${user.id}/${filename}`, publicBaseUrl).toString(),
           name: file.name,
           type: file.type,
           size: file.size,
