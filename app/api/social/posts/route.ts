@@ -44,7 +44,6 @@ export async function POST(request: NextRequest) {
   let body: Record<string, unknown>
   try { body = await request.json() } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }) }
 
-  const projectId = Number(body.projectId)
   const connectionId = Number(body.connectionId)
   const caption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 5000) : ''
   const platform = typeof body.platform === 'string' ? body.platform : ''
@@ -53,9 +52,6 @@ export async function POST(request: NextRequest) {
     ? body.mediaUrls.filter((value): value is string => typeof value === 'string' && /^https:\/\//i.test(value)).slice(0, 10)
     : []
 
-  if (!Number.isSafeInteger(projectId) || projectId <= 0) {
-    return NextResponse.json({ error: 'Projet invalide. Actualisez la page puis réessayez.' }, { status: 400 })
-  }
   if (!Number.isSafeInteger(connectionId) || connectionId <= 0) {
     return NextResponse.json({ error: 'Compte invalide.' }, { status: 400 })
   }
@@ -79,7 +75,7 @@ export async function POST(request: NextRequest) {
   if ('response' in auth) return auth.response
   try {
     const connection = await db.query(
-      `SELECT id FROM social_connections
+      `SELECT id, project_id FROM social_connections
         WHERE id=$1 AND platform=$2 AND status='connected'
           AND connected_by=$3
         LIMIT 1`,
@@ -92,7 +88,7 @@ export async function POST(request: NextRequest) {
       `INSERT INTO social_posts(project_id,connection_id,platform,caption,media_urls,status,scheduled_at,created_by)
        VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8)
        RETURNING id,project_id,connection_id,platform,caption,media_urls,status,scheduled_at,created_at`,
-      [projectId, connectionId, platform, caption, JSON.stringify(mediaUrls), status, scheduledAt?.toISOString() ?? null, auth.user.id],
+      [connection.rows[0].project_id, connectionId, platform, caption, JSON.stringify(mediaUrls), status, scheduledAt?.toISOString() ?? null, auth.user.id],
     )
     return NextResponse.json({
       post: result.rows[0],
