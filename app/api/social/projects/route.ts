@@ -25,9 +25,6 @@ export async function GET() {
         WHERE ($1::boolean OR p.created_by=$2 OR EXISTS (
           SELECT 1 FROM social_connections own
            WHERE own.project_id=p.id AND own.connected_by=$2
-        ) OR EXISTS (
-          SELECT 1 FROM social_project_members pm
-           WHERE pm.project_id=p.id AND pm.user_id=$2
         ))
         GROUP BY p.id
         ORDER BY p.created_at ASC, p.id ASC`,
