@@ -405,10 +405,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     return () => { active = false }
   }, [selectedProject, projectConnections.length, period, performanceRefreshKey, userId])
   useEffect(() => {
-    if (!selectedProject || !['publication-create', 'publication-tracking'].includes(activeTab)) {
-      if (!selectedProject) setPosts([])
-      return
-    }
+    if (!['publication-create', 'publication-tracking'].includes(activeTab)) return
 
     let disposed = false
     let requestController: AbortController | null = null
@@ -419,7 +416,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
       requestController?.abort()
       const controller = new AbortController()
       requestController = controller
-      fetch('/api/social/posts?projectId=' + selectedProject, {
+      fetch('/api/social/posts', {
         cache: 'no-store',
         credentials: 'same-origin',
         signal: controller.signal,
@@ -1567,7 +1564,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             <div className="sm-section-head">
               <div>
                 <h4>Historique des publications</h4>
-                <small style={{ color: 'var(--sm-text-muted)' }}>{posts.filter(p => p.status === 'scheduled').length} programmée(s) · {posts.filter(p => p.status === 'draft').length} brouillon(s) · {posts.filter(p => p.status === 'published').length} publiée(s)</small>
+                <small style={{ color: 'var(--sm-text-muted)' }}>{posts.filter(p => p.status === 'scheduled').length} programmée(s) · {posts.filter(p => p.status === 'draft').length} brouillon(s) · {posts.filter(p => p.status === 'published').length} publiée(s) · {posts.filter(p => p.status === 'failed').length} échec(s)</small>
                 <p className="sm-muted">Historique des publications créées ou suivies dans cette application. Les anciens posts publiés directement sur Facebook ou Instagram nécessitent une synchronisation Meta séparée.</p>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
