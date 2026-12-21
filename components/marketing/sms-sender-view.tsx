@@ -48,27 +48,27 @@ function normalizeSmsPhone(value: string, countryCode: string) {
 
   // Nettoyer les caractères invisibles et convertir les chiffres arabes.
   raw = raw
-    .replace(/[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\u061C]/g, '')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C]/g, '')
     .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
     .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06f0))
-    .replace(/[\\u00A0\\u202F]/g, ' ')
+    .replace(/[\u00A0\u202F]/g, ' ')
 
-  if (!/^[+\\d\\s().-]+$/.test(raw)) {
+  if (!/^[+\d\s().-]+$/.test(raw)) {
     return { normalized: '', error: 'Utilisez uniquement les chiffres, le signe +, les espaces ou les tirets.' }
   }
 
-  let digits = raw.replace(/[\\s().-]/g, '')
+  let digits = raw.replace(/[\s().-]/g, '')
   if (digits.indexOf('+', 1) !== -1 || (digits.includes('+') && !digits.startsWith('+'))) {
     return { normalized: '', error: 'Le signe + doit être placé au début du numéro.' }
   }
   if (digits.startsWith('00')) digits = '+' + digits.slice(2)
   if (!digits.startsWith('+')) {
     digits = digits.replace(/^0+/, '')
-    const dialDigits = countryCode.replace(/^\\+/, '')
+    const dialDigits = countryCode.replace(/^\+/, '')
     digits = '+' + (digits.startsWith(dialDigits) ? digits : dialDigits + digits)
   }
   const internationalDigits = digits.slice(1)
-  if (!/^\\d{8,15}$/.test(internationalDigits)) {
+  if (!/^\d{8,15}$/.test(internationalDigits)) {
     return { normalized: digits, error: 'Format invalide. Vérifiez le pays et le numéro saisi.' }
   }
   return { normalized: digits, error: '' }
