@@ -12,7 +12,7 @@ export const maxDuration = 60
 function isPublicMetaImage(value: string) {
   try {
     const url = new URL(value)
-    return url.protocol === 'https:' && /\\.(jpe?g|png)$/i.test(url.pathname)
+    return url.protocol === 'https:' && /\.(jpe?g|png)$/i.test(url.pathname)
   } catch {
     return false
   }
