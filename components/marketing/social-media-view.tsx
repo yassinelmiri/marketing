@@ -620,7 +620,7 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
     setPostSaving(true); setError(''); setNotice('')
     try {
       const uploadedUrls = await uploadSocialMediaFiles(selectedProject, postMediaFiles)
-      const mediaUrls = [...postMediaUrls.split(/\\n|,/).map(v => v.trim()).filter(Boolean), ...uploadedUrls]
+      const mediaUrls = [...postMediaUrls.split(/\n|,/).map(v => v.trim()).filter(Boolean), ...uploadedUrls]
       const caption = buildPostCaption()
       const response = await fetch('/api/social/posts', {
         method: 'POST',
