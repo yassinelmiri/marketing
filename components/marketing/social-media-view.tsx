@@ -652,10 +652,17 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   }
 
   async function saveSocialPost() {
-    if (!selectedProject || !postConnectionId || !postCaption.trim()) return
-    setPostSaving(true); setError('')
+    if (!postConnectionId || !postCaption.trim()) {
+      setError(!postConnectionId ? 'Sélectionnez un compte Facebook ou Instagram.' : 'Saisissez le texte de la publication.')
+      return
+    }
+    if (postScheduledAt && new Date(postScheduledAt).getTime() <= Date.now()) {
+      setError('Choisissez une date et une heure futures pour programmer la publication.')
+      return
+    }
+    setPostSaving(true); setError(''); setNotice('')
     try {
-      const uploadedUrls = await uploadSocialMediaFiles(selectedProject, postMediaFiles)
+      const uploadedUrls = await uploadSocialMediaFiles(selectedProject ?? 0, postMediaFiles)
       const mediaUrls = [...postMediaUrls.split(/\n|,/).map(v => v.trim()).filter(Boolean), ...uploadedUrls]
       const caption = buildPostCaption()
       const response = await fetch('/api/social/posts', {
