@@ -34,7 +34,7 @@ async function verifyPublicImageUrl(value: string) {
     throw new Error('Image inaccessible depuis Internet (HTTP ' + response.status + '). Vérifiez le domaine public et le fichier envoyé.')
   }
   const contentType = response.headers.get('content-type') || ''
-  if (contentType && !/^image\\/(jpeg|png)(?:;|$)/i.test(contentType)) {
+  if (contentType && !/^image\/(jpeg|png)(?:;|$)/i.test(contentType)) {
     throw new Error('Le fichier hébergé ne semble pas être une image JPG ou PNG valide.')
   }
 }
