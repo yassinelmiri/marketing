@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hasFullWorkspaceAccess } from '@/lib/api/workspace-access'
 import { sameOriginError } from '@/lib/api/request-security'
+import { decryptMetaToken, metaGraphGetAll } from '@/lib/social/meta'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -32,19 +33,57 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    // A request can revoke exactly one connection. Admins may target any visible
-    // employee connection; regular users are always restricted to their own.
+    // Snapshot promoted Pages before revoking a Meta Ads token. This keeps the
+    // account-to-Page relationship visible after disconnect without retaining credentials.
+    const selected = await db.query(
+      `SELECT platform, provider_account_id, encrypted_access_token, metadata
+         FROM social_connections
+        WHERE id=$1 AND status='connected'
+          AND platform IN ('facebook','instagram','meta_ads')
+          AND ($2::boolean OR connected_by=$3)
+        LIMIT 1`,
+      [connectionId, admin, user.id],
+    )
+    const connection = selected.rows[0]
+    if (!connection) {
+      return NextResponse.json(
+        { error: 'Connexion introuvable, déjà déconnectée ou accès non autorisé.' },
+        { status: 404 },
+      )
+    }
+
+    let linkedPages: Array<{ id: string; name: string }> | null = null
+    if (connection.platform === 'meta_ads') {
+      try {
+        const accountId = String(connection.provider_account_id).replace(/^act_/, '')
+        const token = decryptMetaToken(String(connection.encrypted_access_token))
+        const promoted = await metaGraphGetAll<{ id: string; name: string }>(
+          `act_${accountId}/promote_pages?fields=id,name`,
+          token,
+        )
+        const unique = new Map<string, { id: string; name: string }>()
+        for (const page of promoted.data) {
+          if (page?.id && page?.name) unique.set(String(page.id), { id: String(page.id), name: String(page.name) })
+        }
+        linkedPages = Array.from(unique.values()).sort((x, y) => x.name.localeCompare(y.name, 'fr'))
+      } catch (snapshotError) {
+        // Disconnect must still work if Meta is temporarily unavailable.
+        console.warn('[social/connections] Could not snapshot promoted Pages:', snapshotError)
+      }
+    }
+
     const result = await db.query(
       `UPDATE social_connections
           SET status='revoked', encrypted_access_token='', token_expires_at=NULL,
-              metadata=COALESCE(metadata,'{}'::jsonb) || jsonb_build_object('disconnectedAt',now()),
+              metadata=COALESCE(metadata,'{}'::jsonb)
+                || jsonb_build_object('disconnectedAt',now())
+                || CASE WHEN $4::jsonb IS NULL THEN '{}'::jsonb
+                        ELSE jsonb_build_object('linkedPages', $4::jsonb) END,
               updated_at=now()
-        WHERE id=$1
-          AND status='connected'
-          AND platform IN ('facebook','instagram','meta_ads')
+        WHERE id=$1 AND status='connected'
           AND ($2::boolean OR connected_by=$3)
         RETURNING id`,
-      [connectionId, admin, user.id],
+      [connectionId, admin, user.id, linkedPages ? JSON.stringify(linkedPages) : null],
     )
 
     if ((result.rowCount ?? 0) === 0) {
