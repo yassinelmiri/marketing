@@ -1722,7 +1722,15 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
               <h3>Rapports & export</h3>
               <p>Synthèse calculée à partir des données Meta et de votre calendrier éditorial.</p>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label className="sm-field" style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <span style={{ whiteSpace: 'nowrap' }}>Période</span>
+                <select value={period} onChange={e => setPeriod(e.target.value as 'last_7d' | 'last_30d' | 'last_90d')}>
+                  <option value="last_7d">7 derniers jours</option>
+                  <option value="last_30d">30 derniers jours</option>
+                  <option value="last_90d">90 derniers jours</option>
+                </select>
+              </label>
               <button type="button" className="sm-btn sm-btn--primary" onClick={downloadReport} disabled={!activeProject}>
                 <FileDown size={16} /> Télécharger le rapport CSV
               </button>
@@ -1731,6 +1739,19 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
               </button>
             </div>
           </div>
+
+          <div className="sm-status-grid" style={{ marginTop: 18 }}>
+            <div><strong>{postStats.total}</strong><span>Publications suivies</span><i style={{ background: 'var(--sm-orange-500)', width: '100%' }} /></div>
+            <div><strong>{postStats.published}</strong><span>Publiées</span><i style={{ background: 'var(--sm-green)', width: '100%' }} /></div>
+            <div><strong>{postStats.scheduled}</strong><span>Programmées</span><i style={{ background: 'var(--sm-blue)', width: '100%' }} /></div>
+            <div><strong>{postStats.failed}</strong><span>Échecs à vérifier</span><i style={{ background: 'var(--sm-red)', width: '100%' }} /></div>
+          </div>
+          <p className="sm-muted" style={{ margin: '8px 0 0', fontSize: 11 }}>
+            Statuts issus du calendrier interne. Une publication programmée n’est pas comptée comme publiée tant que le worker ne confirme pas son succès.
+            {metaPostsSyncedAt ? ' Dernière synchronisation des publications Meta : ' + new Date(metaPostsSyncedAt).toLocaleString('fr-FR') + '.' : ''}
+          </p>
+
+          <SocialTopPosts range={period} />
 
           <div className="sm-panel sm-panel--tight" style={{ marginTop: 18 }}>
             <div className="sm-section-head">
