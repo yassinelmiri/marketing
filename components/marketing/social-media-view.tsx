@@ -170,11 +170,19 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
   }, [selectedProject, projectConnections])
 
   const adAccounts = useMemo(() => projectConnections.filter(c => c.platform === 'meta_ads' && c.status === 'connected'), [projectConnections])
+  const adminAdAccountOptions = useMemo(
+    () => projectConnections.filter(c => c.platform === 'meta_ads'),
+    [projectConnections],
+  )
 
   useEffect(() => {
     if (!isAdmin) return
-    setAdminSelectedAdAccountId(current => current && adAccounts.some(account => String(account.id) === current) ? current : String(adAccounts[0]?.id ?? ''))
-  }, [isAdmin, adAccounts])
+    setAdminSelectedAdAccountId(current =>
+      current && adminAdAccountOptions.some(account => String(account.id) === current)
+        ? current
+        : String(adminAdAccountOptions[0]?.id ?? ''),
+    )
+  }, [isAdmin, adminAdAccountOptions])
 
   useEffect(() => {
     if (!isAdmin || !adminSelectedAdAccountId) {
@@ -1089,12 +1097,12 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
                           <span>Compte Meta Ads</span>
                           <select value={adminSelectedAdAccountId} onChange={event => setAdminSelectedAdAccountId(event.target.value)}>
                             <option value="">Sélectionner un compte</option>
-                            {adAccounts.map(account => <option key={account.id} value={String(account.id)}>{account.account_name}</option>)}
+                            {adminAdAccountOptions.map(account => <option key={account.id} value={String(account.id)}>{account.account_name}{account.status === 'connected' ? '' : ' (déconnecté)'}</option>)}
                           </select>
                         </label>
                       </div>
-                      {!adAccounts.length ? (
-                        <div className="sm-empty">Aucun compte Meta Ads connecté.</div>
+                      {!adminAdAccountOptions.length ? (
+                        <div className="sm-empty">Aucun compte Meta Ads enregistré.</div>
                       ) : adminAdPagesLoading ? (
                         <p className="sm-muted">Chargement des Pages depuis Meta…</p>
                       ) : adminAdPagesError ? (
