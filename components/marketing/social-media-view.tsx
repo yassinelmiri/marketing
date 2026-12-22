@@ -1751,6 +1751,39 @@ export function SocialMediaView({ userId, isAdmin }: { userId: number; isAdmin: 
             {metaPostsSyncedAt ? ' Dernière synchronisation des publications Meta : ' + new Date(metaPostsSyncedAt).toLocaleString('fr-FR') + '.' : ''}
           </p>
 
+          {insights?.comparison && insights.comparison.successfulAccounts > 0 && (
+            <div className="sm-panel sm-panel--tight" style={{ marginTop: 18 }}>
+              <div className="sm-section-head">
+                <div>
+                  <h4>Évolution vs période précédente</h4>
+                  <p>Comparaison de périodes Meta de durée équivalente · période précédente : {insights.comparison.previousRange.since} au {insights.comparison.previousRange.until}.</p>
+                </div>
+                <span className="sm-chart-total">{insights.comparison.successfulAccounts} comptes comparables</span>
+              </div>
+              <div className="sm-status-grid" style={{ marginTop: 12 }}>
+                {([
+                  ['Impressions', insights.totals.impressions, insights.comparison.totals.impressions],
+                  ['Couverture', insights.totals.reach, insights.comparison.totals.reach],
+                  ['Clics', insights.totals.clicks, insights.comparison.totals.clicks],
+                  ['Dépenses', insights.totals.spend, insights.comparison.totals.spend],
+                ] as Array<[string, number, number]>).map(([label, current, previous]) => {
+                  const delta = previous === 0 ? null : ((current - previous) / previous) * 100
+                  return (
+                    <div key={label}>
+                      <strong>{fmt(current)}</strong>
+                      <span>{label}</span>
+                      <small style={{ color: delta === null ? 'var(--sm-text-muted)' : delta >= 0 ? 'var(--sm-green)' : 'var(--sm-red)' }}>
+                        {delta === null ? 'Base précédente nulle / N/D' : (delta > 0 ? '+' : '') + delta.toFixed(1) + '% vs période précédente'}
+                      </small>
+                      <i style={{ background: 'var(--sm-orange-500)', width: '100%' }} />
+                    </div>
+                  )
+                })}
+              </div>
+              {insights.comparison.failedAccounts > 0 && <p className="sm-muted" style={{ marginTop: 8 }}>{insights.comparison.failedAccounts} compte(s) sans comparaison exploitable ; les variations portent uniquement sur les comptes comparables.</p>}
+            </div>
+          )}
+
           <SocialTopPosts range={period} />
 
           <div className="sm-panel sm-panel--tight" style={{ marginTop: 18 }}>
