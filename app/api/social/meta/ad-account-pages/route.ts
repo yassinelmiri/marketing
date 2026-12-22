@@ -25,15 +25,27 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await db.query(
-      `SELECT id, provider_account_id, encrypted_access_token
+      `SELECT id, provider_account_id, encrypted_access_token, status, metadata
          FROM social_connections
-        WHERE id=$1 AND platform='meta_ads' AND status='connected'
+        WHERE id=$1 AND platform='meta_ads'
           AND ($2::boolean OR connected_by=$3)
         LIMIT 1`,
       [connectionId, admin, user.id],
     )
     const account = result.rows[0]
     if (!account) return NextResponse.json({ error: 'Compte Meta Ads introuvable ou accès refusé.' }, { status: 404 })
+
+    // Revoked accounts return their safe Page snapshot; no Meta token is retained.
+    if (account.status !== 'connected') {
+      const stored = Array.isArray(account.metadata?.linkedPages) ? account.metadata.linkedPages : []
+      const pages = stored
+        .filter((page: unknown): page is PromotedPage => Boolean(page && typeof page === 'object' && 'id' in page && 'name' in page))
+        .map((page: PromotedPage) => ({ id: String(page.id), name: String(page.name) }))
+      return NextResponse.json(
+        { accountId: String(account.provider_account_id).replace(/^act_/, ''), pages, total: pages.length, disconnected: true },
+        { headers: { 'Cache-Control': 'private, no-store' } },
+      )
+    }
 
     const accountId = String(account.provider_account_id).replace(/^act_/, '')
     const token = decryptMetaToken(String(account.encrypted_access_token))
